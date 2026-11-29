@@ -16,15 +16,49 @@ class ReviewController {
     }
   }
 
+  static async checkEligibility(req, res, next) {
+    try {
+      const { id } = req.params;
+      const eligible = await ReviewRepository.checkPurchaseEligibility(id, req.user.id);
+      return ApiResponse.success(res, {
+        eligible,
+        reason: eligible
+          ? 'Đủ điều kiện đánh giá'
+          : 'Chỉ khách hàng đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED) mới được quyền đánh giá.'
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async createReview(req, res, next) {
     try {
-      const { productId, userName, userEmail, rating, comment, variantInfo } = req.body;
-      if (!userName || !comment) {
-        return ApiResponse.error(res, 'Tên và nội dung đánh giá là bắt buộc', 400);
+      const { productId, rating, comment, variantInfo } = req.body;
+      if (typeof comment !== 'string' || !comment.trim()) {
+        return ApiResponse.error(res, 'Nội dung đánh giá là bắt buộc', 400);
       }
 
-      await ReviewRepository.create({ productId, userName, userEmail, rating, comment, variantInfo });
+      const eligible = await ReviewRepository.checkPurchaseEligibility(productId, req.user.id);
+      if (!eligible) {
+        return ApiResponse.error(res, 'Chỉ khách hàng đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED) mới được quyền đánh giá.', 403);
+      }
+
+      await ReviewRepository.create({
+        productId, userName: req.user.fullName, userEmail: req.user.email, rating, comment, variantInfo
+      });
       return ApiResponse.success(res, null, 'Cảm ơn bạn! Đánh giá đã được lưu vào Cơ sở dữ liệu và xuất bản thành công!', 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async likeReview(req, res, next) {
+    try {
+      const { id } = req.params;
+      if (!await ReviewRepository.like(id)) {
+        return ApiResponse.error(res, 'Không tìm thấy đánh giá.', 404);
+      }
+      return ApiResponse.success(res, null, 'Cảm ơn bạn đã ghi nhận đánh giá hữu ích!', 200);
     } catch (err) {
       next(err);
     }

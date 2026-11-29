@@ -292,9 +292,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.updateCartBadge = function() {
     const signedIn = Boolean(sessionStorage.getItem('auralie_token'));
-    document.documentElement.classList.toggle('has-cart-count', signedIn);
     const cart = signedIn ? window.getCart() : [];
     const totalQty = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
+    document.documentElement.classList.toggle('has-cart-count', signedIn && totalQty > 0);
     document.querySelectorAll('#cart-count, .cart-count-badge').forEach(badge => {
       badge.textContent = totalQty;
     });
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button onclick="window.changeCartQty(${idx}, 1)" style="background: none; border: none; cursor: pointer; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">+</button>
           </div>
 
-          <button onclick="window.removeCartItem(${idx})" style="background: none; border: none; color: #a00; font-size: 1.2rem; cursor: pointer;" title="Xóa khỏi giỏ hàng">
+          <button type="button" class="cart-delete-btn" onclick="window.removeCartItem(${idx})" aria-label="Xóa khỏi giỏ hàng" title="Xóa khỏi giỏ hàng">
             <i class="fa-regular fa-trash-can"></i>
           </button>
         </div>
@@ -378,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('') + `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
         <a href="index.html#catalog" style="color: var(--primary-dark); text-decoration: none; font-weight: 600; font-size: 0.9rem;"><i class="fa-solid fa-arrow-left"></i> Tiếp Tục Mua Sắm</a>
-        <button onclick="window.saveCart(window.getCart()); alert('Đã cập nhật giỏ hàng thành công!');" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;"><i class="fa-solid fa-arrows-rotate"></i> Cập Nhật Giỏ Hàng</button>
+        <button onclick="window.saveCart(window.getCart()); window.showLuxuryAlert({ title: 'Đã Cập Nhật', message: 'Giỏ hàng đã được đồng bộ thành công!', type: 'success', autoCloseMs: 2000 });" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;"><i class="fa-solid fa-arrows-rotate"></i> Cập Nhật Giỏ Hàng</button>
       </div>
     `;
 
@@ -392,6 +392,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (discountRow) discountRow.style.display = discountAmount > 0 ? 'flex' : 'none';
     if (discountVal) discountVal.textContent = '-' + discountAmount.toLocaleString('vi-VN') + ' ₫';
+    const removeCouponBtnElem = document.getElementById('remove-coupon-btn');
+    if (removeCouponBtnElem) removeCouponBtnElem.style.display = discountAmount > 0 ? 'inline-block' : 'none';
     
     const finalTotal = Math.max(0, subtotal - discountAmount);
     if (finalTotalVal) finalTotalVal.textContent = finalTotal.toLocaleString('vi-VN') + ' ₫';
@@ -448,26 +450,31 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.removeCartItem = function(index) {
+  window.removeCartItem = async function(index) {
     const cart = window.getCart();
-    if (cart[index]) {
-      const removed = cart[index];
-      cart.splice(index, 1);
-      window.saveCart(cart);
-      if (window.AuralieTracking) {
-        const pid = parseInt(String(removed.id || '').replace(/\D/g, ''), 10) || null;
-        window.AuralieTracking.track('remove_from_cart', {
-          productId: pid,
-          properties: {
-            product_name: removed.name,
-            qty: removed.qty || 1,
-            price: Number(removed.price || 0),
-            size: removed.size,
-            color: removed.color
-          }
-        });
-      }
-    }
+    if (!cart[index]) return;
+    const item = cart[index];
+
+    const confirmed = await Commerce.dialog('Xác nhận xóa sản phẩm',
+      `<p>Xóa <strong>${Commerce.escape(item.name)}</strong> (Size ${Commerce.escape(item.size || 'M')}, màu ${Commerce.escape(item.color || 'Đen')}) khỏi giỏ hàng?</p>`, 'Xóa ngay');
+    if (!confirmed) return;
+    const latestCart = window.getCart();
+    const itemIndex = latestCart.findIndex(product => product.cartKey === item.cartKey);
+    if (itemIndex === -1) return;
+    latestCart.splice(itemIndex, 1);
+    window.saveCart(latestCart);
+    window.AuralieTracking?.track('remove_from_cart', {
+      productId: parseInt(String(item.id || '').replace(/\D/g, ''), 10) || null,
+      properties: { product_name: item.name, qty: item.qty || 1, price: Number(item.price || 0), size: item.size, color: item.color }
+    });
+    window.renderCartPage();
+    window.updateCartBadge();
+    window.showLuxuryAlert({
+      title: 'Đã xóa sản phẩm',
+      message: 'Sản phẩm đã được xóa khỏi giỏ hàng.',
+      type: 'success',
+      autoCloseMs: 2000
+    });
   };
 
   // Khởi chạy cập nhật giỏ hàng
@@ -2211,15 +2218,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Color Swatch Selection inside Modal
+  // Color Swatch Selection inside Modal (Đổi ảnh theo màu sắc tương ứng)
   const modalColorDots = document.querySelectorAll('.modal-color-dots .color-dot');
   const modalSelectedColorText = document.getElementById('modal-selected-color');
-  modalColorDots.forEach(dot => {
+  modalColorDots.forEach((dot, dotIdx) => {
     dot.addEventListener('click', () => {
       modalColorDots.forEach(d => d.classList.remove('selected'));
       dot.classList.add('selected');
       const colorName = dot.getAttribute('data-color') || 'Đen Tuyền';
       if (modalSelectedColorText) modalSelectedColorText.textContent = colorName;
+
+      // Đổi ảnh chính tương ứng khi chọn màu
+      const colorImg = dot.getAttribute('data-img');
+      const thumbs = document.querySelectorAll('.modal-thumb-img');
+      if (modalMainImg) {
+        if (colorImg) {
+          modalMainImg.src = colorImg;
+        } else if (thumbs && thumbs[dotIdx]) {
+          modalMainImg.src = thumbs[dotIdx].src;
+          thumbs.forEach(t => t.classList.remove('active'));
+          thumbs[dotIdx].classList.add('active');
+        }
+      }
+
       if (window.AuralieTracking) {
         const pid = parseInt(String((productModal && productModal.getAttribute('data-product-id')) || '').replace(/\D/g, ''), 10) || null;
         window.AuralieTracking.track('product_variant_select', {
@@ -2248,7 +2269,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
     });
-  });
+  }
+
+);
 
   // 10.1. SIZE GUIDE MODAL LOGIC (BẢNG QUY ĐỔI KÍCH CỠ CHUẨN AURALIÈ THEO TỪNG MẶT HÀNG)
   const sizeGuideModal = document.getElementById('size-guide-modal');
@@ -2528,14 +2551,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="review-user-header">
                   <div class="review-avatar gold-av">${initials}</div>
                   <div class="review-user-info">
-                    <div class="review-user-name">${r.user_name} <span class="verified-buyer"><i class="fa-solid fa-shield-check"></i> ${r.is_verified_buyer ? 'Đã xác thực mua hàng' : 'Khách hàng'}</span></div>
+                    <div class="review-user-name">${Commerce.escape(r.user_name)} <span class="verified-buyer"><i class="fa-solid fa-shield-check"></i> ${r.is_verified_buyer ? 'Đã xác thực mua hàng' : 'Khách hàng'}</span></div>
                     <div class="review-meta">${r.variant_info || 'Trang phục may đo Haute Couture'} | ${dateStr}</div>
                   </div>
                   <div class="review-stars-given">${starsHTML}</div>
                 </div>
-                <p class="review-text">${r.comment}</p>
+                <p class="review-text">${Commerce.escape(r.comment)}</p>
                 <div class="review-actions">
-                  <button class="btn-helpful" onclick="this.innerHTML='<i class=\\'fa-solid fa-thumbs-up\\'></i> Cảm ơn bạn!'"><i class="fa-regular fa-thumbs-up"></i> Hữu ích</button>
+                  <button class="btn-helpful" data-likes="${r.helpful_count || 0}" onclick="window.likeReview(${r.id}, this)"><i class="fa-regular fa-thumbs-up"></i> Hữu ích (${r.helpful_count || 0})</button>
                 </div>
               </div>
             `;
@@ -2548,14 +2571,63 @@ document.addEventListener('DOMContentLoaded', () => {
       });
   };
 
+  window.likeReview = async function(revId, btn) {
+    if (!revId || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      await Commerce.request(`/api/v1/reviews/${revId}/like`, { method: 'POST' });
+      const count = Number(btn.dataset.likes) + 1;
+      btn.dataset.likes = count;
+      btn.innerHTML = `<i class="fa-solid fa-thumbs-up" style="color:var(--accent-gold);"></i> Đã thích (${count})`;
+    } catch (error) {
+      btn.disabled = false;
+      await Commerce.notify(error.message);
+    }
+  };
+
   // Toggle Write Review Form
   const toggleWriteReviewBtn = document.getElementById('toggle-write-review-btn');
   const writeReviewForm = document.getElementById('write-review-form');
 
   if (toggleWriteReviewBtn && writeReviewForm) {
-    toggleWriteReviewBtn.addEventListener('click', () => {
+    toggleWriteReviewBtn.addEventListener('click', async () => {
+      let currentUser = null;
+      try {
+        currentUser = JSON.parse(sessionStorage.getItem('auralie_user') || 'null');
+      } catch (e) { currentUser = null; }
+
+      if (!currentUser || !sessionStorage.getItem('auralie_token')) {
+        window.showLuxuryAlert({
+          title: 'Yêu Cầu Đăng Nhập',
+          message: 'Chưa đăng nhập quý khách chỉ có thể xem các đánh giá từ khách hàng khác. Vui lòng đăng nhập để gửi đánh giá sản phẩm.',
+          type: 'warning',
+          btnText: 'Đăng Nhập Ngay',
+          onConfirm: () => { window.location.href = 'login.html'; }
+        });
+        return;
+      }
+
+      const prodId = window.activeModalProductId || 1;
+      try {
+        const checkData = await Commerce.request(`/api/v1/products/${prodId}/reviews/eligibility`);
+        if (!checkData.eligible) {
+          window.showLuxuryAlert({
+            title: 'Chưa Thể Đánh Giá',
+            message: 'Chỉ khách hàng <strong>đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED)</strong> mới được quyền gửi đánh giá.',
+            type: 'warning',
+            btnText: 'Đã Hiểu'
+          });
+          return;
+        }
+      } catch (err) {
+        await Commerce.notify(err.message);
+        return;
+      }
+
       writeReviewForm.classList.toggle('hidden');
       if (!writeReviewForm.classList.contains('hidden')) {
+        const nameInput = document.getElementById('review-user-name');
+        if (nameInput) nameInput.value = currentUser.fullName || '';
         writeReviewForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     });
@@ -2612,10 +2684,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       fetch('/api/v1/reviews', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessionStorage.getItem('auralie_token') },
         body: JSON.stringify({
           productId: prodId,
-          userName: userName,
           rating: currentRatingScore,
           comment: userComment,
           variantInfo: variantStr
@@ -2633,7 +2704,7 @@ document.addEventListener('DOMContentLoaded', () => {
           writeReviewForm.classList.add('hidden');
           window.showLuxuryAlert({
             title: 'Đánh Giá Đã Lưu CSDL',
-            message: 'Cảm ơn Quý khách <strong>' + userName + '</strong>! Đánh giá đã được ghi nhận trực tiếp vào SQL Server và xuất bản trên hệ thống.',
+            message: 'Cảm ơn Quý khách <strong>' + Commerce.escape(userName) + '</strong>! Đánh giá đã được xuất bản.',
             type: 'success',
             btnText: 'Hoàn Tất',
             autoCloseMs: 3000
@@ -2672,7 +2743,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.setWishlistBadge = count => {
     document.querySelectorAll(wishlistBadgeSelector).forEach(badge => { badge.textContent = count; });
-    document.documentElement.classList.toggle('has-wishlist-count', Boolean(sessionStorage.getItem('auralie_token')) || count > 0);
+    document.documentElement.classList.toggle('has-wishlist-count', Boolean(sessionStorage.getItem('auralie_token')) && count > 0);
   };
 
   if (initialWishlistIds.length > 0) {
@@ -3006,6 +3077,17 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
       }
+    });
+  }
+  const removeCouponBtn = document.getElementById('remove-coupon-btn');
+  if (removeCouponBtn && couponInput) {
+    removeCouponBtn.addEventListener('click', async () => {
+      couponInput.value = '';
+      window.appliedCouponCode = null;
+      window.couponMessage = '';
+      removeCouponBtn.style.display = 'none';
+      await Commerce.refreshCoupon();
+      await Commerce.notify('Đã bỏ mã giảm giá.');
     });
   }
 

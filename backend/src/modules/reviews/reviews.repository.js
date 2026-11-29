@@ -3,7 +3,9 @@ const { query } = require('../../config/db');
 class ReviewRepository {
   static async findByProductId(productId) {
     const result = await query(`
-      SELECT * FROM product_reviews 
+      SELECT id, product_id, user_name, rating, comment, variant_info, image_url,
+        admin_reply, is_verified_buyer, helpful_count, created_at
+      FROM product_reviews
       WHERE product_id = @id 
       ORDER BY created_at DESC
     `, { id: productId });
@@ -38,6 +40,28 @@ class ReviewRepository {
       variantInfo: variantInfo || 'Khách hàng AURALIÈ VIP'
     });
     return true;
+  }
+
+  static async checkPurchaseEligibility(productId, userId) {
+    const id = Number(productId);
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) return false;
+    const result = await query(`
+      SELECT TOP (1) 1 AS eligible
+      FROM orders o
+      JOIN order_items oi ON oi.order_id = o.id
+      JOIN product_variants pv ON pv.id = oi.variant_id
+      WHERE o.user_id = @userId AND o.status = 'COMPLETED' AND pv.product_id = @productId
+    `, { productId: id, userId });
+    return result.recordset.length > 0;
+  }
+
+  static async like(id) {
+    const reviewId = Number(id);
+    if (!Number.isInteger(reviewId) || reviewId < 1 || reviewId > 2147483647) return false;
+    const result = await query(
+      'UPDATE product_reviews SET helpful_count = ISNULL(helpful_count, 0) + 1 WHERE id = @id', { id: reviewId }
+    );
+    return result.rowsAffected[0] > 0;
   }
 
   static async findAllForAdmin() {
