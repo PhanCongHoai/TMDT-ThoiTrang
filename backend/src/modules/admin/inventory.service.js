@@ -69,6 +69,22 @@ async function adjust(input, actor) {
     await new sql.Request(transaction).input('batchCode',sql.NVarChar(50),batchCode).input('quantity',sql.Int,after-before).input('actor',sql.NVarChar(100),`Admin #${actor.id}`)
       .input('notes',sql.NVarChar(sql.MAX),JSON.stringify({fingerprint,result,reason:data.reason}))
       .query("INSERT INTO inventory_imports (batch_code,supplier_name,total_quantity,total_cost,imported_by,notes) VALUES (@batchCode,N'Điều chỉnh nội bộ',@quantity,0,@actor,@notes)");
+    await new sql.Request(transaction)
+      .input('variantId', sql.Int, variant.id)
+      .input('productId', sql.Int, data.productId)
+      .input('movementType', sql.NVarChar(30), data.operation)
+      .input('delta', sql.Int, after - before)
+      .input('before', sql.Int, before)
+      .input('after', sql.Int, after)
+      .input('sourceRef', sql.NVarChar(100), batchCode)
+      .input('note', sql.NVarChar(500), data.reason || `Điều chỉnh tồn kho (${data.operation})`)
+      .input('actorId', sql.Int, actor.id)
+      .query(`
+        IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
+          INSERT INTO dbo.inventory_movements
+            (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note, actor_id)
+          VALUES (@variantId, @productId, @movementType, @delta, @before, @after, N'INVENTORY_ADJUST', @sourceRef, @note, @actorId)
+      `);
     await transaction.commit();
     return result;
   } catch (cause) {await transaction.rollback().catch(()=>{});throw cause;}

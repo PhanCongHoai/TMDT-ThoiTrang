@@ -167,7 +167,7 @@ class OrderController {
     try {
       const { id } = req.params;
       const { status } = req.body;
-      await OrderService.updateOrderStatus(id, status);
+      await OrderService.updateOrderStatus(id, status, req.user || null);
       return ApiResponse.success(res, null, `Đã cập nhật trạng thái đơn #${id} sang ${status} thành công!`);
     } catch (err) {
       next(err);

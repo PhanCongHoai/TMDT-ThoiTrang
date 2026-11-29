@@ -170,13 +170,18 @@ router.put('/:id', verifyToken, requireAdmin, async (req, res, next) => {
       return ApiResponse.error(res, 'Mã khách hàng không hợp lệ.', 400);
     }
 
-    const checkUser = await query('SELECT id, email, role_id FROM users WHERE id = @id', { id: targetUserId });
+    const checkUser = await query(`
+      SELECT u.id, u.email, u.role_id, membership.vip_tier AS current_tier, u.vip_tier_floor
+      FROM users u
+      ${membershipJoin}
+      WHERE u.id = @id
+    `, { id: targetUserId });
     if (!checkUser.recordset.length) {
       return ApiResponse.error(res, 'Không tìm thấy tài khoản khách hàng.', 404);
     }
 
-    const { vipTier, roleName } = req.body;
-    if (Object.keys(req.body).some(key => !['vipTier', 'roleName'].includes(key))) {
+    const { vipTier, roleName, reason } = req.body;
+    if (Object.keys(req.body).some(key => !['vipTier', 'roleName', 'reason'].includes(key))) {
       return ApiResponse.error(res, 'Admin chỉ được chỉnh hạng thành viên và vai trò.', 400);
     }
     if (vipTier !== undefined && !tiers.includes(vipTier)) {
@@ -189,12 +194,28 @@ router.put('/:id', verifyToken, requireAdmin, async (req, res, next) => {
       return ApiResponse.error(res, 'Bạn không thể tự bỏ quyền quản trị của tài khoản đang đăng nhập.', 400);
     }
 
+    const previousTier = checkUser.recordset[0].current_tier;
     await query(`
       UPDATE users
       SET vip_tier_floor = COALESCE(@vipTier, vip_tier_floor),
           role_id = COALESCE((SELECT id FROM roles WHERE role_name = @roleName), role_id)
       WHERE id = @id
     `, { id: targetUserId, vipTier: vipTier ?? null, roleName: roleName ?? null });
+
+    if (vipTier !== undefined && vipTier !== previousTier) {
+      await query(`
+        IF OBJECT_ID('dbo.membership_history', 'U') IS NOT NULL
+          INSERT INTO dbo.membership_history (user_id, from_tier, to_tier, reason, updated_by, updated_by_name)
+          VALUES (@userId, @fromTier, @toTier, @reason, @updatedBy, @updatedByName)
+      `, {
+        userId: targetUserId,
+        fromTier: previousTier,
+        toTier: vipTier,
+        reason: reason ? String(reason).slice(0, 500) : 'Quản trị viên điều chỉnh sàn hạng thành viên',
+        updatedBy: req.user.id,
+        updatedByName: req.user.fullName || req.user.email || `Admin #${req.user.id}`
+      });
+    }
 
     const updatedUserResult = await query(`
       SELECT u.id, u.full_name, u.email, u.phone, u.address, membership.vip_tier, u.vip_tier_floor, u.vip_points, spent.total_spent, r.role_name, u.created_at

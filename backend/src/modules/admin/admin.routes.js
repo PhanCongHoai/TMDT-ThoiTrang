@@ -6,6 +6,7 @@ const ApiResponse = require('../../utils/response');
 const ProductRepository = require('../products/products.repository');
 const InventoryService = require('./inventory.service');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
+const AdminReportsRepository = require('./reports.repository');
 
 router.get('/products/:id/variants', verifyToken, requireAdmin, async (req,res,next) => {
   try {return ApiResponse.success(res,await InventoryService.getVariants(req.params.id),'Lấy biến thể sản phẩm thành công');}
@@ -37,6 +38,12 @@ router.get('/stats', verifyToken, requireAdmin, async (req, res, next) => {
     const stockResult = await query('SELECT COALESCE(SUM(pv.stock_quantity),0) AS total_stock FROM product_variants pv JOIN products p ON p.id=pv.product_id WHERE p.is_active=1');
     const userResult = await query(`SELECT COUNT(*) AS total_users FROM users`);
     const reviewResult = await query(`SELECT COUNT(*) AS total_reviews, AVG(CAST(rating AS FLOAT)) AS avg_rating FROM product_reviews`);
+    const refundResult = await query(`
+      IF OBJECT_ID('dbo.refund_records', 'U') IS NOT NULL
+        SELECT COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END), 0) AS total_refunded FROM dbo.refund_records
+      ELSE
+        SELECT CAST(0 AS DECIMAL(18,2)) AS total_refunded
+    `);
     const catResult = await query(`
       SELECT c.name, COUNT(p.id) AS product_count 
       FROM categories c 
@@ -46,9 +53,13 @@ router.get('/stats', verifyToken, requireAdmin, async (req, res, next) => {
 
     const revSummary = revResult.recordset[0];
     const reviewSummary = reviewResult.recordset[0];
+    const totalRevenue = Number(revSummary.total_revenue);
+    const totalRefunded = Number(refundResult.recordset[0]?.total_refunded || 0);
 
     return ApiResponse.success(res, {
-      totalRevenue: Number(revSummary.total_revenue),
+      totalRevenue,
+      totalRefunded,
+      netRevenue: totalRevenue - totalRefunded,
       totalOrders: Number(revSummary.total_orders),
       pendingOrders: Number(revSummary.pending_orders),
       totalProducts: Number(prodResult.recordset[0].total_products),
@@ -65,6 +76,81 @@ router.get('/stats', verifyToken, requireAdmin, async (req, res, next) => {
 
 router.get('/revenue', verifyToken, requireAdmin, async (req, res, next) => {
   try { return ApiResponse.success(res, await revenueReport(req.query)); }
+  catch (error) { next(error); }
+});
+
+// ====================================================================
+// BÁO CÁO TÀI CHÍNH & VẬN HÀNH MỞ RỘNG (/api/v1/admin/reports/*)
+// ====================================================================
+router.get('/reports/cash-flow', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getCashFlowReport(req.query), 'Lấy báo cáo dòng tiền thành công'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/payment-reconciliation', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getPaymentReconciliation(req.query), 'Lấy báo cáo đối soát SePay thành công'); }
+  catch (error) { next(error); }
+});
+
+router.post('/reports/payment-reconciliation/unmatched/:id/resolve', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.resolveUnmatchedSepay(req.params.id, req.body, req.user), 'Đã cập nhật trạng thái đối soát giao dịch'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/refunds', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getRefundsReport(req.query), 'Lấy báo cáo hoàn tiền và doanh thu sau hoàn thành công'); }
+  catch (error) { next(error); }
+});
+
+router.post('/reports/refunds', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.createRefundRecord(req.body, req.user), 'Đã ghi nhận bản ghi hoàn tiền', 201); }
+  catch (error) { next(error); }
+});
+
+router.patch('/reports/refunds/:id', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.updateRefundStatus(req.params.id, req.body?.status, req.user), 'Đã cập nhật trạng thái hoàn tiền'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/revenue/export', verifyToken, requireAdmin, async (req, res, next) => {
+  try {
+    const exported = await AdminReportsRepository.exportRevenueCsv(req.query);
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      return ApiResponse.success(res, exported, 'Xuất báo cáo doanh thu thành công');
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${exported.filename}"`);
+    return res.status(200).send(exported.csv);
+  } catch (error) { next(error); }
+});
+
+router.get('/reports/orders', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getOrdersReport(req.query), 'Lấy báo cáo đơn hàng theo kỳ thành công'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/inventory-movements', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getInventoryMovementsReport(req.query), 'Lấy sổ biến động tồn kho thành công'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/gross-margin', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getGrossMarginReport(req.query), 'Lấy báo cáo lợi nhuận gộp thành công'); }
+  catch (error) { next(error); }
+});
+
+router.put('/products/:id/cost-price', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.updateProductCostPrice(req.params.id, req.body), 'Đã cập nhật giá vốn sản phẩm thành công'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/reviews', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getReviewsReport(req.query), 'Lấy báo cáo đánh giá theo thời gian thành công'); }
+  catch (error) { next(error); }
+});
+
+router.get('/reports/memberships', verifyToken, requireAdmin, async (req, res, next) => {
+  try { return ApiResponse.success(res, await AdminReportsRepository.getMembershipsReport(req.query), 'Lấy báo cáo thành viên theo thời gian thành công'); }
   catch (error) { next(error); }
 });
 

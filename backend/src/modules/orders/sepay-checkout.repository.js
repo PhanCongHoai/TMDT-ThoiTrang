@@ -25,10 +25,30 @@ function forSession(transaction, code) {
 async function release(transaction, session) {
   const items = JSON.parse(session.items).sort((a, b) => a.variant_id - b.variant_id);
   for (const item of items) {
-    await new sql.Request(transaction)
+    const res = await new sql.Request(transaction)
       .input('variantId', sql.Int, item.variant_id)
       .input('quantity', sql.Int, item.quantity)
-      .query('UPDATE product_variants SET stock_quantity = stock_quantity + @quantity WHERE id = @variantId');
+      .query(`
+        UPDATE product_variants SET stock_quantity = stock_quantity + @quantity
+        OUTPUT DELETED.product_id, DELETED.stock_quantity AS stock_before, INSERTED.stock_quantity AS stock_after
+        WHERE id = @variantId
+      `);
+    const mv = res.recordset[0];
+    if (mv) {
+      await new sql.Request(transaction)
+        .input('variantId', sql.Int, item.variant_id)
+        .input('productId', sql.Int, mv.product_id)
+        .input('delta', sql.Int, Number(item.quantity))
+        .input('before', sql.Int, mv.stock_before)
+        .input('after', sql.Int, mv.stock_after)
+        .input('sourceRef', sql.NVarChar(100), session.code)
+        .query(`
+          IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
+            INSERT INTO dbo.inventory_movements
+              (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note)
+            VALUES (@variantId, @productId, N'RELEASE', @delta, @before, @after, N'SEPAY_SESSION', @sourceRef, N'Giải phóng tồn kho phiên SePay hết hạn')
+        `);
+    }
   }
   if (session.coupon_id) {
     await new sql.Request(transaction).input('couponId', sql.Int, session.coupon_id)
@@ -40,7 +60,7 @@ async function release(transaction, session) {
 class SepayCheckoutRepository {
   static async create(orderData, items, couponId) {
     return transact(async transaction => {
-      await Orders.reserveCheckout(transaction, items, couponId);
+      await Orders.reserveCheckout(transaction, items, couponId, { sourceType: 'SEPAY_SESSION', sourceRef: orderData.orderCode, actorId: orderData.userId });
       const result = await forSession(transaction, orderData.orderCode)
         .input('userId', sql.Int, orderData.userId)
         .input('requestKey', sql.UniqueIdentifier, orderData.checkoutRequestKey || null)

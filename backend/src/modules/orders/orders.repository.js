@@ -17,7 +17,7 @@ class OrderRepository {
     if (variantId === null && productId === null && !rawId && !item.name) return null;
     const result = await query(`
       SELECT TOP (1) pv.id AS variant_id, pv.product_id, pv.size, pv.color,
-        pv.stock_quantity, pv.variant_price, pv.sku, p.name AS product_name,
+        pv.stock_quantity, pv.variant_price, COALESCE(pv.cost_price, p.cost_price) AS unit_cost, pv.sku, p.name AS product_name,
         p.base_price, p.is_active AS product_active, picture.image_url AS product_image_url
       FROM product_variants pv
       JOIN products p ON p.id = pv.product_id
@@ -79,7 +79,7 @@ class OrderRepository {
     await transaction.begin();
 
     try {
-      await this.reserveCheckout(transaction, items, couponId);
+      await this.reserveCheckout(transaction, items, couponId, { sourceType: 'ORDER', sourceRef: orderData.orderCode, actorId: orderData.userId });
       const orderId = await this.insertOrder(transaction, orderData, items);
       await transaction.commit();
       return orderId;
@@ -109,17 +109,31 @@ class OrderRepository {
       INSERT INTO orders (
         user_id, order_code, total_amount, discount_amount, shipping_fee,
         shipping_address, phone_number, payment_method, payment_status,
-        tracking_code, status, created_at, checkout_request_key, checkout_request_hash
+        tracking_code, status, created_at, paid_at, completed_at, checkout_request_key, checkout_request_hash
       )
       OUTPUT INSERTED.id
       VALUES (
         @userId, @orderCode, @totalAmount, @discountAmount, @shippingFee,
         @shippingAddress, @phoneNumber, @paymentMethod, @paymentStatus,
-        @trackingCode, @status, SYSDATETIME(), @checkoutRequestKey, @checkoutRequestHash
+        @trackingCode, @status, SYSDATETIME(),
+        CASE WHEN @paymentStatus = 'PAID' THEN SYSDATETIME() ELSE NULL END,
+        CASE WHEN @status = 'COMPLETED' THEN SYSDATETIME() ELSE NULL END,
+        @checkoutRequestKey, @checkoutRequestHash
       )
     `);
 
     const orderId = orderInsertRes.recordset[0].id;
+
+    await new sql.Request(transaction)
+      .input('orderId', sql.Int, orderId)
+      .input('toStatus', sql.NVarChar(30), orderData.status)
+      .input('changedBy', sql.Int, orderData.userId || null)
+      .input('note', sql.NVarChar(500), 'Khởi tạo đơn hàng')
+      .query(`
+        IF OBJECT_ID('dbo.order_status_history', 'U') IS NOT NULL
+          INSERT INTO dbo.order_status_history (order_id, from_status, to_status, changed_by, note)
+          VALUES (@orderId, NULL, @toStatus, @changedBy, @note)
+      `);
 
     for (const item of items) {
       const itemReq = new sql.Request(transaction);
@@ -127,6 +141,7 @@ class OrderRepository {
       itemReq.input('variantId', sql.Int, item.variant_id || null);
       itemReq.input('quantity', sql.Int, item.quantity);
       itemReq.input('price', sql.Decimal(18, 2), item.price);
+      itemReq.input('unitCost', sql.Decimal(18, 2), item.unit_cost !== undefined && item.unit_cost !== null ? Number(item.unit_cost) : null);
       itemReq.input('productName', sql.NVarChar(200), item.product_name || null);
       itemReq.input('productImage', sql.NVarChar(sql.MAX), item.product_image_url || null);
       itemReq.input('sku', sql.NVarChar(50), item.sku || null);
@@ -134,14 +149,14 @@ class OrderRepository {
       itemReq.input('color', sql.NVarChar(100), item.color || null);
 
       await itemReq.query(`
-        INSERT INTO order_items (order_id, variant_id, quantity, price, product_name, sku, size, color, product_image_url)
-        VALUES (@orderId, @variantId, @quantity, @price, @productName, @sku, @size, @color, @productImage)
+        INSERT INTO order_items (order_id, variant_id, quantity, price, unit_cost, product_name, sku, size, color, product_image_url)
+        VALUES (@orderId, @variantId, @quantity, @price, @unitCost, @productName, @sku, @size, @color, @productImage)
       `);
     }
     return orderId;
   }
 
-  static async reserveCheckout(transaction, items, couponId) {
+  static async reserveCheckout(transaction, items, couponId, ref = {}) {
     for (const item of [...items].sort((left, right) => left.variant_id - right.variant_id)) {
       if (item.variant_id) {
         const stockReq = new sql.Request(transaction);
@@ -152,12 +167,29 @@ class OrderRepository {
         const stockRes = await stockReq.query(`
           UPDATE product_variants WITH (UPDLOCK, ROWLOCK)
           SET stock_quantity = stock_quantity - @quantity
+          OUTPUT DELETED.product_id, DELETED.stock_quantity AS stock_before, INSERTED.stock_quantity AS stock_after
           WHERE id = @variantId AND stock_quantity >= @quantity
         `);
 
         if (stockRes.rowsAffected[0] === 0) {
           throw new Error(`Sản phẩm "${item.product_name}" (Biến thể: ${item.size} / ${item.color}) hiện không đủ tồn kho để đặt hàng.`);
         }
+        const movementRow = stockRes.recordset[0];
+        await new sql.Request(transaction)
+          .input('variantId', sql.Int, item.variant_id)
+          .input('productId', sql.Int, movementRow.product_id)
+          .input('delta', sql.Int, -Number(item.quantity))
+          .input('before', sql.Int, movementRow.stock_before)
+          .input('after', sql.Int, movementRow.stock_after)
+          .input('sourceType', sql.NVarChar(50), ref.sourceType || 'ORDER')
+          .input('sourceRef', sql.NVarChar(100), ref.sourceRef || null)
+          .input('actorId', sql.Int, ref.actorId || null)
+          .query(`
+            IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
+              INSERT INTO dbo.inventory_movements
+                (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note, actor_id)
+              VALUES (@variantId, @productId, N'RESERVE', @delta, @before, @after, @sourceType, @sourceRef, N'Giữ tồn kho khi đặt hàng', @actorId)
+          `);
       }
     }
 
@@ -216,7 +248,7 @@ class OrderRepository {
         throw new Error(`Đơn hàng ${order.order_code} đã ở trạng thái ${order.status}, không thể tự động hủy hoàn kho.`);
       }
 
-      // 2. Đổi trạng thái sang CANCELLED
+      // 2. Đổi trạng thái sang CANCELLED và lưu lịch sử
       const cancelReq = new sql.Request(transaction);
       cancelReq.input('orderId', sql.Int, orderId);
       await cancelReq.query(`
@@ -225,7 +257,17 @@ class OrderRepository {
         WHERE id = @orderId
       `);
 
-      // 3. Lấy danh sách item để cộng lại kho
+      await new sql.Request(transaction)
+        .input('orderId', sql.Int, orderId)
+        .input('fromStatus', sql.NVarChar(30), order.status)
+        .input('note', sql.NVarChar(500), reason || 'Hủy đơn hàng')
+        .query(`
+          IF OBJECT_ID('dbo.order_status_history', 'U') IS NOT NULL
+            INSERT INTO dbo.order_status_history (order_id, from_status, to_status, note)
+            VALUES (@orderId, @fromStatus, N'CANCELLED', @note)
+        `);
+
+      // 3. Lấy danh sách item để cộng lại kho và ghi sổ biến động
       const itemsReq = new sql.Request(transaction);
       itemsReq.input('orderId', sql.Int, orderId);
       const itemsRes = await itemsReq.query(`
@@ -238,11 +280,29 @@ class OrderRepository {
         const restockReq = new sql.Request(transaction);
         restockReq.input('variantId', sql.Int, it.variant_id);
         restockReq.input('qty', sql.Int, it.quantity);
-        await restockReq.query(`
+        const restockRes = await restockReq.query(`
           UPDATE product_variants 
           SET stock_quantity = stock_quantity + @qty 
+          OUTPUT DELETED.product_id, DELETED.stock_quantity AS stock_before, INSERTED.stock_quantity AS stock_after
           WHERE id = @variantId
         `);
+        const mv = restockRes.recordset[0];
+        if (mv) {
+          await new sql.Request(transaction)
+            .input('variantId', sql.Int, it.variant_id)
+            .input('productId', sql.Int, mv.product_id)
+            .input('delta', sql.Int, Number(it.quantity))
+            .input('before', sql.Int, mv.stock_before)
+            .input('after', sql.Int, mv.stock_after)
+            .input('sourceRef', sql.NVarChar(100), order.order_code)
+            .input('note', sql.NVarChar(500), reason || 'Hoàn kho do hủy đơn')
+            .query(`
+              IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
+                INSERT INTO dbo.inventory_movements
+                  (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note)
+                VALUES (@variantId, @productId, N'RELEASE', @delta, @before, @after, N'ORDER', @sourceRef, @note)
+            `);
+        }
       }
 
       await transaction.commit();
@@ -528,11 +588,71 @@ class OrderRepository {
   }
 
   /**
-   * Cập nhật trạng thái đơn hàng (Admin)
+   * Cập nhật trạng thái đơn hàng (Admin) - Ghi lịch sử trạng thái, mốc hoàn tất và thu tiền COD
    */
-  static async updateStatus(id, status) {
-    await query(`UPDATE orders SET status = @status WHERE id = @id`, { id, status });
-    return true;
+  static async updateStatus(id, status, actor = null) {
+    const pool = await poolPromise;
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+      const currentRes = await new sql.Request(transaction)
+        .input('id', sql.Int, id)
+        .query(`SELECT id, order_code, status, payment_method, payment_status, total_amount, completed_at, paid_at FROM orders WITH (UPDLOCK, ROWLOCK) WHERE id = @id`);
+      const order = currentRes.recordset[0];
+      if (!order) {
+        await OrderRepository.safeRollback(transaction, 'updateStatus: missing order');
+        return false;
+      }
+
+      const isCompleting = status === 'COMPLETED';
+      const shouldCollectCod = isCompleting && order.payment_method === 'COD' && order.payment_status === 'UNPAID';
+
+      await new sql.Request(transaction)
+        .input('id', sql.Int, id)
+        .input('status', sql.NVarChar(30), status)
+        .input('isCompleting', sql.Bit, isCompleting ? 1 : 0)
+        .input('collectCod', sql.Bit, shouldCollectCod ? 1 : 0)
+        .query(`
+          UPDATE orders
+          SET status = @status,
+              completed_at = CASE WHEN @isCompleting = 1 THEN COALESCE(completed_at, SYSDATETIME()) ELSE completed_at END,
+              payment_status = CASE WHEN @collectCod = 1 THEN N'PAID' ELSE payment_status END,
+              paid_at = CASE WHEN @collectCod = 1 THEN COALESCE(paid_at, SYSDATETIME()) ELSE paid_at END
+          WHERE id = @id
+        `);
+
+      if (order.status !== status) {
+        await new sql.Request(transaction)
+          .input('orderId', sql.Int, id)
+          .input('fromStatus', sql.NVarChar(30), order.status)
+          .input('toStatus', sql.NVarChar(30), status)
+          .input('changedBy', sql.Int, actor?.id || null)
+          .input('note', sql.NVarChar(500), shouldCollectCod ? 'Hoàn thành đơn & Xác nhận thu tiền COD' : 'Cập nhật trạng thái đơn hàng')
+          .query(`
+            IF OBJECT_ID('dbo.order_status_history', 'U') IS NOT NULL
+              INSERT INTO dbo.order_status_history (order_id, from_status, to_status, changed_by, note)
+              VALUES (@orderId, @fromStatus, @toStatus, @changedBy, @note)
+          `);
+      }
+
+      if (shouldCollectCod && Number(order.total_amount) > 0) {
+        await new sql.Request(transaction)
+          .input('transCode', sql.NVarChar(64), `COD-${order.order_code}`)
+          .input('orderId', sql.Int, order.id)
+          .input('amount', sql.Decimal(18, 2), Number(order.total_amount))
+          .query(`
+            IF NOT EXISTS (SELECT 1 FROM payment_transactions WHERE transaction_code = @transCode)
+              INSERT INTO payment_transactions (transaction_code, order_id, payment_method, amount, gateway_response_code, status, paid_at)
+              VALUES (@transCode, @orderId, N'COD', @amount, N'00', N'SUCCESS', SYSDATETIME())
+          `);
+      }
+
+      await transaction.commit();
+      return true;
+    } catch (err) {
+      await OrderRepository.safeRollback(transaction, 'updateStatus');
+      throw err;
+    }
   }
 
   /**
@@ -620,14 +740,29 @@ class OrderRepository {
         updateOrderReq.input('newOrderStatus', sql.NVarChar(30), newOrderStatus || null);
         updateOrderReq.input('paymentMethod', sql.NVarChar(30), paymentMethod);
 
-        await updateOrderReq.query(`
+        const prevRes = await updateOrderReq.query(`
           UPDATE orders WITH (UPDLOCK, ROWLOCK)
           SET 
             payment_status = ISNULL(@newPaymentStatus, payment_status),
             status = ISNULL(@newOrderStatus, status),
-            payment_method = @paymentMethod
+            payment_method = @paymentMethod,
+            paid_at = CASE WHEN @newPaymentStatus = 'PAID' THEN COALESCE(paid_at, SYSDATETIME()) ELSE paid_at END
+          OUTPUT DELETED.status AS old_status, INSERTED.status AS new_status
           WHERE id = @orderId
         `);
+        const statusRow = prevRes.recordset[0];
+        if (statusRow && statusRow.old_status !== statusRow.new_status) {
+          await new sql.Request(transaction)
+            .input('orderId', sql.Int, orderId)
+            .input('fromStatus', sql.NVarChar(30), statusRow.old_status)
+            .input('toStatus', sql.NVarChar(30), statusRow.new_status)
+            .input('note', sql.NVarChar(500), `Tự động cập nhật từ giao dịch ${transactionCode}`)
+            .query(`
+              IF OBJECT_ID('dbo.order_status_history', 'U') IS NOT NULL
+                INSERT INTO dbo.order_status_history (order_id, from_status, to_status, note)
+                VALUES (@orderId, @fromStatus, @toStatus, @note)
+            `);
+        }
       }
 
       await transaction.commit();
@@ -637,6 +772,34 @@ class OrderRepository {
       // Bắt lỗi vi phạm khóa duy nhất SQL Server (Error code 2627 hoặc 2601)
       if (err.number === 2627 || err.number === 2601) {
         return { duplicate: true, constraintViolated: true };
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Lưu giao dịch SePay hợp lệ nhưng chưa khớp được mã đơn hàng / phiên để đối soát
+   */
+  static async recordUnmatchedSepayTransaction({ transactionCode, gateway = null, transferType = 'in', amount, content = '', rawPayload = null }) {
+    try {
+      const pool = await poolPromise;
+      await pool.request()
+        .input('transactionCode', sql.NVarChar(64), transactionCode)
+        .input('gateway', sql.NVarChar(64), gateway)
+        .input('transferType', sql.NVarChar(20), transferType)
+        .input('amount', sql.Decimal(18, 2), amount)
+        .input('content', sql.NVarChar(sql.MAX), content)
+        .input('rawPayload', sql.NVarChar(sql.MAX), rawPayload ? JSON.stringify(rawPayload) : null)
+        .query(`
+          IF OBJECT_ID('dbo.sepay_unmatched_transactions', 'U') IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM dbo.sepay_unmatched_transactions WHERE transaction_code = @transactionCode)
+            INSERT INTO dbo.sepay_unmatched_transactions (transaction_code, gateway, transfer_type, amount, content, raw_payload)
+            VALUES (@transactionCode, @gateway, @transferType, @amount, @content, @rawPayload)
+        `);
+      return { recorded: true };
+    } catch (err) {
+      if (err.number === 2627 || err.number === 2601) {
+        return { duplicate: true };
       }
       throw err;
     }

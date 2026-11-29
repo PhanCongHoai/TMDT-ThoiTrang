@@ -22,6 +22,11 @@ GO
 -- ===================================================================
 -- 2. DỌN DẸP BẢNG CŨ (NẾU CÓ) ĐỂ TÁI TẠO MỚI CHUẨN XÁC
 -- ===================================================================
+IF OBJECT_ID(N'membership_history', N'U') IS NOT NULL DROP TABLE membership_history;
+IF OBJECT_ID(N'inventory_movements', N'U') IS NOT NULL DROP TABLE inventory_movements;
+IF OBJECT_ID(N'refund_records', N'U') IS NOT NULL DROP TABLE refund_records;
+IF OBJECT_ID(N'sepay_unmatched_transactions', N'U') IS NOT NULL DROP TABLE sepay_unmatched_transactions;
+IF OBJECT_ID(N'order_status_history', N'U') IS NOT NULL DROP TABLE order_status_history;
 IF OBJECT_ID(N'sepay_checkout_transfers', N'U') IS NOT NULL DROP TABLE sepay_checkout_transfers;
 IF OBJECT_ID(N'sepay_checkout_sessions', N'U') IS NOT NULL DROP TABLE sepay_checkout_sessions;
 IF OBJECT_ID(N'payment_transactions', N'U') IS NOT NULL DROP TABLE payment_transactions;
@@ -84,6 +89,7 @@ CREATE TABLE products (
     slug NVARCHAR(200) NOT NULL UNIQUE,
     description NVARCHAR(MAX),
     base_price DECIMAL(18, 2) NOT NULL,
+    cost_price DECIMAL(18, 2) NULL,
     category_id INT NULL,
     tag NVARCHAR(50) DEFAULT N'NEW ARRIVAL', -- NEW ARRIVAL, BESTSELLER, LIMITED, EXCLUSIVE
     material NVARCHAR(150) DEFAULT N'100% Cashmere Lụa Ý',
@@ -104,6 +110,7 @@ CREATE TABLE product_variants (
     color NVARCHAR(100) NOT NULL,
     stock_quantity INT DEFAULT 0,
     variant_price DECIMAL(18, 2),
+    cost_price DECIMAL(18, 2) NULL,
     sku NVARCHAR(50) UNIQUE,
     CONSTRAINT FK_Variants_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
@@ -131,6 +138,8 @@ CREATE TABLE orders (
     payment_status NVARCHAR(30) DEFAULT N'UNPAID', -- UNPAID, PAID, REFUNDED
     tracking_code NVARCHAR(50),
     status NVARCHAR(30) DEFAULT N'PENDING', -- PENDING, PROCESSING, SHIPPED, COMPLETED, CANCELLED
+    paid_at DATETIME2 NULL,
+    completed_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_Orders_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
@@ -142,6 +151,7 @@ CREATE TABLE order_items (
     variant_id INT NULL,
     quantity INT NOT NULL,
     price DECIMAL(18, 2) NOT NULL,
+    unit_cost DECIMAL(18, 2) NULL,
     CONSTRAINT FK_OrderItems_Orders FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     CONSTRAINT FK_OrderItems_Variants FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
 );
@@ -275,6 +285,77 @@ CREATE TABLE payment_transactions (
     status NVARCHAR(30) DEFAULT N'SUCCESS', -- SUCCESS, FAILED, PENDING, REFUNDED
     paid_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_PaymentTransactions_Orders FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
+-- 19. Bảng Lịch Sử Trạng Thái Đơn Hàng
+CREATE TABLE order_status_history (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    from_status NVARCHAR(30) NULL,
+    to_status NVARCHAR(30) NOT NULL,
+    changed_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    note NVARCHAR(500) NULL,
+    changed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 20. Bảng Giao Dịch SePay Chưa Khớp
+CREATE TABLE sepay_unmatched_transactions (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    transaction_code NVARCHAR(64) NOT NULL UNIQUE,
+    gateway NVARCHAR(64) NULL,
+    transfer_type NVARCHAR(20) NOT NULL DEFAULT N'in',
+    amount DECIMAL(18, 2) NOT NULL,
+    content NVARCHAR(MAX) NULL,
+    matched_status NVARCHAR(30) NOT NULL DEFAULT N'UNMATCHED',
+    matched_order_code NVARCHAR(50) NULL,
+    matched_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    matched_at DATETIME2 NULL,
+    raw_payload NVARCHAR(MAX) NULL,
+    received_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 21. Bảng Nhật Ký Hoàn Tiền
+CREATE TABLE refund_records (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    refund_code NVARCHAR(64) NOT NULL UNIQUE,
+    order_id INT NOT NULL REFERENCES orders(id),
+    order_item_id INT NULL REFERENCES order_items(id),
+    payment_transaction_id INT NULL REFERENCES payment_transactions(id),
+    amount DECIMAL(18, 2) NOT NULL,
+    reason NVARCHAR(500) NOT NULL,
+    status NVARCHAR(30) NOT NULL DEFAULT N'CONFIRMED',
+    processed_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    processed_by_name NVARCHAR(100) NULL,
+    refunded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 22. Bảng Sổ Biến Động Tồn Kho
+CREATE TABLE inventory_movements (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    variant_id INT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
+    product_id INT NOT NULL,
+    movement_type NVARCHAR(30) NOT NULL,
+    quantity_delta INT NOT NULL,
+    stock_before INT NULL,
+    stock_after INT NULL,
+    source_type NVARCHAR(50) NOT NULL,
+    source_ref NVARCHAR(100) NULL,
+    note NVARCHAR(500) NULL,
+    actor_id INT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 23. Bảng Lịch Sử Thay Đổi Hạng Thành Viên
+CREATE TABLE membership_history (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_tier NVARCHAR(30) NULL,
+    to_tier NVARCHAR(30) NOT NULL,
+    reason NVARCHAR(500) NULL,
+    updated_by INT NULL,
+    updated_by_name NVARCHAR(100) NULL,
+    changed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 GO
 

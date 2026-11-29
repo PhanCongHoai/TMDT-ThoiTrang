@@ -162,6 +162,7 @@ class OrderService {
         color: resolved.color,
         sku: resolved.sku,
         price: itemPrice,
+        unit_cost: resolved.unit_cost !== undefined && resolved.unit_cost !== null ? Number(resolved.unit_cost) : null,
         quantity: qty
       });
     }
@@ -489,10 +490,23 @@ class OrderService {
     }
 
     if (!matchedOrder) {
+      const incomingAmount = Number(transferAmount);
+      if (Number.isFinite(incomingAmount) && incomingAmount > 0) {
+        await OrderRepository.recordUnmatchedSepayTransaction({
+          transactionCode,
+          gateway: gateway || null,
+          transferType: transferType || 'in',
+          amount: incomingAmount,
+          content,
+          rawPayload: body
+        });
+      }
       return {
         success: false,
         notFound: true,
-        message: 'Không tìm thấy đơn hàng khớp với nội dung chuyển khoản ngân hàng'
+        unmatchedRecorded: Number.isFinite(incomingAmount) && incomingAmount > 0,
+        transactionCode,
+        message: 'Không tìm thấy đơn hàng khớp với nội dung chuyển khoản ngân hàng. Giao dịch đã được lưu để đối soát.'
       };
     }
 
@@ -888,7 +902,7 @@ class OrderService {
   /**
    * Cập nhật trạng thái đơn hàng (Admin State Machine Guard)
    */
-  static async updateOrderStatus(id, newStatus) {
+  static async updateOrderStatus(id, newStatus, actor = null) {
     const order = await OrderRepository.findById(id);
     if (!order) {
       const err = new Error(`Không tìm thấy đơn hàng #${id}`);
@@ -904,7 +918,7 @@ class OrderService {
       return OrderRepository.cancelAndRestockOrder(id, 'Admin hủy đơn hàng');
     }
 
-    return OrderRepository.updateStatus(id, newStatus);
+    return OrderRepository.updateStatus(id, newStatus, actor);
   }
 
   /**
