@@ -1,4 +1,5 @@
 const { sql, poolPromise, query } = require('../../config/db');
+const { OrderStateMachine } = require('./orders.state-machine');
 
 /**
  * OrderRepository - Tầng tương tác CSDL cho Đơn hàng & Tồn kho
@@ -212,6 +213,7 @@ class OrderRepository {
    * Hủy đơn hàng và Hoàn lại tồn kho (Chống hoàn kho trùng lặp)
    */
   static async cancelAndRestockOrder(orderId, reason = 'Khách hủy hoặc hết hạn thanh toán') {
+    reason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : 'Hủy đơn hàng';
     const pool = await poolPromise;
     const transaction = new sql.Transaction(pool);
 
@@ -222,7 +224,7 @@ class OrderRepository {
       const checkReq = new sql.Request(transaction);
       checkReq.input('orderId', sql.Int, orderId);
       const checkRes = await checkReq.query(`
-        SELECT id, status, payment_status, order_code
+        SELECT id, status, payment_status, order_code, total_amount
         FROM orders WITH (UPDLOCK, ROWLOCK)
         WHERE id = @orderId
       `);
@@ -300,13 +302,34 @@ class OrderRepository {
               IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
                 INSERT INTO dbo.inventory_movements
                   (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note)
-                VALUES (@variantId, @productId, N'RELEASE', @delta, @before, @after, N'ORDER', @sourceRef, @note)
+                VALUES (@variantId, @productId, N'RETURN', @delta, @before, @after, N'ORDER', @sourceRef, @note)
             `);
         }
       }
 
+      const refund = await new sql.Request(transaction)
+        .input('orderId', sql.Int, orderId)
+        .input('total', sql.Decimal(18, 2), order.payment_status === 'PAID' ? order.total_amount : 0)
+        .input('reason', sql.NVarChar(500), reason)
+        .query(`
+          DECLARE @received decimal(18,2) = (
+            SELECT COALESCE(SUM(amount), 0) FROM payment_transactions
+            WHERE order_id = @orderId AND status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')
+          );
+          IF @received = 0 SET @received = @total;
+          DECLARE @remaining decimal(18,2) = @received - (
+            SELECT COALESCE(SUM(amount), 0) FROM dbo.refund_records
+            WHERE order_id = @orderId AND status IN ('PENDING', 'CONFIRMED')
+          );
+          IF @remaining > 0
+            INSERT INTO dbo.refund_records (refund_code, order_id, amount, reason, status)
+            VALUES (CONCAT('RF-CANCEL-', @orderId), @orderId, @remaining, @reason, 'PENDING');
+          SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM dbo.refund_records WHERE order_id = @orderId AND status = 'PENDING'
+          ) THEN 1 ELSE 0 END AS refund_pending;
+        `);
       await transaction.commit();
-      return { success: true, orderCode: order.order_code };
+      return { success: true, orderCode: order.order_code, refundPending: Boolean(refund.recordset[0].refund_pending) };
     } catch (err) {
       await OrderRepository.safeRollback(transaction, 'cancelAndRestockOrder');
       throw err;
@@ -385,14 +408,17 @@ class OrderRepository {
           o.shipping_address, o.phone_number, o.payment_method, o.payment_status,
           o.status, o.tracking_code, o.created_at,
           (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) AS items_count,
-          firstItem.product_name, firstItem.product_image_url
+          firstItem.product_name, firstItem.product_image_url, firstItem.category_name,
+          CASE WHEN EXISTS (SELECT 1 FROM dbo.refund_records rr WHERE rr.order_id = o.id AND rr.status = 'PENDING')
+            THEN 1 ELSE 0 END AS refund_pending
         FROM orders o
         OUTER APPLY (
           SELECT TOP (1) COALESCE(NULLIF(oi.product_name, ''), p.name) AS product_name,
-            COALESCE(oi.product_image_url, picture.image_url) AS product_image_url
+            COALESCE(oi.product_image_url, picture.image_url) AS product_image_url, c.name AS category_name
           FROM order_items oi
           LEFT JOIN product_variants pv ON oi.variant_id = pv.id
           LEFT JOIN products p ON pv.product_id = p.id
+          LEFT JOIN categories c ON c.id = p.category_id
           OUTER APPLY (
             SELECT TOP (1) image_url FROM product_images WHERE product_id = p.id
               AND (NULLIF(oi.product_name, '') IS NULL OR oi.product_name = p.name)
@@ -447,10 +473,11 @@ class OrderRepository {
         COALESCE(oi.color, pv.color) AS color,
         COALESCE(oi.sku, pv.sku) AS sku,
         COALESCE(NULLIF(oi.product_name, ''), p.name) AS product_name,
-        COALESCE(oi.product_image_url, picture.image_url) AS product_image_url
+        COALESCE(oi.product_image_url, picture.image_url) AS product_image_url, c.name AS category_name
       FROM order_items oi
       LEFT JOIN product_variants pv ON oi.variant_id = pv.id
       LEFT JOIN products p ON pv.product_id = p.id
+      LEFT JOIN categories c ON c.id = p.category_id
       OUTER APPLY (
         SELECT TOP (1) image_url FROM product_images WHERE product_id = p.id
           AND (NULLIF(oi.product_name, '') IS NULL OR oi.product_name = p.name)
@@ -521,6 +548,8 @@ class OrderRepository {
     req.input('limitNum', sql.Int, limitNum);
     const dataRes = await req.query(`
       SELECT o.*, u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.refund_records rr WHERE rr.order_id = o.id AND rr.status = 'PENDING')
+          THEN 1 ELSE 0 END AS refund_pending,
         (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) AS items_count
       FROM orders o
       LEFT JOIN users u ON o.user_id = u.id
@@ -605,6 +634,7 @@ class OrderRepository {
       }
 
       const isCompleting = status === 'COMPLETED';
+      OrderStateMachine.validateTransition(order.status, status, order);
       const shouldCollectCod = isCompleting && order.payment_method === 'COD' && order.payment_status === 'UNPAID';
 
       await new sql.Request(transaction)
@@ -697,6 +727,11 @@ class OrderRepository {
     await transaction.begin();
 
     try {
+      const current = await new sql.Request(transaction).input('orderId', sql.Int, orderId)
+        .query('SELECT status FROM orders WITH (UPDLOCK, ROWLOCK) WHERE id = @orderId');
+      const order = current.recordset[0];
+      if (!order) throw Object.assign(new Error('Không tìm thấy đơn giao dịch.'), { statusCode: 404 });
+      const late = order.status === 'CANCELLED';
       // 1. Kiểm tra sự tồn tại của transaction_code với UPDLOCK, ROWLOCK để chống xử lý đồng thời
       const checkTxReq = new sql.Request(transaction);
       checkTxReq.input('transCode', sql.NVarChar(64), transactionCode);
@@ -721,23 +756,38 @@ class OrderRepository {
       insTxReq.input('paymentMethod', sql.NVarChar(30), paymentMethod);
       insTxReq.input('amount', sql.Decimal(18, 2), amount);
       insTxReq.input('gatewayResponseCode', sql.NVarChar(20), gatewayResponseCode);
-      insTxReq.input('status', sql.NVarChar(30), txStatus);
+      insTxReq.input('status', sql.NVarChar(30), late ? 'LATE_PAYMENT' : txStatus);
 
-      await insTxReq.query(`
+      const inserted = await insTxReq.query(`
         INSERT INTO payment_transactions (
           transaction_code, order_id, payment_method, amount, gateway_response_code, status, paid_at
         )
+        OUTPUT INSERTED.id
         VALUES (
           @transCode, @orderId, @paymentMethod, @amount, @gatewayResponseCode, @status, SYSDATETIME()
         )
       `);
+
+      if (late) {
+        await new sql.Request(transaction)
+          .input('orderId', sql.Int, orderId)
+          .input('transactionId', sql.Int, inserted.recordset[0].id)
+          .input('amount', sql.Decimal(18, 2), amount)
+          .query(`
+            INSERT INTO dbo.refund_records (refund_code, order_id, payment_transaction_id, amount, reason, status)
+            VALUES (CONCAT('RF-LATE-', @transactionId), @orderId, @transactionId, @amount,
+              N'Đã nhận chuyển khoản sau khi đơn bị hủy. Cần đối soát và hoàn tiền.', 'PENDING');
+          `);
+        await transaction.commit();
+        return { success: true, late: true, transactionCode };
+      }
 
       // 3. Khóa hàng và cập nhật đơn hàng (nếu có yêu cầu đổi trạng thái)
       if (newPaymentStatus || newOrderStatus) {
         const updateOrderReq = new sql.Request(transaction);
         updateOrderReq.input('orderId', sql.Int, orderId);
         updateOrderReq.input('newPaymentStatus', sql.NVarChar(30), newPaymentStatus || null);
-        updateOrderReq.input('newOrderStatus', sql.NVarChar(30), newOrderStatus || null);
+        updateOrderReq.input('newOrderStatus', sql.NVarChar(30), order.status === 'PENDING' ? newOrderStatus || null : null);
         updateOrderReq.input('paymentMethod', sql.NVarChar(30), paymentMethod);
 
         const prevRes = await updateOrderReq.query(`

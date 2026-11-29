@@ -564,7 +564,7 @@
         <dt>Mã vận đơn</dt><dd>${escape(order.trackingCode || 'Chưa có')}</dd>
         <dt>Tổng tiền</dt><dd>${Number(order.totalAmount).toLocaleString('vi-VN')} ₫</dd></dl>
         ${!order.isFullyVerified ? '<p>Cung cấp số điện thoại đặt hàng để xem đầy đủ thông tin nhận hàng.</p>' : ''}
-        <h3>Sản phẩm trong đơn</h3><ul class="tracked-order-items">${order.items.map(item => `<li>${item.image ? `<img src="${escape(item.image)}" alt="">` : ''}<span>${escape(item.name || 'Sản phẩm trong đơn')} — ${escape(item.size)} / ${escape(item.color)} × ${Number(item.quantity)}</span></li>`).join('')}</ul>`, 'Đóng');
+        <h3>Sản phẩm trong đơn</h3><ul class="tracked-order-items">${order.items.map(item => `<li>${item.image ? `<img src="${escape(item.image)}" alt="">` : ''}<span>${escape(item.name || 'Sản phẩm trong đơn')}${item.categoryName ? ' · ' + escape(item.categoryName) : ''} — ${escape(item.size)} / ${escape(item.color)} × ${Number(item.quantity)}</span></li>`).join('')}</ul>`, 'Đóng');
     } catch (error) { await notify(error.message); }
   }
   async function openTracker() {

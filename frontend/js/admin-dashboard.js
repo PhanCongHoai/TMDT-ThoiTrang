@@ -54,20 +54,43 @@
       };
       for (const [id, value] of Object.entries(values)) document.getElementById(id).textContent = value;
       feedback.textContent = '';
-      if (!window.Chart) return;
       charts.forEach(chart => chart.destroy());
       const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
       const monthly = new Map(report.timeline.map(row => [row.period.slice(5, 7), row.revenue]));
-      const options = { responsive: true, maintainAspectRatio: false };
+      const categories = report.categories.filter(row => Number(row.revenue) > 0);
+      const total = categories.reduce((sum, row) => sum + Number(row.revenue), 0);
+      const palette = ['#303030', '#c9a24d', '#795548', '#2e7d32', '#8256a3', '#407a8e'];
+      const canvas = document.getElementById('categoryPieChart');
+      const legend = document.getElementById('category-pie-legend');
+      const empty = document.getElementById('category-pie-empty');
+      const percent = amount => (Number(amount) / total).toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 });
+      canvas.hidden = !total;
+      empty.hidden = Boolean(total);
+      legend.replaceChildren(...categories.map((row, index) => {
+        const item = document.createElement('li');
+        const swatch = document.createElement('span');
+        swatch.style.backgroundColor = palette[index % palette.length];
+        swatch.setAttribute('aria-hidden', 'true');
+        item.append(swatch, row.category + ' · ' + percent(row.revenue));
+        return item;
+      }));
+      if (!window.Chart) return;
       charts = [
         new Chart(document.getElementById('revenueChart'), { type: 'bar',
           data: { labels: months.map(month => 'T' + Number(month)),
-            datasets: [{ label: 'Doanh thu (₫)', data: months.map(month => monthly.get(month) || 0), backgroundColor: '#c9a24d' }] }, options }),
-        new Chart(document.getElementById('categoryPieChart'), { type: 'doughnut',
-          data: { labels: report.categories.map(row => row.category),
-            datasets: [{ data: report.categories.map(row => row.revenue),
-              backgroundColor: ['#303030', '#c9a24d', '#795548', '#2e7d32', '#8256a3', '#407a8e'] }] }, options })
+            datasets: [{ label: 'Doanh thu (₫)', data: months.map(month => monthly.get(month) || 0), backgroundColor: '#c9a24d' }] },
+          options: { responsive: true, maintainAspectRatio: false } })
       ];
+      if (total) charts.push(new Chart(canvas, { type: 'doughnut',
+        data: { labels: categories.map(row => row.category),
+          datasets: [{ data: categories.map(row => Number(row.revenue)), backgroundColor: palette }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            label: context => `${context.label}: ${currency(context.raw)} (${percent(context.raw)})`
+          } } }
+        }
+      }));
     } catch (error) {
       if (version !== loadVersion) return;
       feedback.textContent = 'Không tải được báo cáo tổng quan.';
@@ -75,11 +98,11 @@
     }
   }
 
-  function table(headers, rows) {
+  function table(headers, rows, renderAction) {
     if (!rows.length) return '<p>Chưa có dữ liệu phù hợp.</p>';
     return `<div class="table-responsive-wrapper"><table class="admin-table"><thead><tr>
-      ${headers.map(header => `<th scope="col">${Commerce.escape(header)}</th>`).join('')}</tr></thead><tbody>
-      ${rows.map(row => `<tr>${row.map(cell => `<td>${Commerce.escape(cell)}</td>`).join('')}</tr>`).join('')}
+      ${headers.map(header => `<th scope="col">${Commerce.escape(header)}</th>`).join('')}${renderAction ? '<th scope="col">Thao tác</th>' : ''}</tr></thead><tbody>
+      ${rows.map((row, index) => `<tr>${row.map(cell => `<td>${Commerce.escape(cell)}</td>`).join('')}${renderAction ? `<td>${renderAction(index)}</td>` : ''}</tr>`).join('')}
       </tbody></table></div>`;
   }
 
@@ -88,30 +111,45 @@
     if (period === 'year') return year;
     if (period === 'quarter') return `Quý ${Math.ceil(Number(month) / 3)}/${year}`;
     if (period === 'month') return `${month}/${year}`;
+    if (period === 'week') {
+      const end = new Date(date + 'T00:00:00Z');
+      end.setUTCDate(end.getUTCDate() + 6);
+      return `${day}/${month}/${year} – ${end.toLocaleDateString('vi-VN', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+    }
     return `${day}/${month}/${year}`;
   }
 
+  function renderReport(view, content, setup) {
+    const page = document.querySelector(`#tab-sec-${view}`);
+    if (!page) return;
+    page.innerHTML = '<form class="admin-page-report">' + content + '</form>';
+    setup(page.querySelector('form'));
+  }
+
   function openRevenue() {
-    void Commerce.dialog('Doanh thu chi tiết', `
-      <p>Doanh thu theo ngày đặt đơn, tính theo số tiền sau giảm giá và đối chiếu khoản hoàn đã xác nhận.</p>
+    renderReport('revenue', `
+      <p>Ghi nhận doanh thu theo ngày hoàn tất đơn, sau giảm giá và các khoản hoàn được xác nhận trên đơn hoàn tất.</p>
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
-        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
+        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
         <label>Sản phẩm<select name="productId"><option value="">Tất cả sản phẩm</option></select></label>
       </div>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0;">
         <button type="button" class="btn-primary-luxury" data-report-filter>Lọc doanh thu</button>
         <button type="button" class="review-pill" data-report-export><i class="fa-solid fa-file-csv"></i> Tải báo cáo CSV (Server)</button>
       </div>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       const exportBtn = form.querySelector('[data-report-export]');
       const picker = form.elements.productId;
+      let appliedFilters;
       async function refresh() {
         const params = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
+        appliedFilters = null;
         filter.disabled = true;
+        exportBtn.disabled = true;
         output.innerHTML = '<p role="status"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu…</p>';
         try {
           const [report, refundView] = await Promise.all([
@@ -121,22 +159,28 @@
           picker.replaceChildren(new Option('Tất cả sản phẩm', ''), ...report.options.map(item => new Option(item.name, item.id)));
           picker.value = params.productId || '';
           const sum = refundView.summary || {};
-          output.innerHTML = `<p><strong>Trước hoàn:</strong> ${currency(sum.grossRevenue || 0)} · <strong>Hoàn xác nhận:</strong> ${currency(sum.confirmedRefundTotal || 0)} · <strong>Doanh thu sau hoàn:</strong> ${currency(sum.netRevenueAfterRefund || 0)}</p>
+          output.innerHTML = `<p><strong>Trước hoàn:</strong> ${currency(sum.grossRevenue || 0)} · <strong>Hoàn trên đơn đã hoàn tất:</strong> ${currency(sum.recognizedRefundTotal || 0)} · <strong>Doanh thu sau hoàn:</strong> ${currency(sum.netRevenueAfterRefund || 0)}</p>
             <h3>Theo thời gian</h3>${table(['Kỳ', 'Đơn', 'Số lượng', 'Doanh thu', 'Hoàn tiền', 'Sau hoàn'],
             refundView.byPeriod.map(row => [periodName(params.period, row.period), row.order_count, row.units, currency(row.booked_revenue), currency(row.refunded_amount), currency(row.net_revenue)]))}
             <h3>Theo sản phẩm</h3>${table(['Sản phẩm', 'Số lượng bán', 'Doanh thu', 'Hoàn tiền', 'Sau hoàn'],
             refundView.byProduct.map(row => [row.product_name || 'Chưa có chi tiết', row.units, currency(row.booked_revenue), currency(row.refunded_amount), currency(row.net_revenue)]))}`;
+          appliedFilters = params;
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
           output.querySelector('[data-retry]').onclick = refresh;
-        } finally { filter.disabled = false; }
+        } finally {
+          filter.disabled = false;
+          exportBtn.disabled = !appliedFilters;
+        }
       }
       exportBtn.onclick = async () => {
-        const params = new URLSearchParams([...new FormData(form)].filter(([, value]) => value));
+        if (!appliedFilters) return;
+        const params = new URLSearchParams(appliedFilters);
         exportBtn.disabled = true;
         try {
           const response = await fetch('/api/v1/admin/reports/revenue/export?' + params.toString(), {
-            headers: { Authorization: `Bearer ${sessionStorage.getItem('auralie_token') || ''}` }
+            headers: { Authorization: `Bearer ${sessionStorage.getItem('auralie_token') || ''}` },
+            signal: AbortSignal.timeout(12000)
           });
           if (!response.ok) throw new Error(`Không thể tải báo cáo (HTTP ${response.status}).`);
           const blob = await response.blob();
@@ -162,16 +206,16 @@
   }
 
   function openCashFlow() {
-    void Commerce.dialog('Dòng tiền theo ngày thu / hoàn', `
+    renderReport('cash-flow', `
       <p>Tổng hợp tiền thực thu theo ngày giao dịch (<code>paid_at</code>) và các khoản hoàn đã xác nhận.</p>
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
-        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
+        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
         <label>Phương thức<select name="method"><option value="">Tất cả</option><option value="SEPAY_QR">SePay QR</option><option value="COD">COD</option><option value="VISA">VISA</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem dòng tiền</button>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       async function refresh() {
@@ -196,7 +240,7 @@
   }
 
   function openReconciliation() {
-    void Commerce.dialog('Đối soát SePay & Tiền chưa khớp', `
+    renderReport('reconciliation', `
       <p>Đối chiếu số tiền dự kiến từ phiên VietQR / đơn hàng với giao dịch SePay thực nhận và các khoản chưa khớp mã.</p>
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
@@ -204,7 +248,7 @@
         <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="MATCHED">Khớp đủ</option><option value="UNDERPAID">Thiếu tiền</option><option value="OVERPAID">Thừa tiền</option><option value="LATE">Chuyển muộn</option><option value="EXPIRED">Hết hạn</option><option value="UNMATCHED">Chưa khớp mã</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Đối soát</button>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       async function refresh() {
@@ -227,14 +271,14 @@
   }
 
   function openRefundsModal() {
-    void Commerce.dialog('Hoàn tiền & Doanh thu sau hoàn', `
+    renderReport('refunds', `
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
         <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="CONFIRMED">Đã xác nhận</option><option value="PENDING">Chờ duyệt</option><option value="REJECTED">Từ chối</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       async function refresh() {
@@ -243,9 +287,31 @@
         try {
           const data = await get('/api/v1/admin/reports/refunds', params);
           const s = data.summary;
-          output.innerHTML = `<p><strong>Doanh thu trước hoàn:</strong> ${currency(s.grossRevenue)} · <strong>Hoàn xác nhận:</strong> ${currency(s.confirmedRefundTotal)} · <strong>Sau hoàn:</strong> ${currency(s.netRevenueAfterRefund)}</p>
+          output.innerHTML = `<p><strong>Chờ hoàn:</strong> ${currency(s.pendingRefundTotal)} · <strong>Hoàn đã xác nhận:</strong> ${currency(s.confirmedRefundTotal)}</p>
             <h3>Lịch sử bản ghi hoàn</h3>${table(['Mã hoàn', 'Mã đơn', 'Dòng hàng', 'Số tiền', 'Lý do', 'Trạng thái', 'Người xử lý', 'Thời điểm'],
-            data.records.map(r => [r.refund_code, r.order_code, r.item_name, currency(r.amount), r.reason, r.status, r.processed_by_name || '—', new Date(r.refunded_at).toLocaleString('vi-VN')]))}`;
+            data.records.map(r => [r.refund_code, r.order_code, r.item_name, currency(r.amount), r.reason,
+              ({ PENDING: 'Chờ hoàn tiền', CONFIRMED: 'Đã hoàn tiền', REJECTED: 'Từ chối' })[r.status],
+              r.processed_by_name || '—', r.status === 'PENDING' ? '—' : new Date(r.refunded_at).toLocaleString('vi-VN')]),
+            index => data.records[index].status === 'PENDING'
+              ? `<button type="button" class="admin-action-btn" data-refund-id="${Number(data.records[index].id)}">Xác nhận đã hoàn tiền</button>` : '—')}`;
+          output.querySelectorAll('[data-refund-id]').forEach(button => {
+            button.onclick = async () => {
+              const record = data.records.find(row => Number(row.id) === Number(button.dataset.refundId));
+              if (!record || button.disabled) return;
+              button.disabled = true;
+              try {
+                const confirmed = await Commerce.dialog('Xác nhận giao dịch hoàn tiền',
+                  `<p>Đối chiếu khoản hoàn <strong>${currency(record.amount)}</strong> của đơn ${Commerce.escape(record.order_code)} trước khi xác nhận.</p>
+                  <label class="refund-confirm-check"><input type="checkbox" name="refunded" required> Tôi đã xác nhận tiền được hoàn cho khách</label>`, 'Xác nhận đã hoàn');
+                if (!confirmed) return;
+                await request(`/api/v1/admin/reports/refunds/${record.id}`, {
+                  method: 'PATCH', body: JSON.stringify({ status: 'CONFIRMED' })
+                });
+                await refresh();
+              } catch (error) { await Commerce.notify(error.message); }
+              finally { button.disabled = false; }
+            };
+          });
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p>`;
         } finally { filter.disabled = false; }
@@ -256,14 +322,14 @@
   }
 
   function openGrossMargin() {
-    void Commerce.dialog('Báo cáo Lợi nhuận gộp', `
+    renderReport('gross-margin', `
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
-        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
+        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem lợi nhuận</button>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       async function refresh() {
@@ -273,6 +339,7 @@
           const data = await get('/api/v1/admin/reports/gross-margin', params);
           const s = data.summary;
           output.innerHTML = `<p><strong>Doanh thu:</strong> ${currency(s.revenue)} · <strong>Giá vốn (COGS):</strong> ${currency(s.cogs)} · <strong>Lợi nhuận gộp:</strong> ${currency(s.grossProfit)} (${s.marginPercent}%) · <strong>Độ phủ giá vốn:</strong> ${s.costCoveragePercent}%</p>
+            <p><strong>Lỗ hao hụt:</strong> ${currency(-s.inventoryLoss)} · <strong>Lợi nhuận sau hao hụt:</strong> ${currency(s.profitAfterInventoryLoss)}</p>
             ${s.missingCostLines > 0 ? `<p class="admin-muted">Lưu ý: có ${s.missingCostLines} dòng bán chưa gán giá vốn (cần cập nhật costPrice cho sản phẩm).</p>` : ''}
             ${table(['Sản phẩm', 'SL bán', 'Doanh thu', 'Giá vốn', 'Lợi nhuận gộp', 'Biên LN %'],
             data.products.map(r => [r.product_name, r.units, currency(r.revenue), currency(r.cogs), currency(r.gross_profit), `${r.margin_percent}%`]))}`;
@@ -286,14 +353,14 @@
   }
 
   function openInventoryMovements() {
-    void Commerce.dialog('Sổ biến động tồn kho theo kỳ & biến thể', `
-      <div class="admin-report-filters">
+    renderReport('inventory-movements', `
+      <div class="admin-report-filters stock-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
-        <label>Loại biến động<select name="movementType"><option value="">Tất cả</option><option value="IMPORT">Nhập kho</option><option value="EXPORT">Xuất kho</option><option value="RESERVE">Giữ kho</option><option value="RELEASE">Giải phóng</option></select></label>
+        <label>Loại biến động<select name="movementType"><option value="">Tất cả</option><option value="IMPORT">Nhập kho</option><option value="SALE">Xuất bán</option><option value="WRITE_OFF">Hao hụt / loại bỏ</option><option value="RETURN">Trả kho do hủy đơn</option><option value="RESERVE">Giữ kho</option><option value="RELEASE">Bỏ giữ kho</option></select></label>
+        <button type="button" class="btn-primary-luxury" data-report-filter>Xem sổ kho</button>
       </div>
-      <button type="button" class="btn-primary-luxury" data-report-filter>Xem sổ kho</button>
-      <div data-report-output aria-live="polite"></div>`, '', form => {
+      <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       async function refresh() {
@@ -302,11 +369,12 @@
         try {
           const data = await get('/api/v1/admin/reports/inventory-movements', params);
           const s = data.summary;
-          output.innerHTML = `<p><strong>Tồn đầu kỳ:</strong> ${number(s.openingStock)} · <strong>Nhập:</strong> ${number(s.imported)} · <strong>Giữ/Xuất:</strong> ${number(s.reserved + s.exported)} · <strong>Giải phóng:</strong> ${number(s.released)} · <strong>Tồn cuối kỳ:</strong> ${number(s.closingStock)}</p>
-            <h3>Theo biến thể</h3>${table(['Sản phẩm', 'Size / Màu', 'Đầu kỳ', 'Nhập', 'Giữ', 'Giải phóng', 'Cuối kỳ'],
-            data.variants.map(v => [v.product_name, `${v.size} / ${v.color}`, number(v.opening_stock), number(v.imported_qty), number(v.reserved_qty), number(v.released_qty), number(v.closing_stock)]))}
-            <h3>Nhật ký biến động gần đây</h3>${table(['Thời gian', 'Sản phẩm', 'Biến thể', 'Loại', 'Thay đổi', 'Nguồn', 'Ghi chú'],
-            data.movements.slice(0, 50).map(m => [new Date(m.created_at).toLocaleString('vi-VN'), m.product_name, `${m.size}/${m.color}`, m.movement_type, m.quantity_delta, `${m.source_type} ${m.source_ref || ''}`, m.note || '—']))}`;
+          const movementNames = { IMPORT: 'Nhập kho', SALE: 'Xuất bán', WRITE_OFF: 'Hao hụt / loại bỏ', RESERVE: 'Giữ kho', RELEASE: 'Bỏ giữ kho', RETURN: 'Trả kho do hủy đơn' };
+          output.innerHTML = `<div class="stock-report-summary"><span><strong>Đầu kỳ</strong> ${number(s.openingStock)}</span><span><strong>Nhập kho</strong> ${number(s.imported)}</span><span><strong>Xuất bán</strong> ${number(s.exported)}</span><span><strong>Hao hụt</strong> ${number(s.writtenOff)}</span><span><strong>Trả kho</strong> ${number(s.returned)}</span><span><strong>Cuối kỳ</strong> ${number(s.closingStock)}</span><span><strong>Lỗ hao hụt</strong> ${currency(-s.lossValue)}</span></div>
+            <h3>Theo biến thể</h3>${table(['Sản phẩm', 'Cỡ / Màu', 'Đầu kỳ', 'Nhập', 'Xuất bán', 'Hao hụt', 'Trả kho', 'Cuối kỳ'],
+            data.variants.map(v => [v.product_name, `${v.size} / ${v.color}`, number(v.opening_stock), number(v.imported_qty), number(v.exported_qty), number(v.write_off_qty), number(v.returned_qty), number(v.closing_stock)]))}
+            <h3>Nhật ký biến động gần đây</h3>${table(['Thời gian', 'Sản phẩm', 'Biến thể', 'Loại', 'Số lượng', 'Nguồn', 'Lỗ'],
+            data.movements.map(m => [new Date(m.created_at).toLocaleString('vi-VN'), m.product_name, `${m.size}/${m.color}`, movementNames[m.movement_type] || m.movement_type, Math.abs(m.quantity_delta), m.source_ref || '—', m.loss_value ? currency(-m.loss_value) : '—']))}`;
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p>`;
         } finally { filter.disabled = false; }
@@ -316,54 +384,30 @@
     });
   }
 
-  const detail = {
-    orders: ['Phân tích đơn hàng', '/api/v1/orders', ['Trạng thái', 'Số đơn'], rows => {
-      const counts = new Map();
-      for (const order of rows) {
-        const label = status(order.status, order);
-        counts.set(label, (counts.get(label) || 0) + 1);
-      }
-      return [...counts];
-    }],
-    inventory: ['Chi tiết tồn kho', '/api/v1/admin/products/inventory', ['Sản phẩm', 'Còn lại'],
-      rows => rows.map(row => [row.product_name, number(row.remaining_quantity)])],
-    reviews: ['Phân bố đánh giá', '/api/v1/admin/reviews', ['Điểm', 'Số đánh giá'], rows => rows.length
-      ? [5, 4, 3, 2, 1].map(star => [star + ' sao', rows.filter(row => Number(row.rating) === star).length]) : []]
-  };
-
-  function openDetail(key) {
-    const [title, path, headers, summarize] = detail[key];
-    void Commerce.dialog(title, '<div data-report-output aria-live="polite"></div>', '', form => {
-      const output = form.querySelector('[data-report-output]');
-      async function refresh() {
-        output.innerHTML = '<p role="status"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu…</p>';
-        try { output.innerHTML = table(headers, summarize(await (key === 'orders' ? orders() : get(path)))); }
-        catch (error) {
-          output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
-          output.querySelector('[data-retry]').onclick = refresh;
-        }
-      }
-      void refresh();
-    });
+  async function loadInventory() {
+    const output = document.querySelector('#inventory-page-output');
+    output.innerHTML = '<p role="status">Đang tải tồn kho…</p>';
+    try {
+      const rows = await get('/api/v1/admin/products/inventory');
+      output.innerHTML = table(['Sản phẩm', 'Tồn hiện tại', 'Đã đi đơn'],
+        rows.map(row => [row.product_name, number(row.remaining_quantity), number(row.allocated_quantity)]));
+    } catch (error) {
+      output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
+      output.querySelector('[data-retry]').onclick = loadInventory;
+    }
   }
 
-  const reportModals = {
+  const reportViews = {
+    revenue: openRevenue,
     'cash-flow': openCashFlow,
     reconciliation: openReconciliation,
     refunds: openRefundsModal,
     'gross-margin': openGrossMargin,
-    'inventory-movements': openInventoryMovements
+    'inventory-movements': openInventoryMovements,
+    inventory: loadInventory
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-kpi]').forEach(button => {
-      button.onclick = () => button.dataset.kpi === 'revenue' ? openRevenue() : openDetail(button.dataset.kpi);
-    });
-    document.querySelectorAll('[data-report-modal]').forEach(button => {
-      const handler = reportModals[button.dataset.reportModal];
-      if (handler) button.onclick = handler;
-    });
-  });
+  const openView = view => reportViews[view]?.();
   window.alert = message => { void Commerce.notify(String(message)); };
-  window.AdminDashboard = { request, get, load, orders, status };
+  window.AdminDashboard = { request, get, load, loadInventory, openView, orders, status };
 })();

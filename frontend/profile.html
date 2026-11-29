@@ -420,13 +420,14 @@
                 ${order.product_image_url ? `<img src="${Commerce.escape(order.product_image_url)}" alt="" style="width:70px;height:70px;object-fit:cover;border-radius:8px;">` : '<span class="product-image-placeholder" aria-label="Chưa có ảnh sản phẩm"></span>'}
                 <div style="flex: 1;">
                   <h4 style="font-size: 0.95rem; color: var(--primary-dark);">${Commerce.escape(order.product_name || 'Sản phẩm trong đơn')}${order.items_count > 1 ? ` · +${order.items_count - 1} sản phẩm` : ''}</h4>
+                  ${order.category_name ? `<p>${Commerce.escape(order.category_name)}</p>` : ''}
                   <p style="font-size: 0.8rem; color: var(--text-muted);">Mã vận đơn: <strong>${Commerce.escape(order.tracking_code || 'Chưa có')}</strong></p>
                 </div>
                 <span style="font-weight: 700; font-size: 1.15rem; color: var(--primary-dark); font-family: var(--font-sans); font-variant-numeric: tabular-nums lining-nums;">${orderAmount}</span>
               </div>
 
               <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; border-top: 1px dashed var(--border-light); flex-wrap: wrap; gap: 0.75rem;">
-                <span style="font-size: 0.85rem; color: var(--text-muted);">Thanh toán: <strong>${order.payment_method === 'SEPAY_QR' ? 'SePay VietQR' : order.payment_method} (${order.payment_status === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'})</strong></span>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Thanh toán: <strong>${order.payment_method === 'SEPAY_QR' ? 'SePay VietQR' : order.payment_method} (${order.refund_pending ? 'Chờ hoàn tiền' : ({ PAID: 'Đã thanh toán', REFUNDED: 'Đã hoàn tiền', PARTIALLY_PAID: 'Đã thanh toán một phần' })[order.payment_status] || 'Chưa thanh toán'})</strong></span>
                 <div style="display: flex; gap: 0.5rem;">
                   ${['PENDING', 'CONFIRMED'].includes(order.status) ? `
                     <button class="btn-primary-luxury" style="padding: 0.5rem 1rem; font-size: 0.75rem; background: #b91c1c; border-color: #b91c1c;" onclick="cancelMyOrder(${order.id}, '${order.order_code}')">
@@ -514,11 +515,11 @@
               <p>Lý do hủy <strong>${Commerce.escape(reason)}</strong></p>`, 'Hủy đơn hàng');
             if (confirmed) break;
           }
-          await Commerce.request(`/api/v1/orders/${orderId}/cancel`, {
+          const result = await Commerce.request(`/api/v1/orders/${orderId}/cancel`, {
             method: 'POST',
             body: JSON.stringify({ reason })
           });
-          await Commerce.notify('Đã hủy đơn hàng thành công.');
+          await Commerce.notify(result?.refundPending ? 'Đã hủy đơn. Khoản đã thanh toán đang chờ hoàn tiền.' : 'Đã hủy đơn hàng thành công.');
           location.reload();
         } catch (error) { await Commerce.notify(error.message); }
         finally { cancellingOrders.delete(orderId); }

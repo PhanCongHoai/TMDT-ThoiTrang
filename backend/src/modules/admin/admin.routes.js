@@ -24,6 +24,23 @@ router.get('/products', verifyToken, requireAdmin, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.patch('/products/:id/category', verifyToken, requireAdmin, async (req, res, next) => {
+  try {
+    const productId = Number(req.params.id);
+    const categoryId = req.body?.categoryId;
+    if (![productId, categoryId].every(id => Number.isInteger(id) && id > 0 && id <= 2147483647)) {
+      return ApiResponse.error(res, 'Mã sản phẩm hoặc danh mục không hợp lệ.', 400);
+    }
+    const result = await query(`
+      UPDATE p SET category_id = c.id OUTPUT INSERTED.id, INSERTED.category_id
+      FROM products p JOIN categories c ON c.id = @categoryId
+      WHERE p.id = @productId AND p.is_active = 1
+    `, { productId, categoryId });
+    if (!result.recordset.length) return ApiResponse.error(res, 'Không tìm thấy sản phẩm đang bán hoặc danh mục đã chọn.', 404);
+    return ApiResponse.success(res, result.recordset[0], 'Đã đổi danh mục sản phẩm.');
+  } catch (error) { next(error); }
+});
+
 router.get('/products/inventory', verifyToken, requireAdmin, async (req, res, next) => {
   try { return ApiResponse.success(res, await ProductRepository.getInventory(), 'Lấy số lượng tồn kho thành công'); }
   catch (error) { next(error); }

@@ -69,11 +69,11 @@
         <label class="inventory-full-row">Sản phẩm<select name="productId" required><option value="">Chọn sản phẩm</option>${products.map(p=>`<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}</select></label>
         <label>Kích thước<input name="size" list="stock-size-options" required maxlength="20" placeholder="Chọn hoặc nhập kích thước" disabled><datalist id="stock-size-options"></datalist></label>
         <label>Màu sắc<input name="color" list="stock-color-options" required maxlength="100" placeholder="Chọn hoặc nhập màu sắc" disabled><datalist id="stock-color-options"></datalist></label>
-        <label>Thao tác<select name="operation"><option value="IMPORT">Nhập kho (+)</option><option value="EXPORT">Xuất kho (−)</option></select></label>
+        <label>Thao tác<select name="operation"><option value="IMPORT">Nhập kho (+)</option><option value="WRITE_OFF">Hao hụt / loại bỏ (−)</option></select></label>
         <label>Số lượng<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label>
         <div class="inventory-preview inventory-full-row"><span>Tồn hiện tại<strong id="stock-current">—</strong></span><span>Sau điều chỉnh<strong id="stock-after">—</strong></span></div>
         <p id="stock-variant-note" class="inventory-full-row admin-muted" role="status">Chọn sản phẩm để tải kích thước, màu sắc và số tồn mới nhất.</p>
-        <label class="inventory-full-row">Ghi chú nhập / xuất<textarea name="reason" maxlength="500" rows="2" placeholder="Ví dụ: Nhập hàng mới, xuất hàng hỏng..."></textarea></label>
+        <label class="inventory-full-row">Ghi chú<textarea name="reason" maxlength="500" rows="2" placeholder="Ví dụ: Nhập hàng mới, loại bỏ hàng hỏng..."></textarea></label>
         <p id="stock-adjust-error" class="inventory-full-row inventory-error" role="alert"></p>
       </div>`, 'Lưu điều chỉnh', (form,close)=>{
         const fields=form.elements,submit=form.querySelector('button[type=submit]');
@@ -141,8 +141,11 @@
         preview();
       });
       if(result){
-        await window.loadAdminProducts();window.refreshAdminStats?.();
-        await Commerce.notify(`Đã ${result.operation==='IMPORT'?'nhập':'xuất'} ${result.quantity} sản phẩm (${result.size} / ${result.color}). Tồn sau điều chỉnh: ${result.stockQuantity}.`);
+        const inventoryPage = document.getElementById('tab-sec-inventory');
+        if (inventoryPage && !inventoryPage.hidden) await window.AdminDashboard.loadInventory();
+        else await window.loadAdminProducts();
+        window.refreshAdminStats?.();
+        await Commerce.notify(`Đã ${result.operation==='IMPORT'?'nhập':'loại bỏ'} ${result.quantity} sản phẩm (${result.size} / ${result.color}). Tồn sau điều chỉnh: ${result.stockQuantity}.`);
       }
     }catch(error){await Commerce.notify(error.message);}
     finally{removeBusyGuard();stockDialogOpen=false;if(trigger)trigger.disabled=false;}

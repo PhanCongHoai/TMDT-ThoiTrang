@@ -1202,49 +1202,50 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // Cập nhật số lượng danh mục trực tiếp từ SQL Server
-  window.loadCategoryCounts = async function() {
-    try {
-      const res = await fetch('/api/v1/categories');
-      const result = await res.json();
-      if (result.status === 'success' && result.data) {
-        const cats = result.data;
-        let total = 0;
-        cats.forEach(c => {
-          total += (c.product_count || 0);
-          document.querySelectorAll(`.category-list a[data-cat="${c.slug}"] .category-count`).forEach(badge => {
-            badge.textContent = c.product_count;
-          });
-        });
-        document.querySelectorAll('.category-list a[data-cat="all"] .category-count').forEach(badge => {
-          badge.textContent = total;
-        });
-      }
-    } catch (e) {
-      console.error('Lỗi tải danh mục:', e);
+  const categoryLists = [...document.querySelectorAll('.category-list')].filter(list => list.querySelector('a[data-cat="all"]'));
+  const syncCategorySelection = selected => {
+    for (const list of categoryLists) {
+      for (const link of list.querySelectorAll('a[data-cat]')) link.classList.toggle('active', link.dataset.cat === selected);
     }
   };
 
-  // Gán sự kiện chọn danh mục: Tự động đổi bộ lọc sang danh mục đó
-  const catLinks = document.querySelectorAll('.category-list a[data-cat]');
-  catLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const selectedCat = link.getAttribute('data-cat') || 'all';
+  window.loadCategoryCounts = async function() {
+    if (!categoryLists.length) return;
+    try {
+      const categories = await Commerce.request('/api/v1/categories');
+      const total = categories.reduce((sum, category) => sum + Number(category.product_count || 0), 0);
+      for (const list of categoryLists) {
+        const all = list.querySelector('a[data-cat="all"]');
+        all.querySelector('.category-count').textContent = total;
+        const entries = categories.map(category => {
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          const label = document.createElement('span');
+          const badge = document.createElement('span');
+          link.href = '#catalog';
+          link.dataset.cat = category.slug;
+          label.textContent = category.name;
+          badge.className = 'category-count';
+          badge.textContent = category.product_count;
+          link.append(label, badge);
+          item.append(link);
+          return item;
+        });
+        list.replaceChildren(all.closest('li'), ...entries);
+      }
+      syncCategorySelection(catalogCategory);
+    } catch (error) { console.error(error.message); }
+  };
 
-      catLinks.forEach(l => {
-        l.classList.toggle('active', (l.getAttribute('data-cat') || 'all') === selectedCat);
-      });
-
-      // Reset các bộ lọc đang chọn khi đổi danh mục
-      catalogFilters = { ...defaultCatalogFilters };
-
-      // Render lại bộ lọc chuyên biệt cho danh mục vừa chọn
-      window.renderCategoryFilters(selectedCat);
-
-      // Tải lại sản phẩm của danh mục đó
-      window.loadCatalogProducts(selectedCat, '');
-    });
+  for (const list of categoryLists) list.addEventListener('click', event => {
+    const link = event.target.closest('a[data-cat]');
+    if (!link) return;
+    event.preventDefault();
+    const selected = link.dataset.cat;
+    syncCategorySelection(selected);
+    catalogFilters = { ...defaultCatalogFilters };
+    window.renderCategoryFilters(selected);
+    window.loadCatalogProducts(selected, '');
   });
 
   // Gán sự kiện sắp xếp (Sort dropdown)
@@ -1273,7 +1274,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isCatalogPresent = document.getElementById('product-grid-container');
         if (isCatalogPresent) {
-          catLinks.forEach(link => link.classList.toggle('active', link.dataset.cat === 'all'));
+          syncCategorySelection('all');
           window.loadCatalogProducts('all', query);
           const catalogSection = document.getElementById('catalog');
           if (catalogSection) catalogSection.scrollIntoView({ behavior: 'smooth' });

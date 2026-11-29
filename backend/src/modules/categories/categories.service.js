@@ -17,13 +17,14 @@ class CategoryService {
   /**
    * Lấy toàn bộ danh mục kèm số lượng sản phẩm (bao gồm cả sản phẩm hết hàng hoặc đang kích hoạt)
    */
-  static async getAll() {
+  static async getAll({ includeEmpty = false } = {}) {
     const res = await query(`
       SELECT c.id, c.name, c.slug, c.description,
              COUNT(p.id) AS product_count
       FROM categories c
-      LEFT JOIN products p ON c.id = p.category_id
+      LEFT JOIN products p ON c.id = p.category_id ${includeEmpty ? '' : 'AND p.is_active = 1'}
       GROUP BY c.id, c.name, c.slug, c.description
+      ${includeEmpty ? '' : 'HAVING COUNT(p.id) > 0'}
       ORDER BY c.id ASC
     `);
     return res.recordset;
@@ -101,12 +102,14 @@ class CategoryService {
     }
 
     const newName = (name && typeof name === 'string' && name.trim().length > 0) ? name.trim() : existing.name;
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 100)) {
+      throw Object.assign(new Error('Tên danh mục phải từ 1 đến 100 ký tự.'), { statusCode: 400 });
+    }
     let newSlug = existing.slug;
     if (slug && typeof slug === 'string' && slug.trim().length > 0) {
       newSlug = generateSlug(slug);
-    } else if (name && name.trim() !== existing.name) {
-      newSlug = generateSlug(newName);
     }
+    if (!newSlug) throw Object.assign(new Error('Mã danh mục không hợp lệ.'), { statusCode: 400 });
 
     // Kiểm tra trùng slug với danh mục khác
     const checkSlug = await query('SELECT id FROM categories WHERE slug = @slug AND id <> @id', { slug: newSlug, id });

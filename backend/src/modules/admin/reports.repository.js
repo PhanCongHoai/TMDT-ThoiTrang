@@ -1,12 +1,7 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
 
-const PERIOD_EXPRESSIONS = {
-  day: col => `CAST(${col} AS date)`,
-  month: col => `DATEFROMPARTS(YEAR(${col}), MONTH(${col}), 1)`,
-  quarter: col => `DATEFROMPARTS(YEAR(${col}), (DATEPART(quarter, ${col}) - 1) * 3 + 1, 1)`,
-  year: col => `DATEFROMPARTS(YEAR(${col}), 1, 1)`
-};
+const { periodExpressions: PERIOD_EXPRESSIONS } = require('./report-period');
 
 function createHttpError(message, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode });
@@ -29,7 +24,7 @@ function parsePositiveInt(value, label = 'ID') {
 
 function validateReportFilters({ period = 'month', from, to, productId } = {}) {
   if (!Object.hasOwn(PERIOD_EXPRESSIONS, period)) {
-    throw createHttpError('Kỳ tổng hợp không hợp lệ (chỉ hỗ trợ day, month, quarter, year).');
+    throw createHttpError('Chọn kỳ tổng hợp theo ngày, tuần, tháng, quý hoặc năm.');
   }
   if (from !== undefined && from !== '' && !isValidDay(from)) {
     throw createHttpError('Ngày bắt đầu (from) không đúng định dạng YYYY-MM-DD.');
@@ -107,7 +102,7 @@ class AdminReportsRepository {
           N'SUCCESS_INFERRED' AS entry_status,
           N'ORDERS_FALLBACK' AS source_table
         FROM orders o
-        WHERE ${revenueOrders}
+        WHERE (o.payment_status IN ('PAID', 'REFUNDED') OR (o.status = 'COMPLETED' AND o.payment_method = 'COD'))
           AND o.total_amount > 0
           AND NOT EXISTS (
             SELECT 1 FROM payment_transactions pt
@@ -425,6 +420,7 @@ class AdminReportsRepository {
         ROUND(COALESCE(SUM(CASE WHEN rr.status = 'CONFIRMED' THEN rr.amount ELSE 0 END), 0), 0) AS confirmed_refunds,
         COUNT(*) AS refund_count
       FROM dbo.refund_records rr
+      JOIN orders completed_order ON completed_order.id = rr.order_id AND completed_order.status = 'COMPLETED'
       LEFT JOIN order_items oi ON oi.id = rr.order_item_id
       LEFT JOIN product_variants pv ON pv.id = oi.variant_id
       WHERE rr.status = 'CONFIRMED'
@@ -440,6 +436,7 @@ class AdminReportsRepository {
         ROUND(COALESCE(SUM(rr.amount), 0), 0) AS refunded_amount,
         COUNT(*) AS refund_count
       FROM dbo.refund_records rr
+      JOIN orders completed_order ON completed_order.id = rr.order_id AND completed_order.status = 'COMPLETED'
       LEFT JOIN order_items oi ON oi.id = rr.order_item_id
       LEFT JOIN product_variants pv ON pv.id = oi.variant_id
       LEFT JOIN products p ON p.id = pv.product_id
@@ -477,6 +474,7 @@ class AdminReportsRepository {
     const pendingRefundTotal = Number(summaryRow.pending_refunds || 0);
 
     const periodRefundMap = new Map(refundRes.recordsets[1].map(r => [r.period, Number(r.confirmed_refunds || 0)]));
+    const recognizedRefundTotal = [...periodRefundMap.values()].reduce((sum, value) => sum + value, 0);
     const productRefundMap = new Map(refundRes.recordsets[2].filter(r => r.product_id).map(r => [Number(r.product_id), Number(r.refunded_amount || 0)]));
 
     const timelineMap = new Map(revData.timeline.map(r => [r.period, r]));
@@ -529,7 +527,8 @@ class AdminReportsRepository {
         grossRevenue,
         confirmedRefundTotal,
         pendingRefundTotal,
-        netRevenueAfterRefund: grossRevenue - confirmedRefundTotal,
+        recognizedRefundTotal,
+        netRevenueAfterRefund: grossRevenue - recognizedRefundTotal,
         totalRecords: Number(summaryRow.total_records || 0)
       },
       byPeriod,
@@ -639,7 +638,12 @@ class AdminReportsRepository {
     try {
       const currentRes = await new sql.Request(transaction)
         .input('id', sql.Int, id)
-        .query(`SELECT * FROM dbo.refund_records WITH (UPDLOCK, ROWLOCK) WHERE id = @id`);
+        .query(`
+          DECLARE @orderId int = (SELECT order_id FROM dbo.refund_records WHERE id = @id);
+          DECLARE @lockedOrder int;
+          SELECT @lockedOrder = id FROM orders WITH (UPDLOCK, ROWLOCK) WHERE id = @orderId;
+          SELECT * FROM dbo.refund_records WITH (UPDLOCK, ROWLOCK) WHERE id = @id;
+        `);
       const existing = currentRes.recordset[0];
       if (!existing) throw createHttpError('Không tìm thấy bản ghi hoàn tiền.', 404);
       if (existing.status !== 'PENDING') {
@@ -707,8 +711,8 @@ class AdminReportsRepository {
       ['BÁO CÁO DOANH THU AURALIÈ HAUTE COUTURE (SERVER EXPORT)'],
       ['Kỳ tổng hợp', refundReport.filters.period, 'Từ ngày', refundReport.filters.from || 'Tất cả', 'Đến ngày', refundReport.filters.to || 'Tất cả'],
       ['Sản phẩm lọc', selectedProduct, 'Số dòng theo kỳ', refundReport.byPeriod.length, 'Số dòng sản phẩm', refundReport.byProduct.length],
-      ['Tổng doanh thu trước hoàn', refundReport.summary.grossRevenue, 'Tổng hoàn đã xác nhận', refundReport.summary.confirmedRefundTotal, 'Doanh thu sau hoàn ròng', refundReport.summary.netRevenueAfterRefund],
-      ['Công thức tính', 'Tổng giá trị đơn hàng hợp lệ sau giảm giá (loại trừ đơn hủy), phân bổ tỷ trọng giá trị dòng hàng, trừ khoản hoàn tiền trạng thái CONFIRMED.'],
+      ['Tổng doanh thu trước hoàn', refundReport.summary.grossRevenue, 'Hoàn trên đơn hoàn tất', refundReport.summary.recognizedRefundTotal, 'Doanh thu sau hoàn ròng', refundReport.summary.netRevenueAfterRefund],
+      ['Công thức tính', 'Giá trị đơn đã hoàn tất theo ngày hoàn tất, sau giảm giá, trừ khoản hoàn đã xác nhận trên các đơn này.'],
       [],
       ['PHẦN 1: DOANH THU THEO KỲ'],
       ['Kỳ', 'Số đơn', 'Số lượng bán', 'Doanh thu trước hoàn (VND)', 'Tiền hoàn xác nhận (VND)', 'Doanh thu sau hoàn (VND)'],
@@ -822,11 +826,24 @@ class AdminReportsRepository {
     const filters = validateReportFilters({ period: 'day', from, to, productId });
     const cleanVariantId = parsePositiveInt(variantId, 'Mã biến thể');
     const cleanType = movementType ? String(movementType).trim().toUpperCase() : null;
-    if (cleanType && !['IMPORT', 'EXPORT', 'RESERVE', 'RELEASE', 'RETURN', 'SALE'].includes(cleanType)) {
+    if (cleanType && !['IMPORT', 'EXPORT', 'RESERVE', 'RELEASE', 'RETURN', 'SALE', 'WRITE_OFF'].includes(cleanType)) {
       throw createHttpError('Loại biến động kho lọc không hợp lệ.');
     }
 
     const result = await query(`
+      WITH CompletedSales AS (
+        SELECT oi.id, oi.variant_id, pv.product_id, o.order_code, oi.quantity,
+          COALESCE(o.completed_at, o.created_at) AS created_at
+        FROM orders o JOIN order_items oi ON oi.order_id = o.id
+        JOIN product_variants pv ON pv.id = oi.variant_id
+        WHERE ${revenueOrders}
+          AND (@from IS NULL OR COALESCE(o.completed_at, o.created_at) >= CONVERT(date, @from))
+          AND (@to IS NULL OR CAST(COALESCE(o.completed_at, o.created_at) AS date) <= CONVERT(date, @to))
+          AND (@productId IS NULL OR pv.product_id = @productId)
+          AND (@variantId IS NULL OR pv.id = @variantId)
+      )
+      SELECT * INTO #CompletedSales FROM CompletedSales;
+
       WITH VariantFlows AS (
         SELECT
           pv.id AS variant_id,
@@ -839,44 +856,59 @@ class AdminReportsRepository {
           COALESCE(SUM(CASE WHEN (@to IS NOT NULL AND CAST(im.created_at AS date) > CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS after_to_delta,
           COALESCE(SUM(CASE WHEN (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS period_net_delta,
           COALESCE(SUM(CASE WHEN im.movement_type = 'IMPORT' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS imported_qty,
-          COALESCE(SUM(CASE WHEN im.movement_type IN ('EXPORT', 'SALE') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN ABS(im.quantity_delta) ELSE 0 END), 0) AS exported_qty,
+          COALESCE(SUM(CASE WHEN im.movement_type IN ('EXPORT', 'WRITE_OFF') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN ABS(im.quantity_delta) ELSE 0 END), 0) AS write_off_qty,
+          COALESCE(SUM(CASE WHEN im.movement_type IN ('EXPORT', 'WRITE_OFF') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to))
+            THEN ABS(im.quantity_delta) * COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price) ELSE 0 END), 0) AS loss_value,
           COALESCE(SUM(CASE WHEN im.movement_type = 'RESERVE' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN ABS(im.quantity_delta) ELSE 0 END), 0) AS reserved_qty,
-          COALESCE(SUM(CASE WHEN im.movement_type IN ('RELEASE', 'RETURN') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS released_qty
+          COALESCE(SUM(CASE WHEN (im.movement_type = 'RETURN' OR (im.movement_type = 'RELEASE' AND im.source_type = 'ORDER')) AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS returned_qty,
+          COALESCE(SUM(CASE WHEN im.movement_type = 'RELEASE' AND im.source_type <> 'ORDER' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS released_qty
         FROM product_variants pv
         JOIN products p ON p.id = pv.product_id
         LEFT JOIN dbo.inventory_movements im ON im.variant_id = pv.id
         WHERE p.is_active = 1
           AND (@productId IS NULL OR pv.product_id = @productId)
           AND (@variantId IS NULL OR pv.id = @variantId)
-        GROUP BY pv.id, pv.product_id, p.name, pv.size, pv.color, pv.sku, pv.stock_quantity
+        GROUP BY pv.id, pv.product_id, p.name, pv.size, pv.color, pv.sku, pv.stock_quantity, pv.cost_price, p.cost_price, pv.variant_price, p.base_price
       )
       SELECT
         variant_id, product_id, product_name, size, color, sku, current_stock,
         (current_stock - after_to_delta - period_net_delta) AS opening_stock,
-        imported_qty, exported_qty, reserved_qty, released_qty, period_net_delta,
+        imported_qty, COALESCE(sales.units, 0) AS exported_qty, reserved_qty, returned_qty,
+        released_qty, write_off_qty, loss_value, period_net_delta,
         (current_stock - after_to_delta) AS closing_stock
-      FROM VariantFlows
+      FROM VariantFlows vf
+      OUTER APPLY (SELECT SUM(quantity) AS units FROM #CompletedSales WHERE variant_id = vf.variant_id) sales
       ORDER BY product_name, size, color;
 
-      SELECT TOP (300)
-        im.id, im.variant_id, im.product_id, p.name AS product_name, pv.size, pv.color, pv.sku,
-        im.movement_type, im.quantity_delta, im.stock_before, im.stock_after,
-        im.source_type, im.source_ref, im.note, im.actor_id, im.created_at
-      FROM dbo.inventory_movements im
-      JOIN products p ON p.id = im.product_id
-      JOIN product_variants pv ON pv.id = im.variant_id
-      WHERE (@from IS NULL OR im.created_at >= CONVERT(date, @from))
-        AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to))
-        AND (@productId IS NULL OR im.product_id = @productId)
-        AND (@variantId IS NULL OR im.variant_id = @variantId)
-        AND (@movementType IS NULL OR im.movement_type = @movementType)
-      ORDER BY im.created_at DESC, im.id DESC;
+      WITH Ledger AS (
+        SELECT im.id, im.variant_id, im.product_id,
+          CASE WHEN im.movement_type = 'EXPORT' THEN 'WRITE_OFF'
+            WHEN im.movement_type = 'RELEASE' AND im.source_type = 'ORDER' THEN 'RETURN'
+            ELSE im.movement_type END AS movement_type,
+          im.quantity_delta, im.source_type, im.source_ref, im.note, im.created_at, im.unit_loss
+        FROM dbo.inventory_movements im
+        WHERE im.movement_type <> 'SALE'
+          AND (@from IS NULL OR im.created_at >= CONVERT(date, @from))
+          AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to))
+          AND (@productId IS NULL OR im.product_id = @productId)
+          AND (@variantId IS NULL OR im.variant_id = @variantId)
+        UNION ALL
+        SELECT id, variant_id, product_id, 'SALE', -quantity, 'ORDER', order_code, N'Đơn hoàn tất', created_at, NULL
+        FROM #CompletedSales
+      )
+      SELECT TOP (300) l.*, p.name AS product_name, pv.size, pv.color, pv.sku,
+        CASE WHEN l.movement_type = 'WRITE_OFF' THEN ABS(l.quantity_delta) *
+          COALESCE(l.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price) ELSE 0 END AS loss_value
+      FROM Ledger l JOIN products p ON p.id = l.product_id
+      JOIN product_variants pv ON pv.id = l.variant_id
+      WHERE (@movementType IS NULL OR l.movement_type = @movementType)
+      ORDER BY l.created_at DESC, l.id DESC;
     `, {
       from: filters.from,
       to: filters.to,
       productId: filters.productId,
       variantId: cleanVariantId,
-      movementType: cleanType
+      movementType: cleanType === 'EXPORT' ? 'WRITE_OFF' : cleanType
     });
 
     const variants = result.recordsets[0];
@@ -885,10 +917,13 @@ class AdminReportsRepository {
       acc.imported += Number(row.imported_qty || 0);
       acc.exported += Number(row.exported_qty || 0);
       acc.reserved += Number(row.reserved_qty || 0);
+      acc.returned += Number(row.returned_qty);
+      acc.writtenOff += Number(row.write_off_qty);
+      acc.lossValue += Number(row.loss_value);
       acc.released += Number(row.released_qty || 0);
       acc.closingStock += Number(row.closing_stock || 0);
       return acc;
-    }, { openingStock: 0, imported: 0, exported: 0, reserved: 0, released: 0, closingStock: 0 });
+    }, { openingStock: 0, imported: 0, exported: 0, reserved: 0, returned: 0, writtenOff: 0, lossValue: 0, released: 0, closingStock: 0 });
 
     return {
       filters: { from: filters.from, to: filters.to, productId: filters.productId, variantId: cleanVariantId, movementType: cleanType },
@@ -909,7 +944,7 @@ class AdminReportsRepository {
       WITH BookedLines AS (
         SELECT
           o.id AS order_id,
-          o.created_at,
+          COALESCE(o.completed_at, o.created_at) AS created_at,
           o.total_amount,
           line.product_id,
           line.product_name,
@@ -933,8 +968,8 @@ class AdminReportsRepository {
           WHERE oi.order_id = o.id
         ) line
         WHERE ${revenueOrders}
-          AND (@from IS NULL OR o.created_at >= CONVERT(date, @from))
-          AND (@to IS NULL OR CAST(o.created_at AS date) <= CONVERT(date, @to))
+          AND (@from IS NULL OR COALESCE(o.completed_at, o.created_at) >= CONVERT(date, @from))
+          AND (@to IS NULL OR CAST(COALESCE(o.completed_at, o.created_at) AS date) <= CONVERT(date, @to))
       )
       SELECT
         order_id, created_at, product_id, product_name, quantity,
@@ -980,6 +1015,17 @@ class AdminReportsRepository {
       productId: filters.productId
     });
 
+    const loss = await query(`
+      SELECT COALESCE(SUM(ABS(im.quantity_delta) *
+        COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price)), 0) AS total
+      FROM dbo.inventory_movements im
+      JOIN product_variants pv ON pv.id = im.variant_id JOIN products p ON p.id = pv.product_id
+      WHERE im.movement_type IN ('WRITE_OFF', 'EXPORT')
+        AND (@from IS NULL OR im.created_at >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to))
+        AND (@productId IS NULL OR p.id = @productId)
+    `, { from: filters.from, to: filters.to, productId: filters.productId });
+    const inventoryLoss = Number(loss.recordset[0].total);
     const summaryRow = result.recordsets[0][0] || {};
     const revenue = Number(summaryRow.revenue || 0);
     const cogs = Number(summaryRow.cogs || 0);
@@ -993,6 +1039,8 @@ class AdminReportsRepository {
         revenue,
         cogs,
         grossProfit,
+        inventoryLoss,
+        profitAfterInventoryLoss: grossProfit - inventoryLoss,
         marginPercent: revenue > 0 ? Math.round((grossProfit / revenue) * 10000) / 100 : 0,
         totalLines,
         missingCostLines,

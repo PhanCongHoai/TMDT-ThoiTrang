@@ -50,6 +50,7 @@ class ProductRepository {
         p.origin,
         COALESCE(stock.stock_quantity, 0) AS stock_quantity,
         c.name AS category, 
+        p.category_id,
         c.slug AS catSlug,
         COALESCE(img.image_url, 'assets/card_1.jpg') AS img,
         COALESCE(AVG(CAST(r.rating AS FLOAT)), 5.0) AS rating,
@@ -118,7 +119,7 @@ class ProductRepository {
       GROUP BY 
         p.id, p.name, p.slug, p.description, p.base_price, badge.tag,
         p.material, p.fit, p.lining, p.hardware, p.origin, 
-        c.name, c.slug, img.image_url, stock.stock_quantity
+        c.name, p.category_id, c.slug, img.image_url, stock.stock_quantity
     `;
 
     if (sort === 'price-asc') {

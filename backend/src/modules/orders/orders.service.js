@@ -469,8 +469,11 @@ class OrderService {
     if (match) {
       const checkoutCode = match[0].toUpperCase();
       const session = await SepayCheckoutRepository.findByCode(checkoutCode);
-      if (session) return this.processCheckoutTransfer(checkoutCode, transactionCode, Number(transferAmount));
+      if (session && !session.order_id) return this.processCheckoutTransfer(checkoutCode, transactionCode, Number(transferAmount));
       matchedOrder = await OrderRepository.findByOrderCode(checkoutCode);
+      if (session && matchedOrder?.status !== ORDER_STATUS.CANCELLED) {
+        return this.processCheckoutTransfer(checkoutCode, transactionCode, Number(transferAmount));
+      }
       if (matchedOrder?.payment_method !== PAYMENT_METHOD.SEPAY_QR) matchedOrder = null;
     }
 
@@ -635,6 +638,8 @@ class OrderService {
         message: `Giao dịch ${transactionCode} đã được ghi nhận trước đó (Idempotent).`
       };
     }
+
+    if (recordResult.late) return { success: true, latePayment: true, orderCode: matchedOrder.order_code };
 
     if (newPaymentStatus === PAYMENT_STATUS.PAID) {
       await this.recordPurchaseEvent({
@@ -803,6 +808,7 @@ class OrderService {
         variantId: it.variant_id,
         productId: it.product_id,
         productName: it.product_name,
+        categoryName: it.category_name,
         image: it.product_image_url || null,
         size: it.size,
         color: it.color,
@@ -858,6 +864,7 @@ class OrderService {
       isFullyVerified: isPhoneVerified,
       items: items.map(it => ({
         name: it.product_name,
+        categoryName: it.category_name,
         image: it.product_image_url || null,
         size: it.size,
         color: it.color,

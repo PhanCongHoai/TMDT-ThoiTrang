@@ -251,6 +251,22 @@
     }
 
     .kpi-card:hover, .kpi-card:focus-visible { border-color: var(--accent-gold); }
+    a.kpi-card { text-decoration: none; }
+    a.admin-action-link { text-decoration: none; display: inline-block; }
+    .admin-section-tab[hidden], #btn-add-new-product-top[hidden], #categoryPieChart[hidden] { display: none !important; }
+    .admin-page-report [data-report-output] h3 { margin: 1rem 0 .5rem; }
+    .admin-page-report [data-report-output] .table-responsive-wrapper { margin: 0 0 1rem; }
+    .admin-page-report label { display: grid; gap: .3rem; font-size: .85rem; }
+    .admin-page-report input, .admin-page-report select { width: 100%; min-width: 0; padding: .45rem; border: 1px solid var(--border-light); border-radius: 6px; font: inherit; }
+    .stock-report-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; }
+    .stock-report-filters button { height: 2.3rem; padding: 0 .9rem; }
+    .stock-report-summary { margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; }
+    .commerce-dialog .refund-confirm-check { display: flex; align-items: center; gap: .6rem; }
+    .commerce-dialog .refund-confirm-check input { width: auto; margin: 0; padding: 0; }
+    @media (max-width: 700px) { .stock-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .category-pie-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: .35rem .8rem; padding: 0; margin: .75rem 0 0; }
+    .category-pie-legend li { list-style: none; display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; }
+    .category-pie-legend li span { display: inline-block; flex: 0 0 .7rem; height: .7rem; border-radius: 2px; }
     .admin-report-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .75rem; }
     .commerce-dialog [data-report-output] h3 { margin: 1rem 0 .5rem; }
     .commerce-dialog [data-report-output] .table-responsive-wrapper { margin-bottom: 1rem; }
@@ -764,21 +780,23 @@
       </div>
 
       <ul class="admin-nav">
-        <li><a href="#dashboard" class="admin-tab-link active" data-tab="dashboard"><i
+        <li><a href="admin.html?view=dashboard" class="admin-tab-link active" data-tab="dashboard"><i
               class="fa-solid fa-chart-line"></i> <span>Tổng Quan Báo Cáo</span></a></li>
-        <li><a href="#products" class="admin-tab-link" data-tab="products"><i class="fa-solid fa-shirt"></i> <span>Quản
+        <li><a href="admin.html?view=revenue" class="admin-tab-link" data-tab="revenue"><i class="fa-solid fa-chart-column"></i> <span>Doanh thu</span></a></li>
+        <li><a href="admin.html?view=inventory" class="admin-tab-link" data-tab="inventory"><i class="fa-solid fa-warehouse"></i> <span>Tồn kho và nhập kho</span></a></li>
+        <li><a href="admin.html?view=products" class="admin-tab-link" data-tab="products"><i class="fa-solid fa-shirt"></i> <span>Quản
               Lý Sản Phẩm</span></a></li>
-        <li><a href="#categories" class="admin-tab-link" data-tab="categories"><i class="fa-solid fa-tags"></i>
+        <li><a href="admin.html?view=categories" class="admin-tab-link" data-tab="categories"><i class="fa-solid fa-tags"></i>
             <span>Quản Lý Danh Mục</span></a></li>
-        <li><a href="#orders" class="admin-tab-link" data-tab="orders"><i class="fa-solid fa-cart-shopping"></i>
+        <li><a href="admin.html?view=orders" class="admin-tab-link" data-tab="orders"><i class="fa-solid fa-cart-shopping"></i>
             <span>Quản Lý Đơn Hàng</span></a></li>
-        <li><a href="#reviews" class="admin-tab-link" data-tab="reviews"><i class="fa-solid fa-star"></i> <span>Duyệt
+        <li><a href="admin.html?view=reviews" class="admin-tab-link" data-tab="reviews"><i class="fa-solid fa-star"></i> <span>Duyệt
               Đánh Giá (Reviews)</span></a></li>
-        <li><a href="#customers" class="admin-tab-link" data-tab="customers"><i class="fa-solid fa-users"></i>
+        <li><a href="admin.html?view=customers" class="admin-tab-link" data-tab="customers"><i class="fa-solid fa-users"></i>
             <span>Quản Lý Khách Hàng</span></a></li>
-        <li><a href="#behavior" class="admin-tab-link" data-tab="behavior"><i class="fa-solid fa-eye"></i> <span>Phân
+        <li><a href="admin.html?view=behavior" class="admin-tab-link" data-tab="behavior"><i class="fa-solid fa-eye"></i> <span>Phân
               Tích Hành Vi</span></a></li>
-        <li><a href="#ai-forecast" class="admin-tab-link" data-tab="ai-forecast"><i
+        <li><a href="admin.html?view=ai-forecast" class="admin-tab-link" data-tab="ai-forecast"><i
               class="fa-solid fa-wand-magic-sparkles"></i> <span>AI Dự Báo Nhu Cầu</span></a></li>
       </ul>
 
@@ -825,23 +843,23 @@
         </div>
       </div>
 
-      <!-- KPI SUMMARY METRICS CARDS -->
+      <div class="admin-section-tab" id="tab-sec-dashboard">
       <div class="kpi-grid">
-        <button type="button" class="kpi-card" data-kpi="revenue">
+        <a class="kpi-card" href="admin.html?view=revenue" data-kpi="revenue">
           <span class="kpi-title">Doanh thu</span><span class="kpi-value" id="kpi-revenue">—</span>
-        </button>
-        <button type="button" class="kpi-card" data-kpi="orders">
+        </a>
+        <a class="kpi-card" href="admin.html?view=orders" data-kpi="orders">
           <span class="kpi-title">Đơn hàng</span><span class="kpi-value" id="kpi-orders">—</span>
           <span class="kpi-growth" id="kpi-pending-orders"></span>
-        </button>
-        <button type="button" class="kpi-card" data-kpi="inventory">
+        </a>
+        <a class="kpi-card" href="admin.html?view=inventory" data-kpi="inventory">
           <span class="kpi-title">Tồn kho</span><span class="kpi-value" id="kpi-products">—</span>
           <span class="kpi-growth" id="kpi-active-products"></span>
-        </button>
-        <button type="button" class="kpi-card" data-kpi="reviews">
+        </a>
+        <a class="kpi-card" href="admin.html?view=reviews" data-kpi="reviews">
           <span class="kpi-title">Đánh giá</span><span class="kpi-value" id="kpi-reviews">—</span>
           <span class="kpi-growth" id="kpi-review-count"></span>
-        </button>
+        </a>
       </div>
       <div id="admin-overview-status" role="status"></div>
       <!-- INTERACTIVE ANALYTICS CHARTS CARD (CHART.JS) -->
@@ -855,11 +873,11 @@
               12 tháng và tỷ lệ bán theo nhóm sản phẩm</span>
           </div>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" class="review-pill" data-report-modal="cash-flow"><i class="fa-solid fa-money-bill-transfer"></i> Dòng tiền</button>
-            <button type="button" class="review-pill" data-report-modal="reconciliation"><i class="fa-solid fa-scale-balanced"></i> Đối soát SePay</button>
-            <button type="button" class="review-pill" data-report-modal="refunds"><i class="fa-solid fa-rotate-left"></i> Hoàn tiền</button>
-            <button type="button" class="review-pill" data-report-modal="gross-margin"><i class="fa-solid fa-percent"></i> Lợi nhuận gộp</button>
-            <button type="button" class="review-pill" data-report-modal="inventory-movements"><i class="fa-solid fa-warehouse"></i> Sổ biến động kho</button>
+            <a class="review-pill admin-action-link" href="admin.html?view=cash-flow"><i class="fa-solid fa-money-bill-transfer"></i> Dòng tiền</a>
+            <a class="review-pill admin-action-link" href="admin.html?view=reconciliation"><i class="fa-solid fa-scale-balanced"></i> Đối soát SePay</a>
+            <a class="review-pill admin-action-link" href="admin.html?view=refunds"><i class="fa-solid fa-rotate-left"></i> Hoàn tiền</a>
+            <a class="review-pill admin-action-link" href="admin.html?view=gross-margin"><i class="fa-solid fa-percent"></i> Lợi nhuận gộp</a>
+            <a class="review-pill admin-action-link" href="admin.html?view=inventory-movements"><i class="fa-solid fa-warehouse"></i> Sổ biến động kho</a>
           </div>
         </div>
 
@@ -880,18 +898,39 @@
                 class="fa-solid fa-chart-pie" style="color: var(--accent-gold);"></i> Tỷ Lệ Theo Danh Mục</h4>
             <div
               style="position: relative; height: 260px; display: flex; align-items: center; justify-content: center;">
-              <canvas id="categoryPieChart"></canvas>
+              <canvas id="categoryPieChart" role="img" aria-label="Tỷ lệ doanh thu theo danh mục"></canvas>
+              <p id="category-pie-empty" hidden>Chưa có doanh thu theo danh mục trong năm.</p>
             </div>
+            <ul id="category-pie-legend" class="category-pie-legend" aria-label="Chú giải tỷ lệ doanh thu"></ul>
           </div>
         </div>
       </div>
 
 
 
+      </div>
+
+      <section class="admin-table-card admin-section-tab" id="tab-sec-revenue" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-cash-flow" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-reconciliation" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-refunds" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-gross-margin" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-inventory-movements" hidden></section>
+      <section class="admin-table-card admin-section-tab" id="tab-sec-inventory" hidden>
+        <div class="admin-card-header-flex">
+          <div class="admin-card-header-actions">
+            <button type="button" class="btn-primary-luxury" id="btn-open-stock-modal" onclick="AdminUI.adjustStock()">Nhập / xuất kho</button>
+            <button type="button" class="review-pill" onclick="AdminDashboard.loadInventory()">Tải lại tồn kho</button>
+            <a class="review-pill admin-action-link" href="admin.html?view=inventory-movements">Sổ biến động kho</a>
+          </div>
+        </div>
+        <div id="inventory-page-output" aria-live="polite"></div>
+      </section>
+
       <!-- ===================================================================
            1. TRANG QUẢN LÝ SẢN PHẨM (PRODUCT MANAGEMENT PAGE)
            =================================================================== -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-products">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-products" hidden>
         <div class="admin-card-header-flex">
           <div>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">1. Quản Lý Danh Sách
@@ -904,20 +943,13 @@
           <div class="admin-card-header-actions" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
             <button type="button" class="btn-primary-luxury" onclick="loadAdminProducts()"
               style="padding:0.5rem 0.9rem;font-size:0.78rem">Tải lại dữ liệu</button>
-            <input type="text" placeholder="Tìm kiếm sản phẩm..."
+            <input type="search" id="admin-product-search" aria-label="Tìm sản phẩm" placeholder="Tìm kiếm sản phẩm..."
               style="padding: 0.5rem 0.9rem; border: 1px solid var(--border-light); border-radius: 6px; font-size: 0.82rem; outline: none; width: 200px;">
-            <button class="btn-primary-luxury" id="btn-open-batch-import-modal" onclick="openBatchImportModal()"
-              style="background:#1e1e1e; padding: 0.5rem 0.9rem; font-size: 0.78rem;">
-              <i class="fa-solid fa-boxes-packing"></i> Nhập Hàng Theo Lô
-            </button>
             <button class="btn-primary-luxury" id="btn-open-add-product-modal"
               style="padding: 0.5rem 0.9rem; font-size: 0.78rem;">
               <i class="fa-solid fa-plus"></i> Thêm Sản Phẩm
             </button>
-            <button type="button" class="btn-primary-luxury" id="btn-open-stock-modal" onclick="AdminUI.adjustStock()"
-              style="padding:0.5rem 0.9rem;font-size:0.78rem">
-              <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Tồn Kho
-            </button>
+            <a class="review-pill admin-action-link" href="admin.html?view=inventory">Tồn kho</a>
           </div>
         </div>
 
@@ -940,26 +972,16 @@
           </table>
         </div>
 
-        <!-- PAGINATION CONTROL BAR FOR 100+ PRODUCTS -->
         <div class="admin-pagination-bar">
-          <div style="font-size: 0.8rem; color: var(--text-muted);">
-            Hiển thị <strong>1 - 100</strong> trong tổng số <strong>389</strong> mẫu thiết kế sản phẩm (Trang 1 / 4)
-          </div>
+          <div id="admin-product-page-info" role="status"></div>
           <div class="pagination-controls">
-            <button class="pagination-btn disabled" disabled><i class="fa-solid fa-chevron-left"></i> Trước</button>
-            <button class="pagination-btn active">1</button>
-            <button class="pagination-btn">2</button>
-            <button class="pagination-btn">3</button>
-            <button class="pagination-btn">4</button>
-            <button class="pagination-btn">Sau <i class="fa-solid fa-chevron-right"></i></button>
-
-            <select class="pagination-size-select"
-              onchange="alert('Đã đổi hiển thị sản phẩm sang: ' + this.value + ' mẫu/trang')">
-              <option value="10">10 dòng/trang</option>
-              <option value="25">25 dòng/trang</option>
-              <option value="50">50 dòng/trang</option>
-              <option value="100" selected>100 dòng/trang (Hiển thị 100 dòng)</option>
-            </select>
+            <button type="button" class="pagination-btn" id="admin-product-prev" disabled>Trước</button>
+            <button type="button" class="pagination-btn" id="admin-product-next" disabled>Sau</button>
+            <label>Số dòng mỗi trang
+              <select class="pagination-size-select" id="admin-product-page-size">
+                <option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>
+              </select>
+            </label>
           </div>
         </div>
       </div>
@@ -968,7 +990,7 @@
       <!-- ===================================================================
            QUẢN LÝ DANH MỤC THỜI TRANG (CATEGORY MANAGEMENT PAGE)
            =================================================================== -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-categories" style="display: none;">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-categories" hidden>
         <div class="admin-card-header-flex">
           <div>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">
@@ -1015,7 +1037,7 @@
       <!-- ===================================================================
            2. TRANG QUẢN LÝ ĐƠN HÀNG (ORDER MANAGEMENT PAGE)
            =================================================================== -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-orders">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-orders" hidden>
         <div class="admin-card-header-flex" style="flex-direction: column; align-items: stretch; gap: 1rem;">
           <div
             style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
@@ -1123,7 +1145,7 @@
       <!-- ===================================================================
            3. TRANG DUYỆT ĐÁNH GIÁ (REVIEWS MODERATION PAGE)
            =================================================================== -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-reviews">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-reviews" hidden>
         <div class="admin-card-header-flex">
           <div>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">3. Kiểm Duyệt Đánh Giá
@@ -1200,7 +1222,7 @@
       <!-- ===================================================================
            4. TRANG QUẢN LÝ KHÁCH HÀNG (CUSTOMERS MANAGEMENT PAGE)
            =================================================================== -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-customers">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-customers" hidden>
         <div class="admin-card-header-flex">
           <div>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">4. Quản Lý Khách Hàng
@@ -1360,7 +1382,7 @@
       </div>
 
       <!-- CUSTOMER BEHAVIOR ANALYTICS SECTION -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-behavior" style="display:none;">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-behavior" hidden>
         <div
           style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:1.25rem;">
           <div>
@@ -1433,7 +1455,7 @@
       </div>
 
       <!-- AI PRODUCT DEMAND FORECASTING & MODEL LIFECYCLE SECTION -->
-      <div class="admin-table-card admin-section-tab" id="tab-sec-ai-forecast" style="display:none;">
+      <div class="admin-table-card admin-section-tab" id="tab-sec-ai-forecast" hidden>
         <div
           style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:1.25rem;">
           <div>
@@ -1537,23 +1559,23 @@
 
   <!-- MOBILE BOTTOM NAVIGATION BAR -->
   <nav class="admin-mobile-bottom-nav">
-    <a href="#dashboard" class="admin-bottom-tab-link active" data-tab="dashboard">
+    <a href="admin.html?view=dashboard" class="admin-bottom-tab-link active" data-tab="dashboard">
       <i class="fa-solid fa-chart-line"></i>
       <span>Tổng Quan</span>
     </a>
-    <a href="#products" class="admin-bottom-tab-link" data-tab="products">
+    <a href="admin.html?view=products" class="admin-bottom-tab-link" data-tab="products">
       <i class="fa-solid fa-shirt"></i>
       <span>Sản Phẩm</span>
     </a>
-    <a href="#orders" class="admin-bottom-tab-link" data-tab="orders">
+    <a href="admin.html?view=orders" class="admin-bottom-tab-link" data-tab="orders">
       <i class="fa-solid fa-cart-shopping"></i>
       <span>Đơn Hàng</span>
     </a>
-    <a href="#reviews" class="admin-bottom-tab-link" data-tab="reviews">
+    <a href="admin.html?view=reviews" class="admin-bottom-tab-link" data-tab="reviews">
       <i class="fa-solid fa-star"></i>
       <span>Đánh Giá</span>
     </a>
-    <a href="#customers" class="admin-bottom-tab-link" data-tab="customers">
+    <a href="admin.html?view=customers" class="admin-bottom-tab-link" data-tab="customers">
       <i class="fa-solid fa-users"></i>
       <span>Khách Hàng</span>
     </a>
@@ -1618,93 +1640,131 @@
       if (sidebarOverlay) sidebarOverlay.addEventListener('click', closeMobileSidebar);
 
       const tabs = {
-        'dashboard': { title: 'Bảng Quản Trị Hệ Thống AURALIÈ', desc: 'Phiên bản Executive 2026 - Quản lý thương mại điện tử xa xỉ' },
-        'products': { title: 'Quản Lý Danh Sách Sản Phẩm', desc: 'Quản lý 8 mẫu thiết kế phom dáng, tồn kho & giá bán sản phẩm' },
-        'categories': { title: 'Quản Lý Danh Mục Thời Trang', desc: 'Thêm mới, chỉnh sửa thông tin và quản lý phân loại danh mục sản phẩm' },
-        'orders': { title: 'Quản Lý Đơn Hàng & Vận Chuyển', desc: 'Theo dõi 142 đơn hàng, trạng thái thanh toán VNPAY & giao hỏa tốc' },
-        'reviews': { title: 'Duyệt & Kiểm Duyệt Đánh Giá', desc: 'Kiểm duyệt nhận xét thực tế từ khách hàng mua trang phục Haute Couture' },
-        'customers': { title: 'Quản Lý Khách Hàng', desc: 'Quản lý tài khoản khách hàng, cập nhật thông tin và phân quyền thành viên' },
-        'behavior': { title: 'Phân Tích Hành Vi Khách Hàng', desc: 'Theo dõi phễu chuyển đổi, lượt xem, giỏ hàng và từ khóa tìm kiếm' },
+        dashboard: { title: 'Tổng quan quản trị AURALIÈ', desc: 'Doanh thu, đơn hàng, tồn kho và đánh giá' },
+        revenue: { title: 'Doanh thu chi tiết', desc: 'Báo cáo theo kỳ và sản phẩm' },
+        inventory: { title: 'Tồn kho và nhập kho', desc: 'Theo dõi tồn hiện tại và điều chỉnh theo biến thể' },
+        'cash-flow': { title: 'Dòng tiền', desc: 'Tiền thu và tiền hoàn theo ngày giao dịch', parent: 'revenue' },
+        reconciliation: { title: 'Đối soát SePay', desc: 'Đối chiếu phiên thanh toán và giao dịch thực nhận', parent: 'revenue' },
+        refunds: { title: 'Hoàn tiền', desc: 'Bản ghi hoàn tiền và doanh thu sau hoàn', parent: 'revenue' },
+        'gross-margin': { title: 'Lợi nhuận gộp', desc: 'Báo cáo doanh thu và giá vốn đã ghi nhận', parent: 'revenue' },
+        'inventory-movements': { title: 'Sổ biến động tồn kho', desc: 'Nhập, xuất, giữ kho và giải phóng theo biến thể', parent: 'inventory' },
+        products: { title: 'Quản lý sản phẩm', desc: 'Danh sách sản phẩm và tình trạng bán' },
+        categories: { title: 'Quản lý danh mục', desc: 'Thêm và chỉnh sửa danh mục sản phẩm' },
+        orders: { title: 'Quản lý đơn hàng', desc: 'Theo dõi trạng thái thanh toán và vận chuyển' },
+        reviews: { title: 'Quản lý đánh giá', desc: 'Kiểm duyệt đánh giá sản phẩm' },
+        customers: { title: 'Quản lý khách hàng', desc: 'Hồ sơ, hạng thành viên và phân quyền' },
+        behavior: { title: 'Phân Tích Hành Vi Khách Hàng', desc: 'Theo dõi phễu chuyển đổi, lượt xem, giỏ hàng và từ khóa tìm kiếm' },
         'ai-forecast': { title: 'AI Dự Báo Nhu Cầu & Quản Lý Mô Hình', desc: 'Dự báo LightGBM/Baseline 7-14-30 ngày, gợi ý nhập kho & giám sát drift' }
       };
-
-      const tabSections = {
-        'products': document.getElementById('tab-sec-products'),
-        'categories': document.getElementById('tab-sec-categories'),
-        'orders': document.getElementById('tab-sec-orders'),
-        'reviews': document.getElementById('tab-sec-reviews'),
-        'customers': document.getElementById('tab-sec-customers'),
-        'behavior': document.getElementById('tab-sec-behavior'),
-        'ai-forecast': document.getElementById('tab-sec-ai-forecast')
-      };
-
-      const switchTab = (tabKey) => {
-        // Sync active styles
-        navLinks.forEach(l => {
-          l.classList.toggle('active', l.getAttribute('data-tab') === tabKey);
-        });
-        bottomNavLinks.forEach(l => {
-          l.classList.toggle('active', l.getAttribute('data-tab') === tabKey);
-        });
-
-        if (tabs[tabKey]) {
-          if (viewTitle) viewTitle.textContent = tabs[tabKey].title;
-          if (viewDesc) viewDesc.textContent = tabs[tabKey].desc;
-        }
-
-        if (tabKey === 'dashboard') {
-          Object.values(tabSections).forEach(sec => { if (sec) sec.style.display = 'block'; });
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-          Object.keys(tabSections).forEach(key => {
-            if (tabSections[key]) {
-              tabSections[key].style.display = key === tabKey ? 'block' : 'none';
-            }
-          });
-          if (tabSections[tabKey]) {
-            tabSections[tabKey].scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        }
-
-        if (tabKey === 'categories' && typeof window.loadAdminCategories === 'function') {
-          window.loadAdminCategories();
-        }
-        if (tabKey === 'behavior' && typeof window.loadBehaviorAnalytics === 'function') {
-          window.loadBehaviorAnalytics();
-        }
-        if (tabKey === 'ai-forecast' && typeof window.loadAIForecasting === 'function') {
-          window.loadAIForecasting();
-        }
-
-        closeMobileSidebar();
-      };
-
-      navLinks.forEach(link => {
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          const tabKey = link.getAttribute('data-tab');
-          switchTab(tabKey);
-        });
+      const requestedView = new URLSearchParams(location.search).get('view') ?? location.hash.slice(1);
+      const view = Object.hasOwn(tabs, requestedView) ? requestedView : 'dashboard';
+      const current = tabs[view];
+      document.querySelectorAll('.admin-section-tab').forEach(section => {
+        section.hidden = section.id !== 'tab-sec-' + view;
       });
-
-      bottomNavLinks.forEach(link => {
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          const tabKey = link.getAttribute('data-tab');
-          switchTab(tabKey);
-        });
-      });
+      for (const link of [...navLinks, ...bottomNavLinks]) {
+        const linkedView = link.dataset.tab;
+        link.classList.toggle('active', linkedView === (current.parent || view));
+        if (linkedView === view) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      viewTitle.textContent = current.title;
+      viewDesc.textContent = current.desc;
+      document.title = current.title + ' | AURALIÈ Admin';
+      document.getElementById('btn-add-new-product-top').hidden = !['dashboard', 'products'].includes(view);
 
       // ==========================================================
       // LIVE DATABASE QUERIES & FUNCTIONAL BUTTON LOGIC (ADMIN PORTAL)
       // ==========================================================
 
       // 1. Thống Kê KPI Tổng Hợp Từ Database
-      const loadAdminStats = AdminDashboard.load;
+      const loadAdminStats = () => view === 'dashboard' ? AdminDashboard.load() : undefined;
 
       // 2. Danh Sách Sản Phẩm Từ Database
       window.refreshAdminStats = loadAdminStats;
       let productLoadVersion = 0;
+      const productSearch = document.getElementById('admin-product-search');
+      const productPageSize = document.getElementById('admin-product-page-size');
+      const productPrevious = document.getElementById('admin-product-prev');
+      const productNext = document.getElementById('admin-product-next');
+      let productPage = 1;
+      let productInventory = new Map();
+
+      function renderProducts() {
+        const term = productSearch.value.trim().toLocaleLowerCase('vi');
+        const visibleProducts = [...AdminUI.productRows.values()].filter(p =>
+          [p.name, p.category, 'SP-' + String(p.id).padStart(3, '0')].some(value => String(value || '').toLocaleLowerCase('vi').includes(term)));
+        const size = Number(productPageSize.value);
+        const pages = Math.max(1, Math.ceil(visibleProducts.length / size));
+        productPage = Math.max(1, Math.min(productPage, pages));
+        const offset = (productPage - 1) * size;
+        document.getElementById('admin-product-page-info').textContent = visibleProducts.length
+          ? `Sản phẩm ${offset + 1}–${Math.min(offset + size, visibleProducts.length)} / ${visibleProducts.length} · Trang ${productPage}/${pages}`
+          : '0 sản phẩm';
+        productPrevious.disabled = productPage === 1;
+        productNext.disabled = productPage === pages;
+        const tbody = document.getElementById('admin-products-tbody');
+        const inventory = productInventory;
+        if (visibleProducts.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem;">Không có sản phẩm phù hợp.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = visibleProducts.slice(offset, offset + size).map(p => `
+          <tr>
+            <td>#SP-${String(p.id).padStart(3, '0')}</td>
+            <td><img src="${p.img || 'assets/card_1.jpg'}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 6px;"></td>
+            <td><strong>${AdminUI.escape(p.name)}</strong></td>
+            <td>${AdminUI.escape(p.category || 'Thời Trang')}</td>
+            <td>${Number(p.price).toLocaleString('vi-VN')} ₫</td>
+            <td>${AdminUI.stockCell(inventory.get(Number(p.id)))}</td>
+            <td>${!inventory.has(Number(p.id)) ? '<span class="status-badge pending">Chưa tải được tồn kho</span>' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? '<span class="status-badge active">Đang Bán</span>' : '<span class="status-badge pending">Chưa hiển thị / Hết hàng</span>'}</td>
+            <td>
+              <div class="table-actions-cell">
+                <button class="admin-action-btn btn-approve open-admin-preview-btn"
+                  data-title="${AdminUI.escape(p.name)}"
+                  data-category="${AdminUI.escape(p.category || 'Thời Trang')}"
+                  data-price="${Number(p.price).toLocaleString('vi-VN')} ₫"
+                  data-img="${p.img || 'assets/card_1.jpg'}"
+                  data-tag="${AdminUI.escape(p.tag || '')}"
+                  data-rating="${p.reviewCount > 0 ? Number(p.rating).toFixed(1) : ''}"
+                  data-review-count="${Number(p.reviewCount || 0)}"
+                  data-listing-status="${!inventory.has(Number(p.id)) ? 'Chưa tải được tồn kho' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? 'Đang bán' : 'Hết hàng'}"
+                  data-desc="${AdminUI.escape(p.description || '')}">
+                  <i class="fa-solid fa-eye"></i> Xem
+                </button>
+                <button type="button" class="admin-action-btn btn-edit" onclick="changeProductCategory(${Number(p.id)})">Đổi danh mục</button>
+                <button class="admin-action-btn btn-delete" onclick="deleteProduct(${Number(p.id)})">
+                  <i class="fa-solid fa-trash"></i> Xóa
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+
+        bindPreviewButtons();
+      }
+      productPrevious.onclick = () => { productPage--; renderProducts(); };
+      productNext.onclick = () => { productPage++; renderProducts(); };
+      productSearch.oninput = productPageSize.onchange = () => { productPage = 1; renderProducts(); };
+
+      window.changeProductCategory = async id => {
+        const product = AdminUI.productRows.get(id);
+        if (!product) return;
+        try {
+          const categories = await AdminDashboard.get('/api/v1/categories/admin');
+          const options = categories.map(c => `<option value="${c.id}" ${Number(c.id) === Number(product.category_id) ? 'selected' : ''}>${Commerce.escape(c.name)}</option>`).join('');
+          const result = await Commerce.dialog('Đổi danh mục sản phẩm',
+            `<p>${Commerce.escape(product.name)}</p><label>Danh mục<select name="categoryId" required>${options}</select></label>`,
+            'Lưu danh mục');
+          if (!result || Number(result.categoryId) === Number(product.category_id)) return;
+          await AdminDashboard.request(`/api/v1/admin/products/${id}/category`, {
+            method: 'PATCH', body: JSON.stringify({ categoryId: Number(result.categoryId) })
+          });
+          await window.loadAdminProducts();
+        } catch (error) { await Commerce.notify(error.message); }
+      };
+
       window.loadAdminProducts = () => {
         const version = ++productLoadVersion;
         const tbody = document.getElementById('admin-products-tbody');
@@ -1723,43 +1783,8 @@
               const prods = result.data;
               AdminUI.productRows.clear();
               prods.forEach(product => AdminUI.productRows.set(Number(product.id), product));
-              if (prods.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem;">Chưa có sản phẩm nào trong CSDL.</td></tr>`;
-                return;
-              }
-
-              tbody.innerHTML = prods.map(p => `
-                <tr>
-                  <td>#SP-${String(p.id).padStart(3, '0')}</td>
-                  <td><img src="${p.img || 'assets/card_1.jpg'}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 6px;"></td>
-                  <td><strong>${AdminUI.escape(p.name)}</strong></td>
-                  <td>${p.category || 'Thời Trang'}</td>
-                  <td>${Number(p.price).toLocaleString('vi-VN')} ₫</td>
-                  <td>${AdminUI.stockCell(inventory.get(Number(p.id)))}</td>
-                  <td>${!inventory.has(Number(p.id)) ? '<span class="status-badge pending">Chưa tải được tồn kho</span>' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? '<span class="status-badge active">Đang Bán</span>' : '<span class="status-badge pending">Chưa hiển thị / Hết hàng</span>'}</td>
-                  <td>
-                    <div class="table-actions-cell">
-                      <button class="admin-action-btn btn-approve open-admin-preview-btn" 
-                        data-title="${AdminUI.escape(p.name)}" 
-                        data-category="${p.category || 'Thời Trang'}" 
-                        data-price="${Number(p.price).toLocaleString('vi-VN')} ₫" 
-                        data-img="${p.img || 'assets/card_1.jpg'}" 
-                        data-tag="${AdminUI.escape(p.tag || '')}"
-                        data-rating="${p.reviewCount > 0 ? Number(p.rating).toFixed(1) : ''}"
-                        data-review-count="${Number(p.reviewCount || 0)}"
-                        data-listing-status="${!inventory.has(Number(p.id)) ? 'Chưa tải được tồn kho' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? 'Đang bán' : 'Hết hàng'}"
-                        data-desc="${AdminUI.escape(p.description || '')}">
-                        <i class="fa-solid fa-eye"></i> Xem
-                      </button>
-                      <button class="admin-action-btn btn-delete" onclick="deleteProduct(${Number(p.id)})">
-                        <i class="fa-solid fa-trash"></i> Xóa
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              `).join('');
-
-              bindPreviewButtons();
+              productInventory = inventory;
+              renderProducts();
             }
           })
           .catch(err => {
@@ -1884,7 +1909,10 @@
           const statusLabel = AdminDashboard.status(statusUpper, o);
 
           const isPaid = (o.payment_status || '').toUpperCase() === 'PAID';
-          const payBadge = isPaid
+          const payBadge = o.refund_pending
+            ? '<a class="status-badge pending" href="admin.html?view=refunds">Chờ hoàn tiền</a>'
+            : o.payment_status === 'REFUNDED' ? '<span class="status-badge gold">Đã hoàn tiền</span>'
+            : isPaid
             ? '<span style="background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;">Đã TT</span>'
             : '<span style="background: #ffebee; color: #c62828; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;">Chưa TT</span>';
 
@@ -1967,10 +1995,10 @@
           if (!confirmed) return;
 
           select.selectedOptions[0].textContent = 'Đang cập nhật…';
-          await AdminDashboard.request(`/api/v1/orders/${orderId}/status`, { method: 'PUT', body: JSON.stringify({ status: nextStatus }) });
+          const result = await AdminDashboard.request(`/api/v1/orders/${orderId}/status`, { method: 'PUT', body: JSON.stringify({ status: nextStatus }) });
           window.loadAdminOrders();
           loadAdminStats();
-          await Commerce.dialog('Đã cập nhật đơn hàng', `<p>Đơn <strong>${code}</strong> đã chuyển sang <strong>${AdminUI.escape(nextLabel)}</strong>.</p>`, 'Đã hiểu');
+          await Commerce.dialog('Đã cập nhật đơn hàng', `<p>Đơn <strong>${code}</strong> đã chuyển sang <strong>${AdminUI.escape(nextLabel)}</strong>.</p>${result?.refundPending ? '<p>Khoản đã thanh toán đang chờ hoàn tiền.</p>' : ''}`, 'Đã hiểu');
         } catch (error) {
           await Commerce.dialog('Không thể cập nhật đơn hàng', `<p>${AdminUI.escape(error.message)}</p>`, 'Đã hiểu');
         } finally {
@@ -2373,7 +2401,8 @@
       };
 
       // Modal Thêm Sản Phẩm Mới (Lưu Trực Tiếp Vào SQL Server)
-      window.openAddProductModal = () => {
+      window.openAddProductModal = async () => {
+        await window.loadAdminCategories();
         const modal = document.getElementById('admin-add-product-modal');
         if (modal) {
           modal.classList.add('active');
@@ -2468,12 +2497,18 @@
         });
       }
 
-      loadAdminStats();
-      window.loadAdminProducts();
-      window.loadAdminCategories();
-      window.loadAdminOrders();
-      window.loadAdminReviews();
-      window.loadAdminCustomers();
+      const loadPage = {
+        dashboard: loadAdminStats,
+        products: window.loadAdminProducts,
+        categories: window.loadAdminCategories,
+        orders: window.loadAdminOrders,
+        reviews: window.loadAdminReviews,
+        customers: window.loadAdminCustomers,
+        behavior: window.loadBehaviorAnalytics,
+        'ai-forecast': window.loadAIForecasting
+      };
+      if (loadPage[view]) loadPage[view]();
+      else AdminDashboard.openView(view);
 
       // Helper preview buttons
       function bindPreviewButtons() {
@@ -2578,71 +2613,7 @@
         alert('📊 Đã xuất báo cáo danh sách ' + type.toUpperCase() + ' ra file Excel thành công!');
       };
 
-      // 4. Batch Inventory Import Modal (Nhập Hàng Theo Lô)
-      window.openBatchImportModal = () => {
-        const modal = document.createElement('div');
-        modal.className = 'modal-overlay active';
-        modal.innerHTML = `
-          <div class="modal-container" style="max-width: 520px; padding: 1.75rem;">
-            <button class="modal-close-btn" onclick="this.closest('.modal-overlay').remove()">&times;</button>
-            <h3 style="font-family: var(--font-serif); font-size: 1.35rem; margin-bottom: 0.5rem; color: var(--primary-dark);"><i class="fa-solid fa-boxes-packing" style="color: var(--accent-gold);"></i> Quản Lý Nhập Hàng Theo Lô</h3>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem;">Nhập số lượng hàng theo lô nhập khẩu từ nhà cung cấp để cập nhật kho tự động</p>
-            
-            <form id="batch-import-form" style="display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.85rem;">
-              <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Mã Lô Hàng:</label>
-                <input type="text" id="batch-code" value="BATCH-2026-T10" required style="width: 100%; padding: 0.55rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-              </div>
-              <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Nhà Cung Cấp / Nguồn Hàng:</label>
-                <input type="text" id="batch-supplier" value="Nhà Máy Lụa & Len Cashmere Ý" required style="width: 100%; padding: 0.55rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-              </div>
-              <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Chọn Sản Phẩm Nhập Kho:</label>
-                <select id="batch-product" style="width: 100%; padding: 0.55rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-                  <option value="1">Double-Breasted Tailored Suit (Len Cashmere Ý)</option>
-                  <option value="2">Minimalist Silk Trench Dress (Lụa Tơ Tằm)</option>
-                  <option value="4">Heritage Tan Leather Handbag (Da Thuộc Ý)</option>
-                </select>
-              </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
-                <div>
-                  <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Số Lượng Nhập (Items):</label>
-                  <input type="number" id="batch-qty" value="100" min="1" required style="width: 100%; padding: 0.55rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-                </div>
-                <div>
-                  <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Ngày Nhập Kho:</label>
-                  <input type="date" id="batch-date" value="2026-10-08" required style="width: 100%; padding: 0.55rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-                </div>
-              </div>
 
-              <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
-                <button type="submit" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.7rem;">
-                  <i class="fa-solid fa-check"></i> Xác Nhận Nhập Kho Lô Hàng
-                </button>
-                <button type="button" class="btn-primary-luxury" style="background: #555; padding: 0.7rem 1rem;" onclick="this.closest('.modal-overlay').remove()">Hủy</button>
-              </div>
-            </form>
-          </div>
-        `;
-        document.body.appendChild(modal);
-
-        document.getElementById('batch-import-form').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const code = document.getElementById('batch-code').value;
-          const qty = document.getElementById('batch-qty').value;
-
-          window.ApiClient.post('/api/v1/inventory/batch-import', { batchCode: code, quantity: qty })
-            .then(data => {
-              alert('📦 ' + data.message);
-              modal.remove();
-            })
-            .catch(() => {
-              alert(`📦 Đã nhập thành công lô hàng ${code} (${qty} items) vào hệ thống quản lý kho!`);
-              modal.remove();
-            });
-        });
-      };
     });
 
 
@@ -3215,7 +3186,7 @@
 
     window.loadAdminCategories = async function () {
       try {
-        const res = await window.ApiClient.get('/api/v1/categories');
+        const res = await window.ApiClient.get('/api/v1/categories/admin');
         const categories = res.data || [];
         window.adminCategoriesData = categories;
 

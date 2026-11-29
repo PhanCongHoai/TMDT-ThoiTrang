@@ -6,7 +6,7 @@ const integer = (value, min, max) => (typeof value === 'number' || (typeof value
 function validate(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw error('Dữ liệu điều chỉnh tồn kho không hợp lệ.');
   if (!integer(input.productId, 1, 2147483647)) throw error('Vui lòng chọn sản phẩm hợp lệ.');
-  if (!['IMPORT','EXPORT'].includes(input.operation)) throw error('Vui lòng chọn Nhập kho hoặc Xuất kho.');
+  if (!['IMPORT','EXPORT','WRITE_OFF'].includes(input.operation)) throw error('Vui lòng chọn Nhập kho hoặc Hao hụt.');
   if (!integer(input.quantity, 1, 2147483647)) throw error('Số lượng phải là số nguyên lớn hơn 0.');
   if (!integer(input.expectedStock, -2147483648, 2147483647)) throw error('Vui lòng tải lại tồn kho hiện tại trước khi điều chỉnh.');
   if (typeof input.size !== 'string' || !input.size.trim() || input.size.trim().length > 20) throw error('Kích thước là bắt buộc, tối đa 20 ký tự.');
@@ -33,7 +33,7 @@ async function adjust(input, actor) {
   await transaction.begin();
   try {
     const productResult=await new sql.Request(transaction).input('productId',sql.Int,data.productId)
-      .query('SELECT id, name, base_price FROM products WITH (UPDLOCK, HOLDLOCK) WHERE id=@productId AND is_active=1');
+      .query('SELECT id, name, base_price, cost_price FROM products WITH (UPDLOCK, HOLDLOCK) WHERE id=@productId AND is_active=1');
     const product=productResult.recordset[0];
     if (!product) throw error('Sản phẩm không tồn tại hoặc đã ngừng bán.',404);
     const old=await new sql.Request(transaction).input('batchCode',sql.NVarChar(50),batchCode)
@@ -46,14 +46,14 @@ async function adjust(input, actor) {
       return {...record.result, repeated:true};
     }
     const variantResult=await new sql.Request(transaction).input('productId',sql.Int,data.productId).input('size',sql.NVarChar(20),data.size).input('color',sql.NVarChar(100),data.color)
-      .query('SELECT id, size, color, COALESCE(stock_quantity,0) AS stock_quantity FROM product_variants WITH (UPDLOCK, HOLDLOCK) WHERE product_id=@productId AND size=@size AND color=@color ORDER BY id');
+      .query('SELECT id, size, color, cost_price, variant_price, COALESCE(stock_quantity,0) AS stock_quantity FROM product_variants WITH (UPDLOCK, HOLDLOCK) WHERE product_id=@productId AND size=@size AND color=@color ORDER BY id');
     if (variantResult.recordset.length > 1) throw error('Biến thể này đang bị trùng dữ liệu. Vui lòng kiểm tra lại trước khi điều chỉnh.',409);
     let variant=variantResult.recordset[0];
     const before=variant ? Number(variant.stock_quantity) : 0;
     if (before !== data.expectedStock) throw error('Tồn kho vừa thay đổi. Vui lòng kiểm tra số tồn mới và xác nhận lại.',409);
-    if (!variant && data.operation === 'EXPORT') throw error('Chưa có biến thể kích thước / màu sắc này để xuất kho.');
+    if (!variant && data.operation !== 'IMPORT') throw error('Chưa có biến thể kích thước / màu sắc này trong kho.');
     const after=before + (data.operation === 'IMPORT' ? data.quantity : -data.quantity);
-    if (after < 0) throw error(data.operation==='EXPORT' ? `Không đủ tồn kho để xuất. Hiện còn ${before} sản phẩm.` : 'Số tồn sau điều chỉnh không được âm.');
+    if (after < 0) throw error(`Không đủ tồn kho để điều chỉnh. Hiện còn ${before} sản phẩm.`);
     if (after > 2147483647) throw error('Số lượng sau điều chỉnh vượt giới hạn cho phép.');
     if (!variant) {
       const created=await new sql.Request(transaction).input('productId',sql.Int,data.productId).input('size',sql.NVarChar(20),data.size).input('color',sql.NVarChar(100),data.color)
@@ -72,7 +72,8 @@ async function adjust(input, actor) {
     await new sql.Request(transaction)
       .input('variantId', sql.Int, variant.id)
       .input('productId', sql.Int, data.productId)
-      .input('movementType', sql.NVarChar(30), data.operation)
+      .input('movementType', sql.NVarChar(30), data.operation === 'IMPORT' ? 'IMPORT' : 'WRITE_OFF')
+      .input('unitLoss', sql.Decimal(18, 2), data.operation === 'IMPORT' ? null : variant.cost_price ?? product.cost_price ?? variant.variant_price ?? product.base_price)
       .input('delta', sql.Int, after - before)
       .input('before', sql.Int, before)
       .input('after', sql.Int, after)
@@ -82,8 +83,8 @@ async function adjust(input, actor) {
       .query(`
         IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
           INSERT INTO dbo.inventory_movements
-            (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note, actor_id)
-          VALUES (@variantId, @productId, @movementType, @delta, @before, @after, N'INVENTORY_ADJUST', @sourceRef, @note, @actorId)
+            (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note, actor_id, unit_loss)
+          VALUES (@variantId, @productId, @movementType, @delta, @before, @after, N'INVENTORY_ADJUST', @sourceRef, @note, @actorId, @unitLoss)
       `);
     await transaction.commit();
     return result;
