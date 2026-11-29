@@ -63,12 +63,13 @@ app.use('/uploads', express.static(require('path').resolve(__dirname, '../upload
 // ====================================================================
 app.get('/api/health', async (req, res, next) => {
   try {
-    const result = await query('SELECT COUNT(*) AS total_products FROM products');
+    const result = await query('SELECT DB_NAME() AS database_name, COUNT(*) AS total_products FROM products');
+    const { database_name, total_products } = result.recordset[0];
     return res.json({
       status: 'success',
       message: 'AURALIÈ Haute Couture Enterprise API is running with Live Database',
-      database: 'Microsoft SQL Server (AURALIE_FashionDB)',
-      totalProductsInDB: result.recordset[0].total_products,
+      database: `Microsoft SQL Server (${database_name})`,
+      totalProductsInDB: total_products,
       timestamp: new Date().toISOString()
     });
   } catch (err) {

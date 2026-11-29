@@ -13,10 +13,16 @@ class ProductController {
 
   static async getProducts(req, res, next) {
     try {
-      const { category, search, tag, limit, size, color, material, fit, minPrice, maxPrice, sort } = req.query;
+      const { category, search, tag, limit, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort } = req.query;
       if ([size, color, material, fit].some(value => value !== undefined && typeof value !== 'string')
           || size?.length > 50 || color?.length > 100 || material?.length > 100 || fit?.length > 100) {
         return ApiResponse.error(res, 'Thông số bộ lọc không hợp lệ.', 400);
+      }
+      const invalidPrice = value => value !== undefined && (typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0);
+      if ((sizeGroup !== undefined && !['shoe', 'apparel', 'other'].includes(sizeGroup))
+          || [minPrice, maxPrice].some(invalidPrice)
+          || (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
+        return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
       }
       const products = await ProductService.getProducts({
         category,
@@ -24,6 +30,7 @@ class ProductController {
         tag,
         limit,
         size: size?.trim(),
+        sizeGroup,
         color: color?.trim(),
         material: material?.trim(),
         fit: fit?.trim(),

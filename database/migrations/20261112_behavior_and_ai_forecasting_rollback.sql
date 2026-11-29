@@ -4,8 +4,11 @@
 -- Mục đích: Gỡ bỏ an toàn các bảng tracking & ML nếu cần rollback
 -- ====================================================================
 
-USE AURALIE_FashionDB;
+USE AURALIE_FashionDB_LegacySample;
 GO
+
+IF DB_NAME() <> N'AURALIE_FashionDB_LegacySample'
+    THROW 51040, 'This rollback only targets the legacy sample database.', 1;
 
 IF OBJECT_ID('MLMonitoringAlerts', 'U') IS NOT NULL DROP TABLE MLMonitoringAlerts;
 IF OBJECT_ID('ProductForecasts', 'U') IS NOT NULL DROP TABLE ProductForecasts;

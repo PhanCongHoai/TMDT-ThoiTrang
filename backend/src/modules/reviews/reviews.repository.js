@@ -11,17 +11,16 @@ class ReviewRepository {
     `, { id: productId });
 
     const total = result.recordset.length;
-    let avg = 5.0;
+    let avg = null;
     if (total > 0) {
       const sum = result.recordset.reduce((acc, r) => acc + r.rating, 0);
-      avg = (sum / total).toFixed(1);
+      avg = Number((sum / total).toFixed(1));
     }
 
     return {
       summary: {
-        averageRating: Number(avg),
-        totalReviews: total,
-        recommendationPercentage: 98
+        averageRating: avg,
+        totalReviews: total
       },
       reviews: result.recordset
     };

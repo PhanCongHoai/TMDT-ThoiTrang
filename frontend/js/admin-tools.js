@@ -249,7 +249,7 @@
       materials: ['Da Bê Ý Nhập Khẩu Nguyên Tấm', 'Da Lộn Suede Ý Cao Cấp', 'Da Bóng Patent Leather (Đế đỏ)', 'Lụa Satin Láng Mịn & Pha Lê Swarovski'],
       linings: ['Lót Da Bê Êm Ái', 'Lót Lụa Satin'],
       colors: ['Đen Tuyền / Đen Bóng', 'Nâu Cognac Cổ Điển', 'Đỏ Mận / Đế Đỏ', 'Trắng Sữa Milky White', 'Vàng Hoàng Gia 18K'],
-      sizes: ['36', '37', '38', '39', '40', '41', '42'],
+      sizes: ['36', '37', '38', '39', '40', '41', '42', '43'],
       isShoe: true
     },
     scarves: {
@@ -324,7 +324,7 @@
             ${scheme.sizes.map(s => `
               <div style="display:flex; align-items:center; gap:0.35rem; border:1px solid #cbd5e1; padding:0.3rem 0.5rem; border-radius:4px; background:#f8fafc;">
                 <span style="font-weight:700; font-size:0.8rem; min-width:24px;">${s}:</span>
-                <input type="number" class="attr-size-stock" data-size="${s}" value="5" min="0" style="width:100%; padding:0.25rem; font-size:0.8rem; border:1px solid #ccc; border-radius:3px; outline:none;">
+                <input type="number" class="attr-size-stock" data-size="${s}" value="${s === '43' ? 0 : 5}" min="0" style="width:100%; padding:0.25rem; font-size:0.8rem; border:1px solid #ccc; border-radius:3px; outline:none;">
               </div>
             `).join('')}
           </div>

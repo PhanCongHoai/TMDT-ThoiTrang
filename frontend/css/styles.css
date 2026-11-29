@@ -1852,7 +1852,11 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 }
 
 .image-search-error { color: #a12727; margin-top: 0.5rem; }
-.modal-badge-tag[hidden], .attr-item[hidden] { display:none; }
+.modal-badge-tag[hidden], .attr-item[hidden], .modal-rating-header[hidden],
+.reviews-summary-card[hidden], .reviews-filter-pills[hidden], #modal-main-img[hidden] { display:none; }
+.product-gallery-thumb { border:0; background:none; padding:0; cursor:pointer; }
+.modal-color-dots, .modal-size-btns { flex-wrap:wrap; }
+.product-image-placeholder { display:inline-block; flex:none; width:65px; height:80px; border-radius:6px; background:#f4f1ea; }
 
 .modal-content-grid {
   display: grid;
@@ -2395,13 +2399,16 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
   font-weight: 600;
 }
 
-.interactive-stars {
+.interactive-stars button {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem;
   color: #ccc;
   font-size: 1.2rem;
   cursor: pointer;
 }
 
-.interactive-stars i.selected {
+.interactive-stars button.selected {
   color: var(--accent-gold);
 }
 
@@ -4334,12 +4341,56 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
   position: relative;
 }
 
+.sepay-qr-and-amount { display:grid; justify-items:center; text-align:center; }
+.sepay-qr-box { max-width:100%; }
+
 .sepay-qr-img {
   width: 210px;
-  height: 210px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   display: block;
   border-radius: 6px;
 }
+
+.catalog-price-sliders {
+  position:relative;
+  height:1.6rem;
+  background:linear-gradient(to right, #e2ddd2 var(--price-start), #ad8635 var(--price-start), #ad8635 var(--price-end), #e2ddd2 var(--price-end)) center / 100% 4px no-repeat;
+}
+.catalog-price-sliders input {
+  appearance:none;
+  position:absolute;
+  inset:0;
+  width:100%;
+  margin:0;
+  background:transparent;
+  pointer-events:none;
+}
+.catalog-price-sliders input[data-price-slider="max"] { z-index:2; }
+.catalog-price-sliders input::-webkit-slider-thumb {
+  appearance:none;
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  border:1px solid #7e622c;
+  background:#fff;
+  cursor:grab;
+  pointer-events:auto;
+}
+.catalog-price-sliders input::-moz-range-thumb {
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  border:1px solid #7e622c;
+  background:#fff;
+  cursor:grab;
+  pointer-events:auto;
+}
+.catalog-price-sliders input:focus-visible { outline:2px solid #8b6c32; }
+.catalog-price-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+.catalog-price-inputs label { font-size:.75rem; }
+.catalog-price-inputs input { width:100%; min-width:0; padding:.45rem .25rem; border:1px solid #ddd3bd; border-radius:4px; font:inherit; }
 
 .sepay-amount-display {
   font-size: 1.6rem;

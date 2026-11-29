@@ -5,23 +5,25 @@
 -- ===================================================================
 
 -- 1. TẠO CƠ SỞ DỮ LIỆU
-IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'AURALIE_FashionDB')
+IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'AURALIE_FashionDB_LegacySample')
 BEGIN
-    CREATE DATABASE [AURALIE_FashionDB] COLLATE Vietnamese_CI_AS;
-    PRINT N'>>> Đã tạo thành công cơ sở dữ liệu [AURALIE_FashionDB]!';
+    CREATE DATABASE [AURALIE_FashionDB_LegacySample] COLLATE Vietnamese_CI_AS;
+    PRINT N'>>> Đã tạo thành công cơ sở dữ liệu [AURALIE_FashionDB_LegacySample]!';
 END
 ELSE
 BEGIN
-    PRINT N'>>> Cơ sở dữ liệu [AURALIE_FashionDB] đã tồn tại, tiến hành sử dụng database.';
+    PRINT N'>>> Cơ sở dữ liệu [AURALIE_FashionDB_LegacySample] đã tồn tại, tiến hành sử dụng database.';
 END
 GO
 
-USE [AURALIE_FashionDB];
+USE [AURALIE_FashionDB_LegacySample];
 GO
 
 -- ===================================================================
 -- 2. DỌN DẸP BẢNG CŨ (NẾU CÓ) ĐỂ TÁI TẠO MỚI CHUẨN XÁC
 -- ===================================================================
+IF OBJECT_ID(N'sepay_checkout_transfers', N'U') IS NOT NULL DROP TABLE sepay_checkout_transfers;
+IF OBJECT_ID(N'sepay_checkout_sessions', N'U') IS NOT NULL DROP TABLE sepay_checkout_sessions;
 IF OBJECT_ID(N'payment_transactions', N'U') IS NOT NULL DROP TABLE payment_transactions;
 IF OBJECT_ID(N'inventory_imports', N'U') IS NOT NULL DROP TABLE inventory_imports;
 IF OBJECT_ID(N'abandoned_carts', N'U') IS NOT NULL DROP TABLE abandoned_carts;

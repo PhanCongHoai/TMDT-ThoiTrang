@@ -4,6 +4,8 @@ const bcrypt = require('bcryptjs');
 const { query } = require('../../config/db');
 const { verifyToken, requireAdmin } = require('../../middlewares/auth.middleware');
 const ApiResponse = require('../../utils/response');
+const { tiers, membershipJoin } = require('./membership');
+const OrderRepository = require('../orders/orders.repository');
 
 /**
  * Module Users - Quản lý hồ sơ cá nhân và người dùng
@@ -27,9 +29,10 @@ router.get('/profile', verifyToken, async (req, res, next) => {
     }
 
     const userResult = await query(`
-      SELECT u.id, u.full_name, u.email, u.phone, u.address, u.vip_tier, u.vip_points, u.total_spent, u.created_at, r.role_name
+      SELECT u.id, u.full_name, u.email, u.phone, u.address, membership.vip_tier, u.vip_tier_floor, u.vip_points, spent.total_spent, u.created_at, r.role_name
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
+      ${membershipJoin}
       WHERE u.id = @userId
     `, { userId: targetUserId });
 
@@ -38,15 +41,7 @@ router.get('/profile', verifyToken, async (req, res, next) => {
     }
 
     const user = userResult.recordset[0];
-    const ordersResult = await query(`
-      SELECT o.*, 
-        (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) AS items_count
-      FROM orders o
-      WHERE o.user_id = @userId
-      ORDER BY o.created_at DESC
-    `, { userId: user.id });
-
-    user.orders = ordersResult.recordset;
+    user.orders = await OrderRepository.findOrderSummaries(user.id);
     return ApiResponse.success(res, user, 'Lấy thông tin tài khoản thành công');
   } catch (err) {
     next(err);
@@ -103,9 +98,10 @@ router.get('/shipping-info', verifyToken, async (req, res, next) => {
 router.get('/', verifyToken, requireAdmin, async (req, res, next) => {
   try {
     const result = await query(`
-      SELECT u.id, u.full_name, u.email, u.phone, u.address, u.vip_tier, u.vip_points, u.total_spent, r.role_name, u.created_at
+      SELECT u.id, u.full_name, u.email, u.phone, u.address, membership.vip_tier, u.vip_tier_floor, u.vip_points, spent.total_spent, r.role_name, u.created_at
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
+      ${membershipJoin}
       ORDER BY u.id ASC
     `);
     return ApiResponse.success(res, result.recordset, 'Lấy danh sách khách hàng thành công', 200, {
@@ -140,12 +136,13 @@ router.post('/', verifyToken, requireAdmin, async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const tier = vipTier ? vipTier.trim().toUpperCase() : 'STANDARD';
+    const tier = vipTier || 'STANDARD';
+    if (!tiers.includes(tier)) return ApiResponse.error(res, 'Hạng thành viên không hợp lệ.', 400);
 
     const insertResult = await query(`
-      INSERT INTO users (full_name, email, password_hash, phone, address, role_id, vip_tier, vip_points, total_spent, created_at)
+      INSERT INTO users (full_name, email, password_hash, phone, address, role_id, vip_tier, vip_tier_floor, vip_points, total_spent, created_at)
       OUTPUT INSERTED.id, INSERTED.full_name, INSERTED.email, INSERTED.phone, INSERTED.address, INSERTED.vip_tier, INSERTED.vip_points, INSERTED.total_spent, INSERTED.created_at
-      VALUES (@fullName, @email, @passwordHash, @phone, @address, @roleId, @vipTier, 0, 0, SYSDATETIME())
+      VALUES (@fullName, @email, @passwordHash, @phone, @address, @roleId, @vipTier, @vipTier, 0, 0, SYSDATETIME())
     `, {
       fullName: fullName.trim(),
       email: cleanEmail,
@@ -178,47 +175,32 @@ router.put('/:id', verifyToken, requireAdmin, async (req, res, next) => {
       return ApiResponse.error(res, 'Không tìm thấy tài khoản khách hàng.', 404);
     }
 
-    const { fullName, phone, address, vipTier, vipPoints, roleName, newPassword } = req.body;
-    if (!fullName || typeof fullName !== 'string' || fullName.trim().length === 0) {
-      return ApiResponse.error(res, 'Họ và tên không được để trống.', 400);
+    const { vipTier, roleName } = req.body;
+    if (Object.keys(req.body).some(key => !['vipTier', 'roleName'].includes(key))) {
+      return ApiResponse.error(res, 'Admin chỉ được chỉnh hạng thành viên và vai trò.', 400);
     }
-
-    let roleId = checkUser.recordset[0].role_id;
-    if (roleName) {
-      const rCheck = await query('SELECT id FROM roles WHERE role_name = @roleName', { roleName: roleName.toUpperCase() });
-      if (rCheck.recordset.length) {
-        roleId = rCheck.recordset[0].id;
-      }
+    if (vipTier !== undefined && !tiers.includes(vipTier)) {
+      return ApiResponse.error(res, 'Hạng thành viên không hợp lệ.', 400);
     }
-
-    if (newPassword && typeof newPassword === 'string' && newPassword.trim().length >= 6) {
-      const passwordHash = await bcrypt.hash(newPassword.trim(), 12);
-      await query('UPDATE users SET password_hash = @passwordHash WHERE id = @id', { id: targetUserId, passwordHash });
+    if (roleName !== undefined && !['ADMIN', 'CUSTOMER'].includes(roleName)) {
+      return ApiResponse.error(res, 'Vai trò không hợp lệ.', 400);
+    }
+    if (targetUserId === Number(req.user.id) && roleName === 'CUSTOMER') {
+      return ApiResponse.error(res, 'Bạn không thể tự bỏ quyền quản trị của tài khoản đang đăng nhập.', 400);
     }
 
     await query(`
       UPDATE users
-      SET full_name = @fullName,
-          phone = @phone,
-          address = @address,
-          vip_tier = @vipTier,
-          vip_points = COALESCE(@vipPoints, vip_points),
-          role_id = @roleId
+      SET vip_tier_floor = COALESCE(@vipTier, vip_tier_floor),
+          role_id = COALESCE((SELECT id FROM roles WHERE role_name = @roleName), role_id)
       WHERE id = @id
-    `, {
-      id: targetUserId,
-      fullName: fullName.trim(),
-      phone: phone ? phone.trim() : '',
-      address: address ? address.trim() : '',
-      vipTier: vipTier ? vipTier.trim().toUpperCase() : 'STANDARD',
-      vipPoints: vipPoints !== undefined ? Number(vipPoints) : null,
-      roleId
-    });
+    `, { id: targetUserId, vipTier: vipTier ?? null, roleName: roleName ?? null });
 
     const updatedUserResult = await query(`
-      SELECT u.id, u.full_name, u.email, u.phone, u.address, u.vip_tier, u.vip_points, u.total_spent, r.role_name, u.created_at
+      SELECT u.id, u.full_name, u.email, u.phone, u.address, membership.vip_tier, u.vip_tier_floor, u.vip_points, spent.total_spent, r.role_name, u.created_at
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
+      ${membershipJoin}
       WHERE u.id = @id
     `, { id: targetUserId });
 

@@ -3,8 +3,17 @@ const ProductImage = require('./product-image');
 
 class ProductService {
   static async getFilters(category) {
-    const variants = await ProductRepository.findCatalogVariantOptions(category);
+    const [variants, maxPrice] = await Promise.all([
+      ProductRepository.findCatalogVariantOptions(category),
+      ProductRepository.findMaxAvailablePrice()
+    ]);
+    const sizeGroups = { shoe: [], apparel: [], other: [] };
+    for (const group of Object.keys(sizeGroups)) {
+      sizeGroups[group] = [...new Set(variants.filter(variant => variant.size_group === group).map(variant => variant.size).filter(Boolean))];
+    }
     return {
+      maxPrice,
+      sizeGroups,
       sizes: [...new Set(variants.map(variant => variant.size).filter(Boolean))],
       colors: [...new Set(variants.map(variant => variant.color).filter(Boolean))],
       materials: [...new Set(variants.map(variant => variant.material).filter(Boolean))],

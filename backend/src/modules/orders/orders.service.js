@@ -1,5 +1,7 @@
 const OrderRepository = require('./orders.repository');
+const SepayCheckoutRepository = require('./sepay-checkout.repository');
 const { SEPAY } = require('../../config/env');
+const { createHash } = require('node:crypto');
 const { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_METHOD, ORDER_HOLD_MINUTES } = require('./orders.constants');
 const { OrderStateMachine } = require('./orders.state-machine');
 const { query } = require('../../config/db');
@@ -67,7 +69,47 @@ class OrderService {
    * - Thực thi trong SQL Transaction nguyên tử với UPDLOCK / ROWLOCK.
    * - Giữ hàng trong 15 phút cho thanh toán SePay VietQR.
    */
-  static async createOrder({ fullName, phone, address, cartItems, items, paymentMethod, couponCode, user }) {
+  static async createOrder(input) {
+    const { checkoutRequestKey, user } = input;
+    if (!checkoutRequestKey || !user?.id) return this.createNewOrder(input);
+    if (typeof checkoutRequestKey !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(checkoutRequestKey)) {
+      const error = new Error('Mã yêu cầu đặt hàng không hợp lệ.');
+      error.statusCode = 400;
+      throw error;
+    }
+    const { fullName, phone, address, cartItems, items, paymentMethod, couponCode } = input;
+    const requestItems = (cartItems || items || []).map(item => ({
+      variantId: item.variantId ?? item.variant_id, productId: item.productId ?? item.id,
+      name: item.name, size: item.size, color: item.color, quantity: item.quantity ?? item.qty
+    }));
+    const checkoutRequestHash = createHash('sha256').update(JSON.stringify([
+      fullName, phone, address, paymentMethod, couponCode, requestItems
+    ])).digest('hex');
+
+    const readExisting = async () => {
+      const order = await OrderRepository.findByCheckoutRequest(Number(user.id), checkoutRequestKey);
+      const session = !order && await SepayCheckoutRepository.findByRequest(Number(user.id), checkoutRequestKey);
+      if (!order && !session) return null;
+      if ((order?.checkout_request_hash ?? session?.request_hash) !== checkoutRequestHash) {
+        const error = new Error('Mã yêu cầu này đã được dùng với thông tin đặt hàng khác.');
+        error.statusCode = 409;
+        throw error;
+      }
+      if (order) return this.checkoutResponse(order, await OrderRepository.getOrderItems(order.id));
+      return this.checkoutSessionResponse(session);
+    };
+    const existing = await readExisting();
+    if (existing) return existing;
+    try {
+      return await this.createNewOrder({ ...input, checkoutRequestHash });
+    } catch (error) {
+      const replay = await readExisting();
+      if (replay) return replay;
+      throw error;
+    }
+  }
+
+  static async createNewOrder({ fullName, phone, address, cartItems, items, paymentMethod, couponCode, user, checkoutRequestKey, checkoutRequestHash }) {
     if (!user || !user.id) {
       const err = new Error('Vui lòng đăng nhập trước khi đặt hàng.');
       err.statusCode = 401;
@@ -115,6 +157,7 @@ class OrderService {
         variant_id: resolved.variant_id,
         product_id: resolved.product_id,
         product_name: resolved.product_name,
+        product_image_url: resolved.product_image_url,
         size: resolved.size,
         color: resolved.color,
         sku: resolved.sku,
@@ -184,7 +227,7 @@ class OrderService {
     let paymentStatus = PAYMENT_STATUS.UNPAID;
     let orderStatus = ORDER_STATUS.PENDING;
 
-    if (effectivePaymentMethod === PAYMENT_METHOD.VISA) {
+    if (effectivePaymentMethod === PAYMENT_METHOD.VISA || (effectivePaymentMethod === PAYMENT_METHOD.SEPAY_QR && totalAmount === 0)) {
       paymentStatus = PAYMENT_STATUS.PAID;
       orderStatus = ORDER_STATUS.CONFIRMED;
     } else if (effectivePaymentMethod === PAYMENT_METHOD.COD) {
@@ -196,24 +239,26 @@ class OrderService {
       orderStatus = ORDER_STATUS.PENDING;
     }
 
-    // 7. Thực thi Transaction tạo đơn hàng và trừ kho nguyên tử
-    const orderId = await OrderRepository.createOrderWithReservation({
-      orderData: {
-        userId,
-        orderCode,
-        totalAmount,
-        discountAmount,
-        shippingFee,
-        shippingAddress: address.trim(),
-        phoneNumber: phone.trim(),
-        paymentMethod: effectivePaymentMethod,
-        paymentStatus,
-        trackingCode,
-        status: orderStatus
-      },
-      items: resolvedItems,
-      couponId
-    });
+    const orderData = {
+      userId,
+      orderCode,
+      totalAmount,
+      discountAmount,
+      shippingFee,
+      shippingAddress: address.trim(),
+      phoneNumber: phone.trim(),
+      paymentMethod: effectivePaymentMethod,
+      paymentStatus,
+      trackingCode,
+      status: orderStatus,
+      checkoutRequestKey,
+      checkoutRequestHash
+    };
+
+    if (effectivePaymentMethod === PAYMENT_METHOD.SEPAY_QR && paymentStatus === PAYMENT_STATUS.UNPAID) {
+      return this.checkoutSessionResponse(await SepayCheckoutRepository.create(orderData, resolvedItems, couponId));
+    }
+    const orderId = await OrderRepository.createOrderWithReservation({ orderData, items: resolvedItems, couponId });
 
     if (orderStatus === ORDER_STATUS.CONFIRMED) {
       await this.recordPurchaseEvent({
@@ -226,21 +271,52 @@ class OrderService {
       });
     }
 
-    // 8. Cấu hình thông tin chuyển khoản VietQR SePay
+    return this.checkoutResponse({
+      id: orderId, order_code: orderCode, tracking_code: trackingCode, total_amount: totalAmount,
+      discount_amount: discountAmount, shipping_fee: shippingFee, payment_method: effectivePaymentMethod,
+      payment_status: paymentStatus, status: orderStatus, created_at: new Date()
+    }, resolvedItems);
+  }
+
+  static checkoutSessionResponse(session) {
+    const data = JSON.parse(session.order_data);
+    const response = this.checkoutResponse({
+      id: session.order_id || null,
+      order_code: session.code,
+      tracking_code: session.order_id ? data.trackingCode : null,
+      total_amount: data.totalAmount,
+      discount_amount: data.discountAmount,
+      shipping_fee: data.shippingFee,
+      payment_method: data.paymentMethod,
+      payment_status: session.order_id ? PAYMENT_STATUS.PAID
+        : Number(session.received_amount) > 0 ? PAYMENT_STATUS.PARTIALLY_PAID : PAYMENT_STATUS.UNPAID,
+      status: session.order_id ? ORDER_STATUS.CONFIRMED
+        : session.past_deadline ? ORDER_STATUS.CANCELLED : ORDER_STATUS.PENDING,
+      created_at: session.created_at
+    }, JSON.parse(session.items));
+    return { ...response, holdExpiresAt: new Date(session.expires_at).toISOString() };
+  }
+
+  static checkoutResponse(order, items) {
+    const orderCode = order.order_code;
+    const totalAmount = Number(order.total_amount);
+    const discountAmount = Number(order.discount_amount || 0);
+    const shippingFee = Number(order.shipping_fee || 0);
+    const createdAt = new Date(order.created_at);
     const sepayCfg = this.getSepayConfig();
     const qrCodeUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(sepayCfg.accountNumber)}&bank=${encodeURIComponent(sepayCfg.bankShortName)}&amount=${totalAmount}&des=${encodeURIComponent(orderCode)}&template=compact`;
 
     return {
-      orderId,
+      orderId: order.id,
       orderCode,
-      trackingCode,
-      subtotal,
+      trackingCode: order.tracking_code,
+      subtotal: totalAmount + discountAmount - shippingFee,
       discountAmount,
       shippingFee,
       totalAmount,
-      paymentMethod: effectivePaymentMethod,
-      paymentStatus,
-      status: orderStatus,
+      paymentMethod: order.payment_method,
+      paymentStatus: order.payment_status,
+      status: order.status,
       qrCodeUrl,
       bankInfo: {
         bankCode: sepayCfg.bankCode,
@@ -250,31 +326,45 @@ class OrderService {
         transferAmount: totalAmount,
         transferContent: orderCode
       },
-      items: resolvedItems.map(it => ({
+      items: items.map(it => ({
         variantId: it.variant_id,
         name: it.product_name,
+        image: it.product_image_url || null,
         size: it.size,
         color: it.color,
         price: it.price,
         quantity: it.quantity,
         lineTotal: it.price * it.quantity
       })),
-      holdExpiresAt: new Date(Date.now() + ORDER_HOLD_MINUTES * 60 * 1000).toISOString(),
-      createdAt: new Date().toISOString()
+      holdExpiresAt: new Date(createdAt.getTime() + ORDER_HOLD_MINUTES * 60 * 1000).toISOString(),
+      createdAt: createdAt.toISOString()
     };
   }
 
   /**
    * Lấy trạng thái thanh toán đơn hàng (Client Polling)
    */
-  static async getPaymentStatus(orderCode) {
+  static async getPaymentStatus(orderCode, user) {
     const order = await OrderRepository.findByOrderCode(orderCode);
-    if (!order) {
+    const session = !order && await SepayCheckoutRepository.findByCode(orderCode);
+    if (!order && (!session || Number(session.user_id) !== Number(user?.id))) {
       const err = new Error(`Không tìm thấy đơn hàng ${orderCode}`);
       err.statusCode = 404;
       throw err;
     }
 
+    if (session) {
+      const checkout = this.checkoutSessionResponse(session);
+      return {
+        orderId: checkout.orderId,
+        orderCode: checkout.orderCode,
+        paymentMethod: checkout.paymentMethod,
+        paymentStatus: checkout.paymentStatus,
+        isPaid: checkout.paymentStatus === PAYMENT_STATUS.PAID,
+        status: checkout.status,
+        totalAmount: checkout.totalAmount
+      };
+    }
     return {
       orderId: order.id,
       orderCode: order.order_code,
@@ -297,7 +387,8 @@ class OrderService {
    * Quét và hủy các đơn hàng SePay chờ thanh toán quá 15 phút
    */
   static async releaseExpiredReservations() {
-    return OrderRepository.releaseExpiredOrders(ORDER_HOLD_MINUTES);
+    const sessions = await SepayCheckoutRepository.releaseExpired();
+    return [...sessions, ...await OrderRepository.releaseExpiredOrders(ORDER_HOLD_MINUTES)];
   }
 
   /**
@@ -305,7 +396,11 @@ class OrderService {
    */
   static authenticateSepayWebhook(headers) {
     const cfg = this.getSepayConfig();
-    if (!cfg.apiKey) return true;
+    if (!cfg.apiKey) {
+      const err = new Error('Webhook SePay chưa được cấu hình khóa xác thực.');
+      err.statusCode = 503;
+      throw err;
+    }
     const authHeader = headers['authorization'] || headers['Authorization'];
     const expectedWithPrefix = `Apikey ${cfg.apiKey}`;
     if (!authHeader || (authHeader !== expectedWithPrefix && authHeader !== cfg.apiKey)) {
@@ -371,14 +466,18 @@ class OrderService {
     let matchedOrder = null;
     const match = content.match(/AUR-\d{8}-[A-Za-z0-9]+/i) || content.match(/AUR-\d{4}-\d+/i);
     if (match) {
-      matchedOrder = await OrderRepository.findByOrderCode(match[0].toUpperCase());
+      const checkoutCode = match[0].toUpperCase();
+      const session = await SepayCheckoutRepository.findByCode(checkoutCode);
+      if (session) return this.processCheckoutTransfer(checkoutCode, transactionCode, Number(transferAmount));
+      matchedOrder = await OrderRepository.findByOrderCode(checkoutCode);
+      if (matchedOrder?.payment_method !== PAYMENT_METHOD.SEPAY_QR) matchedOrder = null;
     }
 
     if (!matchedOrder) {
       // Fallback quét các đơn đang chờ thanh toán gần nhất
       const pendingOrders = await query(`
         SELECT TOP 20 * FROM orders 
-        WHERE payment_status IN ('UNPAID', 'PARTIALLY_PAID')
+        WHERE payment_method = 'SEPAY_QR' AND payment_status IN ('UNPAID', 'PARTIALLY_PAID')
         ORDER BY created_at DESC
       `);
       for (const ord of pendingOrders.recordset) {
@@ -399,7 +498,7 @@ class OrderService {
 
     // 6. Kiểm tra số tiền giao dịch
     const currentTransfer = Number(transferAmount);
-    if (isNaN(currentTransfer) || currentTransfer <= 0) {
+    if (!Number.isFinite(currentTransfer) || currentTransfer <= 0) {
       const err = new Error('Số tiền chuyển khoản không hợp lệ');
       err.statusCode = 400;
       throw err;
@@ -545,6 +644,28 @@ class OrderService {
     };
   }
 
+  static async processCheckoutTransfer(code, transactionCode, amount) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      const err = new Error('Số tiền chuyển khoản không hợp lệ');
+      err.statusCode = 400;
+      throw err;
+    }
+    const transfer = await SepayCheckoutRepository.recordTransfer(code, transactionCode, amount);
+    if (transfer.duplicate) return { success: true, duplicate: true, transactionCode };
+    if (transfer.late) return { success: true, latePayment: true, orderCode: code };
+    if (transfer.created) {
+      await this.recordPurchaseEvent({
+        orderId: transfer.orderId, orderCode: code, userId: transfer.userId,
+        totalAmount: transfer.total, paymentMethod: PAYMENT_METHOD.SEPAY_QR
+      });
+    }
+    return {
+      success: true, orderCode: code, orderId: transfer.orderId || null,
+      paymentStatus: transfer.paid ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.PARTIALLY_PAID,
+      orderStatus: transfer.paid ? ORDER_STATUS.CONFIRMED : ORDER_STATUS.PENDING
+    };
+  }
+
   /**
    * Giả lập thanh toán SePay (Chỉ cho phép trong Development và có quyền Admin)
    */
@@ -555,6 +676,10 @@ class OrderService {
       throw err;
     }
 
+    const session = await SepayCheckoutRepository.findByCode(orderCode);
+    if (session && !session.order_id && !session.past_deadline) {
+      return this.processCheckoutTransfer(orderCode, `SEPAY-SIM-${orderCode}`, Number(session.total_amount) - Number(session.received_amount));
+    }
     const order = await OrderRepository.findByOrderCode(orderCode);
     if (!order) {
       const err = new Error(`Không tìm thấy đơn hàng ${orderCode}`);
@@ -664,6 +789,7 @@ class OrderService {
         variantId: it.variant_id,
         productId: it.product_id,
         productName: it.product_name,
+        image: it.product_image_url || null,
         size: it.size,
         color: it.color,
         sku: it.sku,
@@ -718,6 +844,7 @@ class OrderService {
       isFullyVerified: isPhoneVerified,
       items: items.map(it => ({
         name: it.product_name,
+        image: it.product_image_url || null,
         size: it.size,
         color: it.color,
         quantity: it.quantity,

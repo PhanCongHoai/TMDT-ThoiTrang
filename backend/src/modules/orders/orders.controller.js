@@ -18,10 +18,11 @@ class OrderController {
         items,
         paymentMethod,
         couponCode,
+        checkoutRequestKey: req.get('Idempotency-Key'),
         user
       });
 
-      return ApiResponse.success(res, orderData, 'Tạo đơn hàng thành công và đã lưu vào CSDL!', 201);
+      return ApiResponse.success(res, orderData, orderData.orderId ? 'Đã ghi nhận đơn hàng.' : 'Đã tạo phiên thanh toán.', 201);
     } catch (err) {
       next(err);
     }
@@ -30,7 +31,7 @@ class OrderController {
   static async getPaymentStatus(req, res, next) {
     try {
       const { orderCode } = req.params;
-      const statusData = await OrderService.getPaymentStatus(orderCode);
+      const statusData = await OrderService.getPaymentStatus(orderCode, req.user);
       return ApiResponse.success(res, statusData, 'Lấy trạng thái thanh toán thành công');
     } catch (err) {
       next(err);

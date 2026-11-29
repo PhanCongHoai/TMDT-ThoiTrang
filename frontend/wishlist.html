@@ -1102,7 +1102,7 @@
 
                   <div class="wl-card-price-row">
                     <span class="wl-card-price">${priceFormatted}</span>
-                    <span class="wl-card-rating"><i class="fa-solid fa-star"></i> ${escape(item.rating)}</span>
+                    ${item.review_count > 0 ? `<span class="wl-card-rating"><i class="fa-solid fa-star"></i> ${escape(item.rating)}</span>` : ''}
                   </div>
 
                   <button class="btn-add-to-cart-card" onclick="addWishlistItemToCart(${item.id})" ${item.selectedSize ? '' : 'disabled'}>

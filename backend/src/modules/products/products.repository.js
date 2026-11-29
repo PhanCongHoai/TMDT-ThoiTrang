@@ -1,10 +1,14 @@
 const { query, sql, poolPromise } = require('../../config/db');
 const { productBadgeJoin } = require('./product-badges');
+const sizeGroupSql = `CASE
+  WHEN c.slug = 'giay-phu-kien' AND TRY_CONVERT(int, v.size) BETWEEN 30 AND 55 THEN 'shoe'
+  WHEN c.slug IN ('vest-blazer', 'vay-dam', 'ao-khoac') THEN 'apparel'
+  ELSE 'other' END`;
 
 class ProductRepository {
   static async findCatalogVariantOptions(category) {
     let sqlQuery = `
-      SELECT DISTINCT v.size, v.color, p.material, p.fit
+      SELECT DISTINCT v.size, v.color, p.material, p.fit, ${sizeGroupSql} AS size_group
       FROM product_variants v
       JOIN products p ON p.id = v.product_id
       LEFT JOIN categories c ON p.category_id = c.id
@@ -20,7 +24,17 @@ class ProductRepository {
     return result.recordset;
   }
 
-  static async findAll({ category, search, tag, size, color, material, fit, minPrice, maxPrice, sort, includeOutOfStock = false } = {}) {
+  static async findMaxAvailablePrice() {
+    const result = await query(`
+      SELECT MAX(p.base_price) AS max_price FROM products p
+      WHERE p.is_active = 1 AND EXISTS (
+        SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.stock_quantity > 0
+      )
+    `);
+    return Number(result.recordset[0].max_price || 0);
+  }
+
+  static async findAll({ category, search, tag, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort, includeOutOfStock = false } = {}) {
     let sqlQuery = `
       SELECT 
         p.id, 
@@ -68,10 +82,12 @@ class ProductRepository {
           SELECT 1 FROM product_variants v
           WHERE v.product_id = p.id AND v.stock_quantity > 0
           ${size ? 'AND v.size = @size' : ''}
+          ${size && sizeGroup ? `AND (${sizeGroupSql}) = @sizeGroup` : ''}
           ${color ? 'AND (v.color = @color OR v.color LIKE @colorPattern)' : ''}
         )
       `;
       if (size) params.size = size;
+      if (size && sizeGroup) params.sizeGroup = sizeGroup;
       if (color) {
         params.color = color;
         params.colorPattern = `%${color}%`;
@@ -85,11 +101,11 @@ class ProductRepository {
       sqlQuery += ` AND p.fit LIKE @fit`;
       params.fit = `%${fit}%`;
     }
-    if (minPrice) {
+    if (minPrice !== undefined && minPrice !== '') {
       sqlQuery += ` AND p.base_price >= @minPrice`;
       params.minPrice = Number(minPrice);
     }
-    if (maxPrice) {
+    if (maxPrice !== undefined && maxPrice !== '') {
       sqlQuery += ` AND p.base_price <= @maxPrice`;
       params.maxPrice = Number(maxPrice);
     }
@@ -137,7 +153,7 @@ class ProductRepository {
     const varResult = await query(`SELECT * FROM product_variants WHERE product_id = @id`, { id });
     product.variants = varResult.recordset;
 
-    const imgResult = await query(`SELECT * FROM product_images WHERE product_id = @id`, { id });
+    const imgResult = await query(`SELECT * FROM product_images WHERE product_id = @id ORDER BY is_thumbnail DESC, id ASC`, { id });
     product.images = imgResult.recordset;
 
     return product;
@@ -238,7 +254,7 @@ class ProductRepository {
         WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
         GROUP BY pv.product_id
       )
-      SELECT p.id AS product_id, COALESCE(s.remaining_quantity, 0) AS remaining_quantity,
+      SELECT p.id AS product_id, p.name AS product_name, COALESCE(s.remaining_quantity, 0) AS remaining_quantity,
         COALESCE(a.allocated_quantity, 0) AS allocated_quantity,
         COALESCE(s.remaining_quantity, 0) + COALESCE(a.allocated_quantity, 0) AS total_quantity
       FROM products p LEFT JOIN Stock s ON s.product_id=p.id LEFT JOIN Allocated a ON a.product_id=p.id

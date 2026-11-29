@@ -38,6 +38,7 @@ router.post(
 
 router.get(
   '/orders/:orderCode/payment-status',
+  optionalAuth,
   OrderValidation.validateOrderCode,
   OrderController.getPaymentStatus
 );

@@ -1,6 +1,5 @@
 -- Add missing tables used by the contact and newsletter API. Preserve existing data.
-USE AURALIE_FashionDB;
-GO
+-- Apply to the database selected by the SQL Server connection.
 IF OBJECT_ID('dbo.contact_inquiries', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.contact_inquiries (

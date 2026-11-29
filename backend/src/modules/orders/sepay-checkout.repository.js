@@ -1,0 +1,159 @@
+const { sql, poolPromise, query } = require('../../config/db');
+const Orders = require('./orders.repository');
+const { ORDER_HOLD_MINUTES } = require('./orders.constants');
+
+const sessionStatus = `SELECT *, CASE WHEN expired = 1 OR expires_at <= SYSUTCDATETIME()
+  THEN 1 ELSE 0 END AS past_deadline FROM dbo.sepay_checkout_sessions`;
+
+async function transact(work) {
+  const transaction = new sql.Transaction(await poolPromise);
+  await transaction.begin();
+  try {
+    const result = await work(transaction);
+    await transaction.commit();
+    return result;
+  } catch (error) {
+    await Orders.safeRollback(transaction, 'SePay checkout');
+    throw error;
+  }
+}
+
+function forSession(transaction, code) {
+  return new sql.Request(transaction).input('code', sql.NVarChar(50), code);
+}
+
+async function release(transaction, session) {
+  const items = JSON.parse(session.items).sort((a, b) => a.variant_id - b.variant_id);
+  for (const item of items) {
+    await new sql.Request(transaction)
+      .input('variantId', sql.Int, item.variant_id)
+      .input('quantity', sql.Int, item.quantity)
+      .query('UPDATE product_variants SET stock_quantity = stock_quantity + @quantity WHERE id = @variantId');
+  }
+  if (session.coupon_id) {
+    await new sql.Request(transaction).input('couponId', sql.Int, session.coupon_id)
+      .query('UPDATE coupons SET used_count = used_count - 1 WHERE id = @couponId AND used_count > 0');
+  }
+  await forSession(transaction, session.code).query('UPDATE dbo.sepay_checkout_sessions SET expired = 1 WHERE code = @code');
+}
+
+class SepayCheckoutRepository {
+  static async create(orderData, items, couponId) {
+    return transact(async transaction => {
+      await Orders.reserveCheckout(transaction, items, couponId);
+      const result = await forSession(transaction, orderData.orderCode)
+        .input('userId', sql.Int, orderData.userId)
+        .input('requestKey', sql.UniqueIdentifier, orderData.checkoutRequestKey || null)
+        .input('requestHash', sql.Char(64), orderData.checkoutRequestHash || null)
+        .input('orderData', sql.NVarChar(sql.MAX), JSON.stringify(orderData))
+        .input('items', sql.NVarChar(sql.MAX), JSON.stringify(items))
+        .input('couponId', sql.Int, couponId)
+        .input('amount', sql.Decimal(18, 2), orderData.totalAmount)
+        .input('ttl', sql.Int, ORDER_HOLD_MINUTES)
+        .query(`
+          INSERT INTO dbo.sepay_checkout_sessions
+            (code, user_id, request_key, request_hash, order_data, items, coupon_id, total_amount, expires_at)
+          OUTPUT INSERTED.*
+          VALUES (@code, @userId, @requestKey, @requestHash, @orderData, @items, @couponId, @amount,
+            DATEADD(minute, @ttl, SYSUTCDATETIME()))
+        `);
+      return result.recordset[0];
+    });
+  }
+
+  static async findByRequest(userId, requestKey) {
+    const result = await (await poolPromise).request()
+      .input('userId', sql.Int, userId).input('requestKey', sql.UniqueIdentifier, requestKey)
+      .query(sessionStatus + ' WHERE user_id = @userId AND request_key = @requestKey');
+    return result.recordset[0];
+  }
+
+  static async findByCode(code) {
+    const result = await query(sessionStatus + ' WHERE code = @code', { code });
+    return result.recordset[0];
+  }
+
+  static async releaseExpired() {
+    const due = await query(`
+      SELECT TOP (100) code FROM dbo.sepay_checkout_sessions
+      WHERE expired = 0 AND order_id IS NULL AND expires_at <= SYSUTCDATETIME()
+      ORDER BY expires_at
+    `);
+    const released = [];
+    for (const { code } of due.recordset) {
+      const changed = await transact(async transaction => {
+        const result = await forSession(transaction, code)
+          .query(sessionStatus + ' WITH (UPDLOCK, ROWLOCK) WHERE code = @code');
+        const session = result.recordset[0];
+        if (!session || session.order_id || session.expired || !session.past_deadline) return false;
+        await release(transaction, session);
+        return true;
+      });
+      if (changed) released.push({ orderCode: code, success: true });
+    }
+    return released;
+  }
+
+  static async recordTransfer(code, transactionCode, amount) {
+    try {
+      return await transact(async transaction => {
+        const result = await forSession(transaction, code)
+          .query(sessionStatus + ' WITH (UPDLOCK, ROWLOCK) WHERE code = @code');
+        const session = result.recordset[0];
+        if (!session) return null;
+        const late = !session.order_id && (Boolean(session.past_deadline) || session.user_id === null);
+        await forSession(transaction, code)
+          .input('transactionCode', sql.NVarChar(64), transactionCode)
+          .input('amount', sql.Decimal(18,2), amount)
+          .input('late', sql.Bit, late)
+          .query(`
+            INSERT INTO dbo.sepay_checkout_transfers (transaction_code, checkout_code, amount, late)
+            VALUES (@transactionCode, @code, @amount, @late);
+          `);
+        if (late) {
+          if (!session.expired) await release(transaction, session);
+          return { late: true };
+        }
+
+        const balance = await forSession(transaction, code)
+          .input('amount', sql.Decimal(18, 2), amount)
+          .query(`
+            UPDATE dbo.sepay_checkout_sessions SET received_amount = received_amount + @amount
+            OUTPUT INSERTED.received_amount WHERE code = @code
+          `);
+        const received = Number(balance.recordset[0].received_amount);
+        const total = Number(session.total_amount);
+        if (received < total) return { paid: false, received, total };
+
+        let orderId = session.order_id;
+        if (!orderId) {
+          const data = JSON.parse(session.order_data);
+          orderId = await Orders.insertOrder(transaction, { ...data, status: 'CONFIRMED', paymentStatus: 'PAID' }, JSON.parse(session.items));
+          await forSession(transaction, code).input('orderId', sql.Int, orderId)
+            .query('UPDATE dbo.sepay_checkout_sessions SET order_id = @orderId WHERE code = @code');
+        }
+        await forSession(transaction, code).input('orderId', sql.Int, orderId)
+          .input('transactionCode', sql.NVarChar(64), transactionCode)
+          .input('alreadyPaid', sql.Bit, Boolean(session.order_id))
+          .query(`
+            INSERT INTO payment_transactions
+              (transaction_code, order_id, payment_method, amount, gateway_response_code, status, paid_at)
+            SELECT transaction_code, @orderId, 'SEPAY_QR', amount, '00',
+              CASE WHEN @alreadyPaid = 1 THEN 'OVERPAYMENT_OR_EXTRA' ELSE 'SUCCESS' END,
+              paid_at
+            FROM dbo.sepay_checkout_transfers
+            WHERE checkout_code = @code AND late = 0 AND (@alreadyPaid = 0 OR transaction_code = @transactionCode)
+          `);
+        return { paid: true, created: !session.order_id, orderId, userId: session.user_id, total, received };
+      });
+    } catch (error) {
+      if (error.number === 2601 || error.number === 2627) {
+        const duplicate = await query('SELECT transaction_code FROM dbo.sepay_checkout_transfers WHERE transaction_code = @transactionCode', { transactionCode });
+        if (duplicate.recordset.length) return { duplicate: true };
+      }
+      throw error;
+    }
+  }
+}
+
+module.exports = SepayCheckoutRepository;

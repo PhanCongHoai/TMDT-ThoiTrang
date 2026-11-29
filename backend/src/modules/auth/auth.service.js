@@ -3,6 +3,8 @@ const jwt = require('jsonwebtoken');
 const { query } = require('../../config/db');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../config/env');
 
+const { membershipJoin } = require('../users/membership');
+
 class AuthService {
   static async register({ fullName, email, password, phone }) {
     const cleanEmail = email.toLowerCase().trim();
@@ -25,7 +27,7 @@ class AuthService {
     const insertRes = await query(`
       INSERT INTO users (full_name, email, password_hash, phone, role_id, vip_tier, vip_points, total_spent)
       OUTPUT INSERTED.id, INSERTED.full_name, INSERTED.email, INSERTED.vip_tier
-      VALUES (@fullName, @email, @passwordHash, @phone, @roleId, 'SILVER VIP', 0, 0)
+      VALUES (@fullName, @email, @passwordHash, @phone, @roleId, 'STANDARD', 0, 0)
     `, {
       fullName,
       email: cleanEmail,
@@ -59,9 +61,10 @@ class AuthService {
 
     const result = await query(`
       SELECT u.id, u.full_name, u.email, u.password_hash, u.phone, u.address,
-             u.vip_tier, u.vip_points, u.total_spent, r.role_name
+             membership.vip_tier, u.vip_points, spent.total_spent, r.role_name
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
+      ${membershipJoin}
       WHERE u.email = @email
     `, { email: cleanEmail });
 
@@ -105,9 +108,10 @@ class AuthService {
   static async getMe(userId) {
     const result = await query(`
       SELECT u.id, u.full_name, u.email, u.phone, u.address,
-             u.vip_tier, u.vip_points, u.total_spent, r.role_name
+             membership.vip_tier, u.vip_points, spent.total_spent, r.role_name
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
+      ${membershipJoin}
       WHERE u.id = @id
     `, { id: userId });
 
