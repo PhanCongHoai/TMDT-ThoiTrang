@@ -5,18 +5,18 @@
 -- ===================================================================
 
 -- 1. TẠO CƠ SỞ DỮ LIỆU
-IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'AURALIE_FashionDB')
+IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'AURALIE_FashionDB_LegacySample')
 BEGIN
-    CREATE DATABASE [AURALIE_FashionDB] COLLATE Vietnamese_CI_AS;
-    PRINT N'>>> Đã tạo thành công cơ sở dữ liệu [AURALIE_FashionDB]!';
+    CREATE DATABASE [AURALIE_FashionDB_LegacySample] COLLATE Vietnamese_CI_AS;
+    PRINT N'>>> Đã tạo thành công cơ sở dữ liệu [AURALIE_FashionDB_LegacySample]!';
 END
 ELSE
 BEGIN
-    PRINT N'>>> Cơ sở dữ liệu [AURALIE_FashionDB] đã tồn tại, tiến hành sử dụng database.';
+    PRINT N'>>> Cơ sở dữ liệu [AURALIE_FashionDB_LegacySample] đã tồn tại, tiến hành sử dụng database.';
 END
 GO
 
-USE [AURALIE_FashionDB];
+USE [AURALIE_FashionDB_LegacySample];
 GO
 
 -- ===================================================================
