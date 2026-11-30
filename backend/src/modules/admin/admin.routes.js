@@ -151,16 +151,6 @@ router.get('/reports/inventory-movements', verifyToken, requireAdmin, async (req
   catch (error) { next(error); }
 });
 
-router.get('/reports/gross-margin', verifyToken, requireAdmin, async (req, res, next) => {
-  try { return ApiResponse.success(res, await AdminReportsRepository.getGrossMarginReport(req.query), 'Lấy báo cáo lợi nhuận gộp thành công'); }
-  catch (error) { next(error); }
-});
-
-router.put('/products/:id/cost-price', verifyToken, requireAdmin, async (req, res, next) => {
-  try { return ApiResponse.success(res, await AdminReportsRepository.updateProductCostPrice(req.params.id, req.body), 'Đã cập nhật giá vốn sản phẩm thành công'); }
-  catch (error) { next(error); }
-});
-
 router.get('/reports/reviews', verifyToken, requireAdmin, async (req, res, next) => {
   try { return ApiResponse.success(res, await AdminReportsRepository.getReviewsReport(req.query), 'Lấy báo cáo đánh giá theo thời gian thành công'); }
   catch (error) { next(error); }

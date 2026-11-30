@@ -321,37 +321,6 @@
     });
   }
 
-  function openGrossMargin() {
-    renderReport('gross-margin', `
-      <div class="admin-report-filters">
-        <label>Từ ngày<input type="date" name="from"></label>
-        <label>Đến ngày<input type="date" name="to"></label>
-        <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
-      </div>
-      <button type="button" class="btn-primary-luxury" data-report-filter>Xem lợi nhuận</button>
-      <div data-report-output aria-live="polite"></div>`, form => {
-      const output = form.querySelector('[data-report-output]');
-      const filter = form.querySelector('[data-report-filter]');
-      async function refresh() {
-        const params = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
-        filter.disabled = true;
-        try {
-          const data = await get('/api/v1/admin/reports/gross-margin', params);
-          const s = data.summary;
-          output.innerHTML = `<p><strong>Doanh thu:</strong> ${currency(s.revenue)} · <strong>Giá vốn (COGS):</strong> ${currency(s.cogs)} · <strong>Lợi nhuận gộp:</strong> ${currency(s.grossProfit)} (${s.marginPercent}%) · <strong>Độ phủ giá vốn:</strong> ${s.costCoveragePercent}%</p>
-            <p><strong>Lỗ hao hụt:</strong> ${currency(-s.inventoryLoss)} · <strong>Lợi nhuận sau hao hụt:</strong> ${currency(s.profitAfterInventoryLoss)}</p>
-            ${s.missingCostLines > 0 ? `<p class="admin-muted">Lưu ý: có ${s.missingCostLines} dòng bán chưa gán giá vốn (cần cập nhật costPrice cho sản phẩm).</p>` : ''}
-            ${table(['Sản phẩm', 'SL bán', 'Doanh thu', 'Giá vốn', 'Lợi nhuận gộp', 'Biên LN %'],
-            data.products.map(r => [r.product_name, r.units, currency(r.revenue), currency(r.cogs), currency(r.gross_profit), `${r.margin_percent}%`]))}`;
-        } catch (error) {
-          output.innerHTML = `<p>${Commerce.escape(error.message)}</p>`;
-        } finally { filter.disabled = false; }
-      }
-      filter.onclick = refresh;
-      void refresh();
-    });
-  }
-
   function openInventoryMovements() {
     renderReport('inventory-movements', `
       <div class="admin-report-filters stock-report-filters">
@@ -402,7 +371,6 @@
     'cash-flow': openCashFlow,
     reconciliation: openReconciliation,
     refunds: openRefundsModal,
-    'gross-margin': openGrossMargin,
     'inventory-movements': openInventoryMovements,
     inventory: loadInventory
   };

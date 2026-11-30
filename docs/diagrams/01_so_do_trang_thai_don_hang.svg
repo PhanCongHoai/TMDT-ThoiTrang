@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <defs>
+    <marker id="uml-open-arrow" viewBox="0 0 12 10" refX="10.5" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1.5 1.5 L 10.5 5 L 1.5 8.5" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="794" height="1123" fill="#ffffff"/>
+  <text x="397" y="44" text-anchor="middle" font-family="Times New Roman, Arial, serif" font-size="18" font-weight="bold" fill="#000000">SƠ ĐỒ MÁY TRẠNG THÁI ĐƠN HÀNG</text>
+  <text x="397" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" fill="#000000">Đối tượng: orders.status | Chuẩn OMG UML 2.5.1 — Hệ thống AURALIÈ Haute Couture</text>
+  <rect x="34" y="86" width="726" height="1001" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="34,86 358.4,86 358.4,104 350.4,112 34,112" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text x="44" y="103" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">stm Trạng thái Đơn hàng (orders.status)</text>
+  <circle cx="380" cy="146" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <polygon points="380,197 395,212 380,227 365,212" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <polyline points="380,155 380,197" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="387.0" y="169.0" width="69.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="390" y="180" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">createOrder</text>
+  <rect x="58" y="282" width="186" height="76" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="151.0" y="303" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Chờ thanh toán</text>
+  <text x="151.0" y="318" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PENDING)</text>
+  <line x1="58" y1="325" x2="244" y2="325" stroke="#000000" stroke-width="1.1"/>
+  <text x="68" y="341" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / holdStock(15m)</text>
+  <rect x="458" y="282" width="200" height="76" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="558.0" y="303" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã xác nhận</text>
+  <text x="558.0" y="318" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(CONFIRMED)</text>
+  <line x1="458" y1="325" x2="658" y2="325" stroke="#000000" stroke-width="1.1"/>
+  <text x="468" y="341" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / reserveStock()</text>
+  <polyline points="365,212 151,212 151,282" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="157.6" y="193.0" width="192.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="254" y="204" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[method == SEPAY_QR &amp;&amp; total &gt; 0]</text>
+  <polyline points="395,212 558,212 558,282" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="410.4" y="193.0" width="215.2" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="518" y="204" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[method IN (COD, VISA) || total == 0]</text>
+  <polyline points="244,320 458,320" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="237.8" y="287.0" width="226.4" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="351" y="298" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">sepayWebhook [totalPaid &gt;= totalAmount]</text>
+  <text x="351" y="312" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ setPaid(); recordTransaction()</text>
+  <rect x="358" y="456" width="184" height="62" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="450.0" y="483.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đang chuẩn bị hàng</text>
+  <text x="450.0" y="500.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PROCESSING)</text>
+  <rect x="458" y="614" width="200" height="62" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="558.0" y="641.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đang giao hàng</text>
+  <text x="558.0" y="658.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(SHIPPED)</text>
+  <polyline points="516,358 516,412 450,412 450,456" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="325.0" y="423.0" width="120.0" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="442" y="434" text-anchor="end" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">prepareOrder [admin]</text>
+  <polyline points="626,358 626,614" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="633.0" y="471.0" width="80.8" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="636" y="482" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">shipOrder</text>
+  <text x="636" y="496" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[COD || PAID]</text>
+  <polyline points="450,518 450,566 526,566 526,614" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="310.2" y="549.0" width="136.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="444" y="560" text-anchor="end" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">shipOrder [COD || PAID]</text>
+  <rect x="458" y="768" width="220" height="82" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="568.0" y="789" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã hoàn thành</text>
+  <text x="568.0" y="804" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(COMPLETED)</text>
+  <line x1="458" y1="811" x2="678" y2="811" stroke="#000000" stroke-width="1.1"/>
+  <text x="468" y="827" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / setCompletedAt()</text>
+  <text x="468" y="842" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">if (COD): recordCodPaid()</text>
+  <rect x="58" y="768" width="224" height="78" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="170.0" y="789" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã hủy</text>
+  <text x="170.0" y="804" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(CANCELLED)</text>
+  <line x1="58" y1="811" x2="282" y2="811" stroke="#000000" stroke-width="1.1"/>
+  <text x="68" y="827" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / releaseStock()</text>
+  <polyline points="568,676 568,768" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="575.0" y="713.0" width="125.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="578" y="724" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">completeOrder [admin]</text>
+  <polyline points="112,358 112,768" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="115.0" y="524.0" width="142.4" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="118" y="535" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">cancelOrExpire</text>
+  <text x="118" y="549" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[customer || after(15m)]</text>
+  <polyline points="478,358 478,390 262,390 262,768" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="263.2" y="373.0" width="181.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="354" y="384" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">cancelOrder [admin || customer]</text>
+  <polyline points="358,487 306,487 306,718 220,718 220,768" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="248.8" y="593.0" width="114.4" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="306" y="604" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">cancelOrder [admin]</text>
+  <polyline points="458,645 344,645 344,742 170,742 170,768" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="292.4" y="683.0" width="103.2" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="344" y="694" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">rejectDelivery</text>
+  <text x="344" y="708" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[customerRefused]</text>
+  <circle cx="397" cy="946" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="397" cy="946" r="7" fill="#000000"/>
+  <polyline points="170,846 170,946 385,946" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polyline points="568,850 568,946 409,946" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polygon points="58,966 726,966 738,978 738,1022 58,1022" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="726,966 726,978 738,978" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <text x="68" y="984" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Ghi chú quy tắc nghiệp vụ (OrderStateMachine &amp; OrderService):</text>
+  <text x="68" y="999" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Chuyển sang SHIPPED / COMPLETED bị chặn nếu phương thức là SEPAY_QR hoặc VISA nhưng chưa PAID.</text>
+  <text x="68" y="1014" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Trạng thái COMPLETED và CANCELLED là trạng thái kết thúc; lịch sử chuyển được lưu vào order_status_history.</text>
+  <text x="42" y="1062" font-family="Arial, sans-serif" font-size="9.8" fill="#000000">Chú giải UML 2.5.1: ● Initial  |  ◉ Final  |  ◇ Choice  |  Hộp bo góc: State  |  Nhãn chuyển: event [guard] / effect</text>
+</svg>

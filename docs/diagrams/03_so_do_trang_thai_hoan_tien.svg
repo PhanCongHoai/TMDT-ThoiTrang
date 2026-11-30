@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <defs>
+    <marker id="uml-open-arrow" viewBox="0 0 12 10" refX="10.5" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1.5 1.5 L 10.5 5 L 1.5 8.5" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="794" height="1123" fill="#ffffff"/>
+  <text x="397" y="44" text-anchor="middle" font-family="Times New Roman, Arial, serif" font-size="18" font-weight="bold" fill="#000000">SƠ ĐỒ MÁY TRẠNG THÁI HOÀN TIỀN</text>
+  <text x="397" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" fill="#000000">Đối tượng: refund_records.status | Chuẩn OMG UML 2.5.1 — Hệ thống AURALIÈ Haute Couture</text>
+  <rect x="34" y="86" width="726" height="1001" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="34,86 426.79999999999995,86 426.79999999999995,104 418.79999999999995,112 34,112" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text x="44" y="103" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">stm Trạng thái Hoàn tiền (refund_records.status)</text>
+  <circle cx="397" cy="152" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <polygon points="397,217 412,232 397,247 382,232" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <polyline points="397,161 397,217" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="405.0" y="181.0" width="349.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="408" y="192" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">createRefund [amount &gt; 0 &amp;&amp; sumRefunds + amount &lt;= totalPaid]</text>
+  <rect x="76" y="326" width="244" height="78" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="198.0" y="347" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Chờ duyệt hoàn tiền</text>
+  <text x="198.0" y="362" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PENDING)</text>
+  <line x1="76" y1="369" x2="320" y2="369" stroke="#000000" stroke-width="1.1"/>
+  <text x="86" y="385" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / insertRefund(&#x27;PENDING&#x27;)</text>
+  <rect x="474" y="326" width="244" height="82" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="596.0" y="347" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã xác nhận hoàn tiền</text>
+  <text x="596.0" y="362" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(CONFIRMED)</text>
+  <line x1="474" y1="369" x2="718" y2="369" stroke="#000000" stroke-width="1.1"/>
+  <text x="484" y="385" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / postCashOut(); deductNetRev()</text>
+  <polyline points="382,232 198,232 198,326" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="208.2" y="213.0" width="153.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="285" y="224" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[initialStatus == PENDING]</text>
+  <polyline points="412,232 596,232 596,326" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="423.6" y="213.0" width="164.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="506" y="224" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[initialStatus == CONFIRMED]</text>
+  <polyline points="320,366 474,366" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="325.8" y="333.0" width="142.4" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="397" y="344" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">approveRefund [admin]</text>
+  <text x="397" y="358" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ setStatus(&#x27;CONFIRMED&#x27;)</text>
+  <rect x="76" y="558" width="244" height="78" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="198.0" y="579" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Từ chối hoàn tiền</text>
+  <text x="198.0" y="594" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(REJECTED)</text>
+  <line x1="76" y1="601" x2="320" y2="601" stroke="#000000" stroke-width="1.1"/>
+  <text x="86" y="617" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / keepRevenueUnchanged()</text>
+  <polyline points="198,404 198,558" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="205.0" y="465.0" width="136.8" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="208" y="476" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">rejectRefund [admin]</text>
+  <text x="208" y="490" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ setStatus(&#x27;REJECTED&#x27;)</text>
+  <polygon points="596,521 611,536 596,551 581,536" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <polyline points="596,408 596,521" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="603.0" y="457.0" width="125.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="606" y="468" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">reconcileOrderPayment</text>
+  <circle cx="397" cy="796" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="397" cy="796" r="7" fill="#000000"/>
+  <polyline points="198,636 198,796 385,796" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="205.0" y="707.0" width="69.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="208" y="718" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[completed]</text>
+  <polyline points="581,536 446,536 446,766 407,788" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="363.6" y="625.0" width="164.8" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="446" y="636" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[confirmedTotal &lt; totalPaid]</text>
+  <text x="446" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ keepOrderStatus(&#x27;PAID&#x27;)</text>
+  <polyline points="611,536 692,536 692,796 409,796" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="524.8" y="639.0" width="170.4" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="610" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[confirmedTotal &gt;= totalPaid]</text>
+  <text x="610" y="664" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ setOrderStatus(&#x27;REFUNDED&#x27;)</text>
+  <polygon points="76,884 706,884 718,896 718,976 76,976" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="706,884 706,896 718,896" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <text x="86" y="902" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Ghi chú thiết kế UML 2.5.1 &amp; Nghiệp vụ tài chính (reports.repository.js):</text>
+  <text x="86" y="917" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">1. Bảng refund_records chỉ có 3 trạng thái thực tế: PENDING, CONFIRMED và REJECTED.</text>
+  <text x="86" y="932" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">2. Việc giữ orders.payment_status = PAID (khi hoàn một phần) hay chuyển sang REFUNDED (khi hoàn đủ)</text>
+  <text x="86" y="947" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">   là tác dụng phụ (effect) tại Choice sau CONFIRMED, không phải trạng thái riêng của phiếu hoàn.</text>
+  <text x="86" y="962" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">3. Chỉ các bản ghi ở trạng thái CONFIRMED mới được tính giảm trừ vào doanh thu sau hoàn và dòng tiền.</text>
+  <text x="42" y="1062" font-family="Arial, sans-serif" font-size="9.8" fill="#000000">Chú giải UML 2.5.1: ● Initial  |  ◉ Final  |  ◇ Choice  |  Hộp bo góc: State  |  Nhãn chuyển: event [guard] / effect</text>
+</svg>

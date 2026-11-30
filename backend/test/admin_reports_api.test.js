@@ -75,14 +75,13 @@ async function run() {
     assert.strictEqual(badPeriod.status, 400);
     console.log('[PASS] 2. Validation tham số kỳ/ngày');
 
-    // 3. Live GET checks for all 9 endpoints
+    // 3. Live GET checks for all active report endpoints (revenue-only scope; no gross-margin)
     const endpoints = [
       '/admin/reports/cash-flow?period=month',
       '/admin/reports/payment-reconciliation?status=ALL',
       '/admin/reports/refunds?period=month',
       '/admin/reports/orders?period=month',
       '/admin/reports/inventory-movements',
-      '/admin/reports/gross-margin?period=month',
       '/admin/reports/reviews?period=month',
       '/admin/reports/memberships?period=month'
     ];
@@ -91,7 +90,9 @@ async function run() {
       assert.strictEqual(r.status, 200, `${ep} failed with ${r.status}: ${r.text}`);
       assert.strictEqual(r.json?.status, 'success');
     }
-    console.log('[PASS] 3. Tất cả 8 API GET JSON đều trả 200 trên dữ liệu SQL Server thật');
+    const disabledMargin = await request(baseUrl, '/admin/reports/gross-margin?period=month', { token: adminToken });
+    assert.strictEqual(disabledMargin.status, 404, 'Báo cáo lợi nhuận gộp phải được gỡ bỏ khi chưa nhập giá vốn');
+    console.log('[PASS] 3. Tất cả 7 API GET JSON doanh thu/vận hành trả 200 và đã tắt báo cáo lợi nhuận');
 
     // 4. End-to-end COD completion -> Paid timestamp, COD transaction, Status history, Inventory movement
     const createdOrder = await OrderService.createOrder({
@@ -184,18 +185,6 @@ async function run() {
     assert.strictEqual(resolveRes.status, 200);
     console.log('[PASS] 6. Lưu và xử lý giao dịch SePay chưa khớp trong báo cáo đối soát');
 
-    // 7. Cost price update & Gross margin calculation
-    const costRes = await request(baseUrl, `/admin/products/${sample.product_id}/cost-price`, {
-      method: 'PUT',
-      token: adminToken,
-      body: { costPrice: 1000000 }
-    });
-    assert.strictEqual(costRes.status, 200);
-    const marginRes = await request(baseUrl, `/admin/reports/gross-margin?period=day&from=${today}&to=${today}&productId=${sample.product_id}`, { token: adminToken });
-    assert.strictEqual(marginRes.status, 200);
-    assert.ok(marginRes.json.data.summary.revenue > 0);
-    console.log('[PASS] 7. Chuẩn hóa giá vốn và tính báo cáo lợi nhuận gộp');
-
     console.log('\n✅ ALL LIVE INTEGRATION TESTS PASSED (100%)!');
   } finally {
     // Cleanup test records safely so DB stays clean
@@ -206,7 +195,6 @@ async function run() {
       await query('DELETE FROM orders WHERE id = @id', { id: testOrderId }).catch(() => {});
     }
     await query('DELETE FROM sepay_unmatched_transactions WHERE transaction_code = @code', { code: unmatchedTxCode }).catch(() => {});
-    await query('UPDATE products SET cost_price = @cost WHERE id = @pid', { cost: sample.cost_price ?? null, pid: sample.product_id }).catch(() => {});
     await new Promise(resolve => server.close(resolve));
     await pool.close();
   }
