@@ -36,12 +36,51 @@ class ProductService {
   }
 
   static async createProduct(data) {
-    const parsed = ProductImage.parseImage(data.imageData);
-    const image = parsed ? await ProductImage.save(parsed) : null;
+    const rawItems = Array.isArray(data.images) && data.images.length
+      ? data.images
+      : (data.imageData ? [{ imageData: data.imageData, isThumbnail: true }] : []);
+
+    if (rawItems.length > 5) {
+      throw Object.assign(new Error('Chỉ hỗ trợ tối đa 5 ảnh cho mỗi sản phẩm.'), { statusCode: 400 });
+    }
+
+    const prepared = rawItems.map((entry, idx) => {
+      const item = typeof entry === 'string' ? { imageData: entry } : (entry || {});
+      const parsed = item.imageData ? ProductImage.parseImage(item.imageData) : null;
+      const url = typeof item.imageUrl === 'string' ? item.imageUrl.trim() : null;
+      return {
+        parsed,
+        url,
+        isThumbnail: Boolean(item.isThumbnail),
+        index: idx
+      };
+    }).filter(item => item.parsed || item.url);
+
+    const savedFiles = [];
+    const resolvedImages = [];
     try {
-      return await ProductRepository.create({ ...data, imageUrl: image?.url || data.imageUrl });
+      for (const item of prepared) {
+        if (item.parsed) {
+          const saved = await ProductImage.save(item.parsed);
+          savedFiles.push(saved);
+          resolvedImages.push({ url: saved.url, isThumbnail: item.isThumbnail });
+        } else if (item.url) {
+          resolvedImages.push({ url: item.url, isThumbnail: item.isThumbnail });
+        }
+      }
+
+      if (resolvedImages.length > 0 && !resolvedImages.some(img => img.isThumbnail)) {
+        resolvedImages[0].isThumbnail = true;
+      }
+
+      const primaryUrl = resolvedImages.find(img => img.isThumbnail)?.url || resolvedImages[0]?.url || data.imageUrl;
+      return await ProductRepository.create({
+        ...data,
+        imageUrl: primaryUrl,
+        images: resolvedImages
+      });
     } catch (error) {
-      await ProductImage.remove(image);
+      await Promise.all(savedFiles.map(file => ProductImage.remove(file)));
       throw error;
     }
   }

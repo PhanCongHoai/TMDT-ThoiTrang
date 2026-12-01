@@ -8,12 +8,14 @@
     if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Không thể thực hiện yêu cầu.');
     return responseEnvelope ? result : result.data;
   }
-  function dialog(title, content, confirmText = 'Tiếp tục', setup = () => {}) {
+  function dialog(title, content, confirmText = 'Tiếp tục', setup = () => {}, cancelText = 'Quay lại') {
     return new Promise(resolve => {
       const previous = document.activeElement;
       const overlay = document.createElement('div');
       overlay.className = 'commerce-overlay';
-      overlay.innerHTML = `<section class="commerce-dialog" role="dialog" aria-modal="true" aria-labelledby="commerce-title" tabindex="-1"><button type="button" class="commerce-close" aria-label="Đóng">×</button><h2 id="commerce-title">${escape(title)}</h2><form>${content}<div class="commerce-actions"><button type="button" class="commerce-cancel">Quay lại</button>${confirmText ? `<button type="submit" class="btn-primary-luxury">${escape(confirmText)}</button>` : ''}</div></form></section>`;
+      const cancelBtnHtml = cancelText ? `<button type="button" class="commerce-cancel">${escape(cancelText)}</button>` : '';
+      const confirmBtnHtml = confirmText ? `<button type="submit" class="btn-primary-luxury">${escape(confirmText)}</button>` : '';
+      overlay.innerHTML = `<section class="commerce-dialog" role="dialog" aria-modal="true" aria-labelledby="commerce-title" tabindex="-1"><button type="button" class="commerce-close" aria-label="Đóng">×</button><h2 id="commerce-title">${escape(title)}</h2><form>${content}<div class="commerce-actions">${cancelBtnHtml}${confirmBtnHtml}</div></form></section>`;
       const oldOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       document.body.append(overlay);
@@ -35,7 +37,8 @@
         }
       };
       overlay.querySelector('.commerce-close').onclick = () => close(null);
-      overlay.querySelector('.commerce-cancel').onclick = () => close(null);
+      const cancelBtn = overlay.querySelector('.commerce-cancel');
+      if (cancelBtn) cancelBtn.onclick = () => close(null);
       overlay.onclick = event => { if (event.target === overlay) close(null); };
       form.onsubmit = event => { event.preventDefault(); if (form.reportValidity()) close(Object.fromEntries(new FormData(form))); };
       document.addEventListener('keydown', onKey);
@@ -43,7 +46,7 @@
       (form.querySelector('input,select,textarea') || overlay.querySelector('.commerce-dialog')).focus();
     });
   }
-  const notify = message => dialog('Thông báo', `<p>${escape(message)}</p>`, 'Đã hiểu');
+  const notify = (message, title = 'Thông báo') => dialog(title, `<p>${escape(message)}</p>`, 'Đã hiểu', () => {}, '');
   function redirectToLogin(returnTo) {
     sessionStorage.setItem('commerce_return', returnTo);
     location.href = 'login.html';

@@ -1,5 +1,6 @@
 const { query, sql, poolPromise } = require('../../config/db');
 const { productBadgeJoin } = require('./product-badges');
+const { generateSlug } = require('../../utils/slug');
 const sizeGroupSql = `CASE
   WHEN c.slug = 'giay-phu-kien' AND TRY_CONVERT(int, v.size) BETWEEN 30 AND 55 THEN 'shoe'
   WHEN c.slug IN ('vest-blazer', 'vay-dam', 'ao-khoac') THEN 'apparel'
@@ -65,6 +66,7 @@ class ProductRepository {
       ) img ON p.id = img.product_id AND img.rn = 1
       LEFT JOIN product_reviews r ON p.id = r.product_id
       WHERE p.is_active = 1
+        AND COALESCE(c.is_active, 1) = 1
     `;
 
     const params = {};
@@ -160,11 +162,25 @@ class ProductRepository {
     return product;
   }
 
+  static async findCategoryById(id) {
+    const result = await query(
+      `SELECT id, name, slug FROM categories WHERE id = @id`,
+      { id }
+    );
+    return result.recordset[0] || null;
+  }
+
   static async create({
-    name, categoryId, basePrice, description, material, fit,
-    lining, hardware, origin, variants, color, size, stockQuantity, imageUrl
+    name, categoryId, categorySlug, basePrice, costPrice, tag, description, material, fit,
+    lining, hardware, origin, variants, color, size, stockQuantity, imageUrl, images
   }) {
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '-' + Date.now();
+    const baseSlug = generateSlug(name) || 'san-pham';
+    const slug = `${baseSlug}-${Date.now()}`;
+    const normalizedCostPrice = (costPrice !== undefined && costPrice !== null && String(costPrice).trim() !== '')
+      ? Number(costPrice)
+      : null;
+    const normalizedTag = typeof tag === 'string' && tag.trim() ? tag.trim().slice(0, 50) : null;
+
     const transaction = new sql.Transaction(await poolPromise);
     await transaction.begin();
     try {
@@ -174,32 +190,48 @@ class ProductRepository {
         slug,
         description: description || '',
         basePrice: Number(basePrice),
+        costPrice: normalizedCostPrice,
+        tag: normalizedTag,
         categoryId: Number(categoryId) || 1,
         material: material || '',
         fit: fit || '',
         lining: lining || '',
         hardware: hardware || '',
         hasShoeSizes: [size, ...(Array.isArray(variants) ? variants.map(variant => variant?.size) : [])]
-          .some(value => /^(?:EU\s*)?(?:3[6-9]|4[0-2])$/i.test(value)),
+          .some(value => /^(?:EU\s*)?(?:3[6-9]|4[0-3])$/i.test(String(value || '').trim())),
         origin: origin || 'Atelier AURALIÈ Đồng Khởi'
       };
-      for (const [key, value] of Object.entries(inputs)) request.input(key, value);
+      for (const [key, value] of Object.entries(inputs)) {
+        if ((key === 'basePrice' || key === 'costPrice') && typeof sql.Decimal === 'function') {
+          request.input(key, sql.Decimal(18, 2), value);
+        } else {
+          request.input(key, value);
+        }
+      }
 
       const insertResult = await request.query(`
-        INSERT INTO products (name, slug, description, base_price, category_id, material, fit, lining, hardware, origin, is_active)
+        INSERT INTO products (name, slug, description, base_price, cost_price, tag, category_id, material, fit, lining, hardware, origin, is_active)
         OUTPUT INSERTED.id
-        VALUES (@name, @slug, @description, @basePrice, @categoryId, @material, @fit, @lining,
+        VALUES (@name, @slug, @description, @basePrice, @costPrice, @tag, @categoryId, @material, @fit, @lining,
           CASE WHEN @hasShoeSizes = 1 AND EXISTS (
             SELECT 1 FROM categories WHERE id = @categoryId AND slug = 'giay-phu-kien'
           ) THEN N'' ELSE @hardware END, @origin, 1)
       `);
       const id = insertResult.recordset[0].id;
 
-      if (imageUrl) {
+      const resolvedImages = Array.isArray(images) && images.length > 0
+        ? images.filter(img => img && img.url).map((img, idx, arr) => ({
+          url: img.url,
+          isThumbnail: arr.some(i => i.isThumbnail) ? Boolean(img.isThumbnail) : idx === 0
+        }))
+        : (imageUrl ? [{ url: imageUrl, isThumbnail: true }] : []);
+
+      for (const img of resolvedImages) {
         await new sql.Request(transaction)
           .input('id', sql.Int, id)
-          .input('imageUrl', sql.NVarChar(255), imageUrl)
-          .query('INSERT INTO product_images (product_id, image_url, is_thumbnail) VALUES (@id, @imageUrl, 1)');
+          .input('imageUrl', sql.NVarChar(255), img.url)
+          .input('isThumbnail', img.isThumbnail ? 1 : 0)
+          .query('INSERT INTO product_images (product_id, image_url, is_thumbnail) VALUES (@id, @imageUrl, @isThumbnail)');
       }
 
       // Khởi tạo các biến thể (Variants) và Số lượng tồn kho ban đầu
@@ -207,36 +239,49 @@ class ProductRepository {
       if (Array.isArray(variants) && variants.length > 0) {
         variantList = variants;
       } else if (size && color) {
-        variantList = [{ size, color, stock: Number(stockQuantity) || 10 }];
+        variantList = [{ size, color, stock: stockQuantity !== undefined ? Number(stockQuantity) : 10 }];
       } else {
-        // Mặc định phân loại chuẩn theo danh mục
         const numCat = Number(categoryId);
-        const defaultSize = (numCat === 4) ? 'FreeSize' : ((numCat === 5) ? '38' : 'M');
-        variantList = [{ size: defaultSize, color: color || 'Tiêu Chuẩn', stock: Number(stockQuantity) || 10 }];
+        const defaultSize = categorySlug === 'tui-xach'
+          ? 'FreeSize'
+          : (categorySlug === 'giay-phu-kien'
+            ? '38'
+            : ((numCat === 4) ? 'FreeSize' : ((numCat === 5) ? '38' : 'M')));
+        variantList = [{ size: defaultSize, color: color || 'Tiêu Chuẩn', stock: stockQuantity !== undefined ? Number(stockQuantity) : 10 }];
       }
 
+      const decimalType = typeof sql.Decimal === 'function' ? sql.Decimal(18, 2) : null;
       for (let idx = 0; idx < variantList.length; idx++) {
         const v = variantList[idx];
-        const vSize = v.size || 'FreeSize';
-        const vColor = v.color || color || 'Tiêu Chuẩn';
-        const vStock = Number(v.stock || v.stock_quantity || stockQuantity) || 10;
-        const vSku = `AUR-${id}-${vSize}-${idx + 1}`.toUpperCase();
+        const vSize = String(v.size || 'FreeSize').trim().slice(0, 20) || 'FreeSize';
+        const vColor = String(v.color || color || 'Tiêu Chuẩn').trim().slice(0, 100) || 'Tiêu Chuẩn';
+        const rawStock = v.stock ?? v.stock_quantity ?? stockQuantity;
+        const vStock = (rawStock === undefined || rawStock === null || rawStock === '') ? 10 : Math.max(0, Math.trunc(Number(rawStock)));
+        const rawVPrice = v.variantPrice ?? v.variant_price ?? v.price;
+        const vPrice = (rawVPrice !== undefined && rawVPrice !== null && String(rawVPrice).trim() !== '' && Number(rawVPrice) > 0)
+          ? Number(rawVPrice)
+          : Number(basePrice);
+        const skuSizeCode = vSize.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'STD';
+        const vSku = `AUR-${id}-${skuSizeCode}-${idx + 1}`.toUpperCase().slice(0, 50);
 
-        await new sql.Request(transaction)
+        const vReq = new sql.Request(transaction)
           .input('productId', sql.Int, id)
           .input('size', sql.NVarChar(20), vSize)
           .input('color', sql.NVarChar(100), vColor)
-          .input('stock', sql.Int, vStock)
-          .input('price', sql.Decimal(18, 2), Number(basePrice))
-          .input('sku', sql.NVarChar(50), vSku)
-          .query(`
+          .input('stock', sql.Int, vStock);
+        if (decimalType) vReq.input('price', decimalType, vPrice);
+        else vReq.input('price', vPrice);
+        vReq.input('sku', sql.NVarChar(50), vSku);
+
+        await vReq.query(`
             INSERT INTO product_variants (product_id, size, color, stock_quantity, variant_price, sku)
             VALUES (@productId, @size, @color, @stock, @price, @sku)
           `);
       }
 
       await transaction.commit();
-      return { id, name, slug, img: imageUrl || null };
+      const primaryImg = resolvedImages.find(img => img.isThumbnail)?.url || resolvedImages[0]?.url || null;
+      return { id, name, slug, img: primaryImg, images: resolvedImages };
     } catch (error) {
       await transaction.rollback().catch(() => {});
       throw error;
@@ -272,11 +317,12 @@ class ProductRepository {
 
   static async findAllCategories() {
     const sqlQuery = `
-      SELECT c.id, c.name, c.slug, c.description, COUNT(p.id) AS product_count
+      SELECT c.id, c.name, c.slug, c.description, COALESCE(c.is_active, 1) AS is_active, COUNT(p.id) AS product_count
       FROM categories c
       LEFT JOIN products p ON c.id = p.category_id AND p.is_active = 1
         AND COALESCE((SELECT SUM(pv.stock_quantity) FROM product_variants pv WHERE pv.product_id=p.id),0) > 0
-      GROUP BY c.id, c.name, c.slug, c.description
+      WHERE COALESCE(c.is_active, 1) = 1
+      GROUP BY c.id, c.name, c.slug, c.description, c.is_active
       ORDER BY c.id ASC
     `;
     const result = await query(sqlQuery);

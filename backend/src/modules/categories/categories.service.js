@@ -1,29 +1,19 @@
 const { query } = require('../../config/db');
-
-function generateSlug(text) {
-  return String(text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+const { generateSlug } = require('../../utils/slug');
 
 class CategoryService {
   /**
-   * Lấy toàn bộ danh mục kèm số lượng sản phẩm (bao gồm cả sản phẩm hết hàng hoặc đang kích hoạt)
+   * Lấy danh sách danh mục kèm số lượng sản phẩm.
+   * Công khai mặc định chỉ trả danh mục đang bật (is_active = 1) và còn sản phẩm hoạt động.
    */
-  static async getAll({ includeEmpty = false } = {}) {
+  static async getAll({ includeEmpty = false, includeInactive = false } = {}) {
     const res = await query(`
-      SELECT c.id, c.name, c.slug, c.description,
+      SELECT c.id, c.name, c.slug, c.description, CAST(COALESCE(c.is_active, 1) AS BIT) AS is_active,
              COUNT(p.id) AS product_count
       FROM categories c
       LEFT JOIN products p ON c.id = p.category_id ${includeEmpty ? '' : 'AND p.is_active = 1'}
-      GROUP BY c.id, c.name, c.slug, c.description
+      ${includeInactive ? '' : 'WHERE COALESCE(c.is_active, 1) = 1'}
+      GROUP BY c.id, c.name, c.slug, c.description, c.is_active
       ${includeEmpty ? '' : 'HAVING COUNT(p.id) > 0'}
       ORDER BY c.id ASC
     `);
@@ -35,12 +25,12 @@ class CategoryService {
    */
   static async getById(id) {
     const res = await query(`
-      SELECT c.id, c.name, c.slug, c.description,
+      SELECT c.id, c.name, c.slug, c.description, CAST(COALESCE(c.is_active, 1) AS BIT) AS is_active,
              COUNT(p.id) AS product_count
       FROM categories c
       LEFT JOIN products p ON c.id = p.category_id
       WHERE c.id = @id
-      GROUP BY c.id, c.name, c.slug, c.description
+      GROUP BY c.id, c.name, c.slug, c.description, c.is_active
     `, { id });
     return res.recordset[0] || null;
   }
@@ -48,7 +38,7 @@ class CategoryService {
   /**
    * Thêm mới danh mục sản phẩm (Dành riêng cho ADMIN)
    */
-  static async create({ name, slug, description }) {
+  static async create({ name, slug, description, isActive = true }) {
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       const err = new Error('Tên danh mục không được để trống.');
       err.statusCode = 400;
@@ -78,13 +68,14 @@ class CategoryService {
     }
 
     const insertRes = await query(`
-      INSERT INTO categories (name, slug, description)
-      OUTPUT INSERTED.id, INSERTED.name, INSERTED.slug, INSERTED.description
-      VALUES (@name, @slug, @description)
+      INSERT INTO categories (name, slug, description, is_active)
+      OUTPUT INSERTED.id, INSERTED.name, INSERTED.slug, INSERTED.description, INSERTED.is_active
+      VALUES (@name, @slug, @description, @isActive)
     `, {
       name: cleanName,
       slug: finalSlug,
-      description: (description && typeof description === 'string') ? description.trim() : ''
+      description: (description && typeof description === 'string') ? description.trim() : '',
+      isActive: isActive === false || isActive === 0 ? 0 : 1
     });
 
     return insertRes.recordset[0];
@@ -93,7 +84,7 @@ class CategoryService {
   /**
    * Chỉnh sửa thông tin danh mục (Dành riêng cho ADMIN)
    */
-  static async update(id, { name, slug, description }) {
+  static async update(id, { name, slug, description, isActive }) {
     const existing = await this.getById(id);
     if (!existing) {
       const err = new Error('Không tìm thấy danh mục yêu cầu.');
@@ -120,45 +111,54 @@ class CategoryService {
     }
 
     const newDesc = description !== undefined ? String(description).trim() : existing.description;
+    const nextActive = isActive === undefined ? (existing.is_active ? 1 : 0) : (isActive ? 1 : 0);
 
     const updateRes = await query(`
       UPDATE categories
-      SET name = @name, slug = @slug, description = @description
-      OUTPUT INSERTED.id, INSERTED.name, INSERTED.slug, INSERTED.description
+      SET name = @name, slug = @slug, description = @description, is_active = @isActive
+      OUTPUT INSERTED.id, INSERTED.name, INSERTED.slug, INSERTED.description, INSERTED.is_active
       WHERE id = @id
     `, {
       id,
       name: newName,
       slug: newSlug,
-      description: newDesc
+      description: newDesc,
+      isActive: nextActive
     });
 
     return updateRes.recordset[0];
   }
 
   /**
-   * Xóa danh mục sản phẩm (Dành riêng cho ADMIN)
-   * Kiểm tra ràng buộc toàn vẹn dữ liệu: Không cho phép xóa nếu đang có sản phẩm liên kết
+   * Ẩn hoặc hiện danh mục trên storefront (thay thế cho thao tác xóa).
    */
-  static async delete(id) {
+  static async toggleStatus(id, isActive) {
     const existing = await this.getById(id);
     if (!existing) {
-      const err = new Error('Không tìm thấy danh mục cần xóa.');
-      err.statusCode = 404;
-      throw err;
+      throw Object.assign(new Error('Không tìm thấy danh mục yêu cầu.'), { statusCode: 404 });
     }
 
-    // Kiểm tra số lượng sản phẩm liên kết
-    const checkProd = await query('SELECT COUNT(id) AS total FROM products WHERE category_id = @id', { id });
-    const totalLinked = checkProd.recordset[0]?.total || 0;
-    if (totalLinked > 0) {
-      const err = new Error(`Không thể xóa danh mục "${existing.name}" vì hiện đang có ${totalLinked} sản phẩm liên kết. Vui lòng chuyển hoặc xóa các sản phẩm này trước.`);
-      err.statusCode = 400;
-      throw err;
-    }
+    const nextActive = isActive === undefined
+      ? (existing.is_active ? 0 : 1)
+      : (isActive ? 1 : 0);
 
-    await query('DELETE FROM categories WHERE id = @id', { id });
-    return { id, name: existing.name };
+    const updateRes = await query(`
+      UPDATE categories
+      SET is_active = @isActive
+      OUTPUT INSERTED.id, INSERTED.name, INSERTED.slug, INSERTED.description, INSERTED.is_active
+      WHERE id = @id
+    `, { id, isActive: nextActive });
+
+    return updateRes.recordset[0];
+  }
+
+  /**
+   * Khóa thao tác xóa danh mục để bảo toàn dữ liệu sản phẩm và lịch sử đơn hàng.
+   */
+  static async delete() {
+    const err = new Error('Hệ thống cấm xóa danh mục để bảo toàn dữ liệu sản phẩm và lịch sử đơn hàng. Vui lòng sử dụng nút Ẩn/Hiện danh mục.');
+    err.statusCode = 403;
+    throw err;
   }
 }
 

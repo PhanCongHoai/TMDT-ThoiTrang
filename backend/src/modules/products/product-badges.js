@@ -9,6 +9,7 @@ const productBadgeJoin = `
   ) sales
   CROSS APPLY (
     SELECT CASE
+      WHEN NULLIF(LTRIM(RTRIM(p.tag)), '') IS NOT NULL THEN LTRIM(RTRIM(p.tag))
       WHEN sales.sold_units >= 10 THEN 'BESTSELLER'
       WHEN p.created_at >= DATEADD(day, -14, SYSDATETIME())
         AND p.created_at <= SYSDATETIME() THEN 'NEW ARRIVAL'

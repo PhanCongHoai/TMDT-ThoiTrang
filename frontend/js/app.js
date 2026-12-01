@@ -1397,7 +1397,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ==============================================================
   // HYBRID RECOMMENDATION ENGINE (Content-based + Session + Popularity)
-  // Gợi ý 6 sản phẩm chia thành 2 hàng phía trên Tạp chí / Bài viết
+  // Gợi ý 4 sản phẩm hiển thị 1 hàng ngay dưới 4 thẻ giá trị thương hiệu
   // ==============================================================
   window.loadRecommendedProducts = async function() {
     const grid = document.getElementById('recommended-products-grid');
@@ -1420,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (sessionId) headers['X-Session-Id'] = sessionId;
       if (anonymousId) headers['X-Anonymous-Id'] = anonymousId;
 
-      const params = new URLSearchParams({ limit: '6' });
+      const params = new URLSearchParams({ limit: '4' });
       if (sessionId) params.set('sessionId', sessionId);
       if (anonymousId) params.set('anonymousId', anonymousId);
 
@@ -1436,7 +1436,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const products = result.data.slice(0, 6);
+      const products = result.data.slice(0, 4);
       const isPersonalized = result.mode === 'PERSONALIZED_HYBRID' || result.meta?.mode === 'PERSONALIZED_HYBRID';
 
       const badgeEl = document.getElementById('recommendation-badge');
@@ -1448,8 +1448,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (descEl) {
         descEl.textContent = isPersonalized
-          ? 'Tuyển chọn 6 thiết kế Haute Couture đồng điệu nhất với gu thời trang và chất liệu bạn vừa quan tâm.'
-          : 'Tuyển chọn 6 trang phục may đo cao cấp bán chạy nhất tại Atelier AURALIÈ.';
+          ? 'Tuyển chọn 4 thiết kế Haute Couture đồng điệu nhất với gu thời trang và chất liệu bạn vừa quan tâm.'
+          : 'Tuyển chọn 4 trang phục may đo cao cấp bán chạy nhất tại Atelier AURALIÈ.';
       }
 
       grid.innerHTML = products.map(p => `
@@ -1549,15 +1549,16 @@ document.addEventListener('DOMContentLoaded', () => {
         collectionTabBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
 
-        const filterText = btn.textContent.trim().toLowerCase();
+        const filterTab = btn.getAttribute('data-tab') || btn.textContent.trim().toLowerCase();
         const lookbookCards = document.querySelectorAll('main .fashion-card');
 
         lookbookCards.forEach(card => {
-          if (filterText.includes('tất cả')) {
+          if (filterTab === 'all' || filterTab.includes('tất cả')) {
             card.style.display = 'flex';
           } else {
+            const cardTags = (card.getAttribute('data-tags') || '').toLowerCase();
             const cardCatText = card.textContent.toLowerCase();
-            if (cardCatText.includes(filterText) || cardCatText.includes(filterText.replace('phụ kiện luxury', 'túi'))) {
+            if (cardTags.includes(filterTab) || cardCatText.includes(filterTab)) {
               card.style.display = 'flex';
             } else {
               card.style.display = 'none';
@@ -1574,92 +1575,92 @@ document.addEventListener('DOMContentLoaded', () => {
   const lookbookData = [
     {
       id: 1,
-      tag: 'LOOKBOOK #01',
+      tag: 'BỘ SƯU TẬP #01',
       category: 'BỘ SƯU TẬP THU ĐÔNG',
-      title: 'Winter Cashmere Tailored 2026',
+      title: 'Tuyệt Tác May Đo Cashmere Thu Đông 2026',
       img: 'assets/products/vest_1_double_breasted.jpg',
       thumbs: ['assets/products/vest_1_double_breasted.jpg', 'assets/products/vest_2_black_blazer.jpg', 'assets/products/vest_3_velvet_tuxedo.jpg'],
       concept: 'Bản giao thoa tinh tế giữa phong cách may đo chuẩn quý tộc Châu Âu và chất liệu len Cashmere thượng hạng vùng Piedmont (Ý). Từng đường cắt cúp tạo phom dáng chuẩn mực, cân đối tỉ lệ cơ thể và toát lên khí chất quyền lực, đĩnh đạc của giới thượng lưu.',
-      tailoring: 'Cắt cúp Bespoke 3D, đệm vai bán thủ công',
-      fabric: '100% Cashmere Loro Piana Ý',
-      palette: 'Midnight Charcoal & Jet Black',
-      origin: 'Milan Atelier & Biella Weavers',
+      tailoring: 'Cắt cúp chuẩn 3D, đệm vai bán thủ công',
+      fabric: '100% Len Cashmere Loro Piana Ý',
+      palette: 'Than Đá Sẫm & Đen Tuyền',
+      origin: 'Xưởng May Milan & Nhà Dệt Biella, Ý',
       stylist: 'Phối cùng áo sơ mi lụa Poplin trắng tinh khôi, cà vạt lụa dệt kim đen và giày Oxford da bê bóng bẩy cho các buổi dạ tiệc ngoại giao và hội nghị thượng đỉnh quốc tế.',
       shopLink: 'index.html?search=Vest#catalog'
     },
     {
       id: 2,
-      tag: 'LOOKBOOK #02',
-      category: 'HAUTE COUTURE RUNWAY',
-      title: 'Auralia Silk Evening Dress',
+      tag: 'BỘ SƯU TẬP #02',
+      category: 'SÀN DIỄN THỜI TRANG CAO CẤP',
+      title: 'Đầm Lụa Dạ Hội Auralia Thượng Hạng',
       img: 'assets/products/dress_1_silk_minimalist.jpg',
       thumbs: ['assets/products/dress_1_silk_minimalist.jpg', 'assets/products/dress_2_emerald_velvet.jpg', 'assets/products/dress_3_midnight_satin.jpg'],
-      concept: 'Tuyệt phẩm đầm dạ hội dệt từ lụa tơ tằm nguyên bản cao cấp, áp dụng kỹ thuật draping điêu khắc trực tiếp trên phom ma-nơ-canh Paris. Thiết kế đường xẻ tà sắc sảo cùng bờ vai quyến rũ tôn vinh đường cong tự nhiên và nét đẹp kiêu sa lộng lẫy dưới ánh đèn đêm.',
-      tailoring: 'Draping 3D Haute Couture Paris',
-      fabric: '100% Lụa Tơ Tằm Bảo Lộc & Taffeta Pháp',
-      palette: 'Obsidian Noir & Ánh Kim Vàng 18K',
-      origin: 'Paris Fashion Week Runway Capsule',
-      stylist: 'Hoàn hảo khi kết hợp cùng trang sức kim cương solitaire, khuyên tai giọt nước và ví cầm tay đính đá ngọc lục bảo trong các đêm tiệc Gala thảm đỏ.',
+      concept: 'Tuyệt phẩm đầm dạ hội dệt từ lụa tơ tằm nguyên bản cao cấp, áp dụng kỹ thuật tạo nếp trực tiếp trên phom ma-nơ-canh Paris. Thiết kế đường xẻ tà sắc sảo cùng bờ vai quyến rũ tôn vinh đường cong tự nhiên và nét đẹp kiêu sa lộng lẫy dưới ánh đèn đêm.',
+      tailoring: 'Tạo phom 3D Thời Trang Cao Cấp Paris',
+      fabric: '100% Lụa Tơ Tằm Bảo Lộc & Lụa Taffeta Pháp',
+      palette: 'Đen Huyền Bí & Ánh Kim Vàng 18K',
+      origin: 'Tuần Lễ Thời Trang Paris',
+      stylist: 'Hoàn hảo khi kết hợp cùng trang sức kim cương đơn giản, khuyên tai giọt nước và ví cầm tay đính đá ngọc lục bảo trong các đêm tiệc thảm đỏ.',
       shopLink: 'index.html?search=Đầm#catalog'
     },
     {
       id: 3,
-      tag: 'LOOKBOOK #03',
-      category: 'MINIMALIST COLLECTION',
-      title: 'Oversized Knitwear Capsule',
+      tag: 'BỘ SƯU TẬP #03',
+      category: 'BỘ SƯU TẬP TỐI GIẢN',
+      title: 'Len Dệt Kim Dáng Rộng Thanh Lịch',
       img: 'assets/products/coat_1_cashmere_sweater.jpg',
       thumbs: ['assets/products/coat_1_cashmere_sweater.jpg', 'assets/products/coat_3_cashmere_trench.jpg', 'assets/products/coat_4_double_faced_wool.jpg'],
-      concept: 'Biểu tượng của xu hướng Quiet Luxury (Sang trọng thầm lặng). Những chiếc áo len dệt kim sợi len cừu Merino chải kỹ mang phom dáng thả lỏng tinh tế, đem lại cảm giác ấm áp, thư thái và đẳng cấp vượt thời gian không cần phô trương.',
-      tailoring: 'Dệt kim nguyên khối Seamless Knit',
-      fabric: 'Superfine Merino Wool & Cashmere pha lụa',
-      palette: 'Warm Oatmeal, Sandstone & Mộc Trai',
-      origin: 'Biella Atelier, Italy',
-      stylist: 'Phối cùng quần âu ống rộng lụa tơ tằm hoặc chân váy midi xếp ly, kết hợp bốt da lộn cổ thấp cho những buổi gặp gỡ trà chiều hoặc kỳ nghỉ dưỡng cuối tuần.',
+      concept: 'Biểu tượng của phong cách sang trọng thầm lặng. Những chiếc áo len dệt kim sợi len cừu Merino chải kỹ mang phom dáng thả lỏng tinh tế, đem lại cảm giác ấm áp, thư thái và đẳng cấp vượt thời gian không cần phô trương.',
+      tailoring: 'Dệt kim nguyên khối liền mạch',
+      fabric: 'Len Lông Cừu Merino Siêu Mịn & Cashmere Pha Lụa',
+      palette: 'Yến Mạch Ấm, Cát Tự Nhiên & Trắng Ngọc Trai',
+      origin: 'Xưởng Dệt Biella, Ý',
+      stylist: 'Phối cùng quần âu ống rộng lụa tơ tằm hoặc chân váy xếp ly ngang gối, kết hợp bốt da lộn cổ thấp cho những buổi gặp gỡ trà chiều hoặc kỳ nghỉ dưỡng cuối tuần.',
       shopLink: 'index.html?search=Len#catalog'
     },
     {
       id: 4,
-      tag: 'LOOKBOOK #04',
-      category: 'LUXURY ACCESSORIES',
-      title: 'Heritage Leather Goods',
+      tag: 'BỘ SƯU TẬP #04',
+      category: 'PHỤ KIỆN DA XA XỈ',
+      title: 'Đồ Da Di Sản Chế Tác Thủ Công',
       img: 'assets/products/bag_1_heritage_tan_handbag.jpg',
       thumbs: ['assets/products/bag_1_heritage_tan_handbag.jpg', 'assets/products/bag_2_ostrich_tote.jpg', 'assets/products/bag_3_mini_flap_crossbody.jpg'],
-      concept: 'Bộ sưu tập đồ da thủ công trường tồn với thời gian. Sử dụng dòng da thuộc thảo mộc Full-grain nguyên tấm từ vùng Florence, kết hợp các chi tiết kim loại đúc đặc mạ vàng 18K bền màu vĩnh cửu.',
-      tailoring: 'Khâu tay thủ công Saddle Stitching',
-      fabric: 'Da bò thuộc thảo mộc Tuscany Full-Grain',
-      palette: 'Caramel Cognac & Khóa mạ vàng 18K',
-      origin: 'Florence Workshops, Italy',
-      stylist: 'Điểm nhấn hoàn hảo cho cả trang phục công sở hiện đại lẫn phong cách casual cuối tuần thanh lịch. Dễ dàng phối cùng áo măng tô dạ dáng dài.',
+      concept: 'Bộ sưu tập đồ da thủ công trường tồn với thời gian. Sử dụng dòng da bò nguyên tấm thuộc thảo mộc từ vùng Florence, kết hợp các chi tiết kim loại đúc đặc mạ vàng 18K bền màu vĩnh cửu.',
+      tailoring: 'Khâu tay thủ công mũi yên ngựa truyền thống',
+      fabric: 'Da Bò Nguyên Tấm Thuộc Thảo Mộc Tuscany',
+      palette: 'Nâu Caramel Cognac & Khóa Mạ Vàng 18K',
+      origin: 'Xưởng Chế Tác Thủ Công Florence, Ý',
+      stylist: 'Điểm nhấn hoàn hảo cho cả trang phục công sở hiện đại lẫn phong cách dạo phố cuối tuần thanh lịch. Dễ dàng phối cùng áo măng tô dạ dáng dài.',
       shopLink: 'index.html?search=Túi#catalog'
     },
     {
       id: 5,
-      tag: 'LOOKBOOK #05',
-      category: 'WOMEN TAILORED SUITS',
-      title: 'Modern Power Suiting',
+      tag: 'BỘ SƯU TẬP #05',
+      category: 'THỜI TRANG NỮ MAY ĐO QUYỀN LỰC',
+      title: 'Blazer & Vest Nữ Quyền Lực Hiện Đại',
       img: 'assets/products/vest_2_black_blazer.jpg',
       thumbs: ['assets/products/vest_2_black_blazer.jpg', 'assets/products/vest_4_wool_blazer.jpg', 'assets/products/vest_5_ivory_satin.jpg'],
-      concept: 'Thiết kế bộ vest nữ tôn vinh nữ quyền và tầm vóc của các nữ lãnh đạo kiệt xuất. Đường vai sắc gọn kết hợp đường eo chiết lượn sóng tạo nên sự quyền lực tối thượng nhưng vẫn đầy nét mềm mại, quyến rũ.',
-      tailoring: 'Bespoke Savile Row Tailored Cut',
-      fabric: 'Len Wool Crepe Ý & Lót lụa Habotai',
-      palette: 'Classic Midnight Charcoal & Ivory White',
-      origin: 'London Savile Row Inspired',
-      stylist: 'Kết hợp cùng áo ren tơ tằm cổ chữ V bên trong, giày cao gót mũi nhọn da bóng và đồng hồ mặt số vàng khối cho thần thái nữ chủ tịch tự tin.',
+      concept: 'Thiết kế bộ vest nữ tôn vinh khí chất và tầm vóc của các nữ lãnh đạo kiệt xuất. Đường vai sắc gọn kết hợp đường eo chiết lượn sóng tạo nên sự quyền lực tối thượng nhưng vẫn đầy nét mềm mại, quyến rũ.',
+      tailoring: 'Cắt May Đo Riêng Chuẩn Phom Savile Row',
+      fabric: 'Len Wool Crepe Ý & Lót Lụa Habotai',
+      palette: 'Than Đá Cổ Điển & Trắng Ngà Tinh Khôi',
+      origin: 'Cảm Hứng Savile Row, Luân Đôn',
+      stylist: 'Kết hợp cùng áo ren tơ tằm cổ chữ V bên trong, giày cao gót mũi nhọn da bóng và đồng hồ mặt số vàng khối cho thần thái tự tin.',
       shopLink: 'index.html?search=Vest#catalog'
     },
     {
       id: 6,
-      tag: 'LOOKBOOK #06',
-      category: 'GENTLEMAN COLLECTION',
-      title: 'Midnight Navy Tailored Suit',
+      tag: 'BỘ SƯU TẬP #06',
+      category: 'BỘ SƯU TẬP QUÝ ÔNG THƯỢNG LƯU',
+      title: 'Suit May Đo Xanh Đêm Đẳng Cấp',
       img: 'assets/products/vest_6_navy_pinstripe.jpg',
       thumbs: ['assets/products/vest_6_navy_pinstripe.jpg', 'assets/products/vest_3_velvet_tuxedo.jpg', 'assets/products/vest_7_burgundy_tuxedo.jpg'],
-      concept: 'Đỉnh cao của phong độ quý ông thượng lưu. Màu xanh Midnight Navy huyền bí dưới ánh đèn tiệc sang trọng, sử dụng vải Super 160s độc quyền dệt từ len cừu Úc nguyên lông cho bề mặt óng ả và độ rủ hoàn mỹ.',
-      tailoring: 'May đo chuẩn phom Napoli Bespoke',
-      fabric: 'Super 160s Worsted Wool Scabal',
-      palette: 'Deep Midnight Navy & Nút vỏ trai tự nhiên',
-      origin: 'Naples Atelier, Italy',
-      stylist: 'Đi kèm nơ dạ tiệc lụa Satin hoặc cà vạt lụa họa tiết Paisley chìm, khăn cài túi ngực (Pocket Square) lụa trắng và đồng hồ dây da cá sấu.',
+      concept: 'Đỉnh cao của phong độ quý ông thượng lưu. Màu xanh đêm huyền bí dưới ánh đèn tiệc sang trọng, sử dụng vải dệt từ len cừu Úc nguyên lông cao cấp cho bề mặt óng ả và độ rủ hoàn mỹ.',
+      tailoring: 'May Đo Độc Bản Chuẩn Phom Napoli',
+      fabric: 'Len Lông Cừu Úc Thượng Hạng Super 160s',
+      palette: 'Xanh Đêm Thẩm Thấu & Khuy Vỏ Trai Tự Nhiên',
+      origin: 'Xưởng May Napoli, Ý',
+      stylist: 'Đi kèm nơ dạ tiệc lụa Satin hoặc cà vạt lụa họa tiết chìm, khăn cài túi ngực lụa trắng và đồng hồ dây da cá sấu.',
       shopLink: 'index.html?search=Suit#catalog'
     }
   ];
@@ -3848,7 +3849,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="display: flex; gap: 0.75rem; align-items: center; background: #faf8f5; padding: 0.5rem; border-radius: 6px;">
             <img src="assets/card_1.jpg" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;">
             <div>
-              <strong style="font-size: 0.85rem;">Double-Breasted Tailored Suit</strong>
+              <strong style="font-size: 0.85rem;">Bộ Vest May Đo Hai Hàng Khuy Cổ Điển</strong>
               <div style="font-size: 0.8rem; color: var(--accent-gold); font-weight: bold;">12.500.000 ₫</div>
             </div>
             <a href="index.html#catalog" class="btn-primary-luxury" style="margin-left: auto; padding: 0.4rem 0.7rem; font-size: 0.72rem;">Xem Sản Phẩm</a>

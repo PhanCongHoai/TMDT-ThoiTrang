@@ -212,25 +212,6 @@
       overflow-y: auto;
     }
 
-    .admin-header {
-      background: #fff;
-      padding: 1.25rem 2rem;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-light);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: var(--shadow-subtle);
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .admin-header-actions {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -253,7 +234,7 @@
     .kpi-card:hover, .kpi-card:focus-visible { border-color: var(--accent-gold); }
     a.kpi-card { text-decoration: none; }
     a.admin-action-link { text-decoration: none; display: inline-block; }
-    .admin-section-tab[hidden], #btn-add-new-product-top[hidden], #categoryPieChart[hidden] { display: none !important; }
+    .admin-section-tab[hidden], #categoryPieChart[hidden] { display: none !important; }
     .admin-page-report [data-report-output] h3 { margin: 1rem 0 .5rem; }
     .admin-page-report [data-report-output] .table-responsive-wrapper { margin: 0 0 1rem; }
     .admin-page-report label { display: grid; gap: .3rem; font-size: .85rem; }
@@ -584,25 +565,6 @@
         gap: 1.25rem;
       }
 
-      .admin-header {
-        padding: 1rem 1.25rem;
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .admin-header>div {
-        width: 100%;
-      }
-
-      .admin-header-actions {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-      }
-
       .kpi-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 1rem;
@@ -726,6 +688,76 @@
       cursor:pointer;
     }
     .admin-attribute-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:.75rem; }
+    .product-gallery-preview {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.35rem;
+    }
+    .product-gallery-item {
+      position: relative;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    .product-gallery-item.is-thumb { border-color: #b79a5d; box-shadow: 0 0 0 1px #b79a5d; }
+    .product-gallery-item img { width: 100%; height: 74px; object-fit: cover; display: block; }
+    .product-gallery-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.25rem 0.35rem;
+      gap: 0.25rem;
+      background: #faf8f3;
+      font-size: 0.7rem;
+    }
+    .product-gallery-thumb-btn {
+      border: none;
+      background: transparent;
+      color: #6b5324;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      font-size: 0.68rem;
+    }
+    .product-gallery-item.is-thumb .product-gallery-thumb-btn { color: #b7791f; }
+    .product-gallery-remove-btn {
+      border: none;
+      background: transparent;
+      color: #b91c1c;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 0.2rem;
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+    .variant-color-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .variant-size-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 0.5rem;
+    }
+    .variant-size-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.4rem 0.5rem;
+      border-radius: 6px;
+      background: #f8fafc;
+    }
     .admin-attribute-select { width:100%; margin-top:.3rem; padding:.55rem; border:1px solid var(--border-light); border-radius:4px; }
     .admin-attribute-grid > div { min-width:0; }
     .admin-product-preview-header {
@@ -816,32 +848,6 @@
 
     <!-- ADMIN MAIN CONTENT AREA -->
     <main class="admin-main">
-
-      <!-- HEADER TOP BAR -->
-      <div class="admin-header">
-        <div>
-          <h2 id="admin-view-title"
-            style="font-family: var(--font-serif); font-size: 1.5rem; color: var(--primary-dark); margin: 0;">Bảng Quản
-            Trị Hệ Thống AURALIÈ</h2>
-          <span id="admin-view-desc" style="font-size: 0.8rem; color: var(--text-muted);">Phiên bản Executive 2026 -
-            Quản lý thương mại điện tử xa xỉ</span>
-        </div>
-
-        <div class="admin-header-actions">
-          <button class="btn-primary-luxury" id="btn-add-new-product-top"
-            style="padding: 0.6rem 1.2rem; font-size: 0.8rem; flex: 1;">
-            <i class="fa-solid fa-plus"></i> Thêm Sản Phẩm Mới
-          </button>
-
-          <div
-            style="display: flex; align-items: center; gap: 0.6rem; background: #faf7f2; padding: 0.4rem 0.8rem; border-radius: 30px; border: 1px solid var(--border-light); flex-shrink: 0;">
-            <div
-              style="width: 32px; height: 32px; border-radius: 50%; background: var(--primary-dark); color: var(--accent-gold); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.8rem;">
-              AD</div>
-            <span style="font-size: 0.85rem; font-weight: 700; color: var(--primary-dark);">Quản Trị Viên</span>
-          </div>
-        </div>
-      </div>
 
       <div class="admin-section-tab" id="tab-sec-dashboard">
       <div class="kpi-grid">
@@ -995,7 +1001,7 @@
               <i class="fa-solid fa-tags" style="color: var(--accent-gold);"></i> Quản Lý Danh Mục Thời Trang
             </h3>
             <span style="font-size: 0.8rem; color: var(--text-muted);" id="admin-categories-count-subtitle">
-              Thêm mới danh mục, cập nhật mã định danh (slug) và quản lý phân loại thiết kế
+              Thêm mới danh mục, chỉnh sửa mô tả và bật/tắt hiển thị danh mục (không cho phép xóa)
             </span>
           </div>
           <div class="admin-card-header-actions" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
@@ -1018,13 +1024,14 @@
                 <th style="width: 200px;">Tên Danh Mục</th>
                 <th style="width: 180px;">Mã Định Danh (Slug)</th>
                 <th>Mô Tả Danh Mục</th>
-                <th style="width: 150px; text-align: center; white-space: nowrap;">Số Lượng SP</th>
-                <th style="width: 180px; text-align: center; white-space: nowrap;">Thao Tác</th>
+                <th style="width: 135px; text-align: center; white-space: nowrap;">Số Lượng SP</th>
+                <th style="width: 135px; text-align: center; white-space: nowrap;">Trạng Thái</th>
+                <th style="width: 170px; text-align: center; white-space: nowrap;">Thao Tác</th>
               </tr>
             </thead>
             <tbody id="admin-categories-tbody">
               <tr>
-                <td colspan="6" style="text-align:center; padding: 2rem;">Đang tải danh sách danh mục...</td>
+                <td colspan="7" style="text-align:center; padding: 2rem;">Đang tải danh sách danh mục...</td>
               </tr>
             </tbody>
           </table>
@@ -1180,7 +1187,7 @@
                 <td><span class="status-badge active">Đã Hiển Thị</span></td>
                 <td>
                   <button class="admin-action-btn btn-delete"
-                    onclick="alert('Đã ẩn đánh giá khỏi trang web sản phẩm')">Ẩn Đánh Giá</button>
+                    onclick="Commerce.notify('Đã ẩn đánh giá khỏi trang web sản phẩm')">Ẩn Đánh Giá</button>
                 </td>
               </tr>
               <tr>
@@ -1205,7 +1212,7 @@
                 <td>
                   <div class="table-actions-cell">
                     <button class="admin-action-btn btn-approve"
-                      onclick="alert('Đã duyệt đăng bài đánh giá công khai!')"><i class="fa-solid fa-check"></i>
+                      onclick="Commerce.notify('Đã duyệt đăng bài đánh giá công khai!')"><i class="fa-solid fa-check"></i>
                       Duyệt</button>
                     <button class="admin-action-btn btn-delete"><i class="fa-solid fa-xmark"></i> Từ Chối</button>
                   </div>
@@ -1239,7 +1246,7 @@
               <i class="fa-solid fa-file-excel"></i> Xuất Excel
             </button>
             <button class="btn-secondary-luxury" style="padding: 0.5rem 1rem; font-size: 0.78rem;"
-              onclick="alert('Đã gửi thông báo ưu đãi chăm sóc tới khách hàng!')">
+              onclick="Commerce.notify('Đã gửi thông báo ưu đãi chăm sóc tới khách hàng!')">
               <i class="fa-solid fa-envelope"></i> Gửi Ưu Đãi
             </button>
           </div>
@@ -1580,11 +1587,14 @@
   </nav>
 
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    window.alert = msg => window.Commerce ? window.Commerce.notify(String(msg || '')) : undefined;
+    document.addEventListener('DOMContentLoaded', async () => {
       // 1. Kiểm tra quyền Quản Trị Viên (Access Control Guard)
       const userRole = localStorage.getItem('userRole');
       if (userRole !== 'ADMIN') {
-        alert('Khu vực dành riêng cho Quản Trị Viên Executive! Vui lòng đăng nhập với tài khoản Admin.');
+        if (window.Commerce) {
+          await window.Commerce.notify('Khu vực dành riêng cho Quản Trị Viên Executive! Vui lòng đăng nhập với tài khoản Admin.');
+        }
         window.location.href = 'login.html';
         return;
       }
@@ -1612,8 +1622,6 @@
 
       const navLinks = document.querySelectorAll('.admin-nav .admin-tab-link');
       const bottomNavLinks = document.querySelectorAll('.admin-bottom-tab-link');
-      const viewTitle = document.getElementById('admin-view-title');
-      const viewDesc = document.getElementById('admin-view-desc');
 
       // Mobile Drawer Elements
       const mobileToggleBtn = document.getElementById('admin-mobile-toggle');
@@ -1665,10 +1673,7 @@
         if (linkedView === view) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
-      viewTitle.textContent = current.title;
-      viewDesc.textContent = current.desc;
       document.title = current.title + ' | AURALIÈ Admin';
-      document.getElementById('btn-add-new-product-top').hidden = !['dashboard', 'products'].includes(view);
 
       // ==========================================================
       // LIVE DATABASE QUERIES & FUNCTIONAL BUTTON LOGIC (ADMIN PORTAL)
@@ -2240,28 +2245,31 @@
 
       // Xóa Khách Hàng
       window.deleteAdminCustomer = async (userId, userName) => {
-        if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản khách hàng "${userName}" (ID: #${userId}) khỏi hệ thống?\nThao tác này không thể hoàn tác!`)) {
-          return;
-        }
+        const confirmed = await Commerce.dialog(
+          'Xác nhận xóa khách hàng',
+          `<p>Bạn có chắc chắn muốn xóa tài khoản khách hàng <strong>${AdminUI.escape(userName)}</strong> (ID: #${Number(userId)}) khỏi hệ thống?</p><p>Thao tác này không thể hoàn tác!</p>`,
+          'Xác nhận xóa'
+        );
+        if (!confirmed) return;
 
         try {
           const res = await window.ApiClient.delete(`/api/v1/users/${userId}`);
           if (res.status === 'success') {
-            alert(res.message || 'Đã xóa tài khoản khách hàng thành công!');
+            await Commerce.notify(res.message || 'Đã xóa tài khoản khách hàng thành công!');
             window.loadAdminCustomers();
             loadAdminStats();
           } else {
-            alert('Lỗi: ' + (res.message || 'Không thể xóa khách hàng.'));
+            await Commerce.notify('Lỗi: ' + (res.message || 'Không thể xóa khách hàng.'));
           }
         } catch (err) {
-          alert('Lỗi: ' + err.message);
+          await Commerce.notify('Lỗi: ' + err.message);
         }
       };
 
       // Xuất Excel Khách Hàng (CSV)
       window.exportCustomersCSV = () => {
         if (!allAdminCustomers || allAdminCustomers.length === 0) {
-          alert('Không có dữ liệu khách hàng để xuất.');
+          Commerce.notify('Không có dữ liệu khách hàng để xuất.');
           return;
         }
         let csvContent = "\uFEFFMã Khách Hàng,Họ Và Tên,Email,Số Điện Thoại,Địa Chỉ,Hạng Thành Viên,Điểm VIP,Tổng Chi Tiêu (VNĐ),Vai Trò,Ngày Tham Gia\n";
@@ -2416,9 +2424,7 @@
         }
       };
 
-      const btnAddTop = document.getElementById('btn-add-new-product-top');
       const btnAddModal = document.getElementById('btn-open-add-product-modal');
-      if (btnAddTop) btnAddTop.addEventListener('click', openAddProductModal);
       if (btnAddModal) btnAddModal.addEventListener('click', openAddProductModal);
 
       const addProductForm = document.getElementById('admin-add-product-form');
@@ -2454,15 +2460,15 @@
               fullName, email, password, phone, address, vipTier, roleName
             });
             if (res.status === 'success') {
-              alert(res.message || 'Thêm khách hàng thành công!');
+              await Commerce.notify(res.message || 'Thêm khách hàng thành công!');
               window.closeAddCustomerModal();
               window.loadAdminCustomers();
               loadAdminStats();
             } else {
-              alert('Lỗi: ' + (res.message || 'Không thể tạo khách hàng.'));
+              await Commerce.notify('Lỗi: ' + (res.message || 'Không thể tạo khách hàng.'));
             }
           } catch (err) {
-            alert('Lỗi: ' + err.message);
+            await Commerce.notify('Lỗi: ' + err.message);
           }
         });
       }
@@ -2607,7 +2613,7 @@
         document.body.appendChild(link);
         link.click();
         link.remove();
-        alert('📊 Đã xuất báo cáo danh sách ' + type.toUpperCase() + ' ra file Excel thành công!');
+        Commerce.notify('Đã xuất báo cáo danh sách ' + type.toUpperCase() + ' ra file Excel thành công!');
       };
 
 
@@ -2669,7 +2675,7 @@
 
   <!-- MODAL THÊM SẢN PHẨM MỚI (LƯU TRỰC TIẾP VÀO SQL SERVER) -->
   <div id="admin-add-product-modal" class="modal-overlay" aria-hidden="true">
-    <div class="modal-container" style="max-width: 680px; padding: 2rem; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-container" style="max-width: 740px; padding: 2rem; max-height: 90vh; overflow-y: auto;">
       <button class="modal-close-btn" onclick="closeAddProductModal()">&times;</button>
 
       <div
@@ -2684,22 +2690,23 @@
             <img id="add-prod-image-preview" alt="Ảnh sản phẩm xem trước" hidden>
           </div>
           <div class="product-image-controls">
-            <label for="add-prod-image"><strong>Ảnh sản phẩm</strong></label>
-            <input id="add-prod-image" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="add-prod-image-help">
-            <p id="add-prod-image-help">PNG, JPEG hoặc WebP, tối đa 2 MB.</p>
+            <label for="add-prod-image"><strong>Thư viện ảnh sản phẩm</strong></label>
+            <input id="add-prod-image" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="add-prod-image-help">
+            <p id="add-prod-image-help">PNG, JPEG hoặc WebP, tối đa 2 MB/ảnh (tối đa 5 ảnh; có thể chọn ảnh đại diện).</p>
             <p id="add-prod-image-status" role="status"></p>
           </div>
+          <div id="add-prod-gallery-preview" class="product-gallery-preview" hidden></div>
         </div>
 
         <div>
-          <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Tên Sản Phẩm Haute Couture *</label>
-          <input type="text" id="add-prod-name" placeholder="Ví dụ: Royal Velvet Tailored Suit" required
+          <label for="add-prod-name" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Tên Sản Phẩm Haute Couture *</label>
+          <input type="text" id="add-prod-name" placeholder="Ví dụ: Royal Velvet Tailored Suit" required maxlength="255"
             style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
           <div>
-            <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Danh Mục Sản Phẩm *</label>
+            <label for="add-prod-category" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Danh Mục Sản Phẩm *</label>
             <select id="add-prod-category"
               style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none; font-weight: 600;">
               <option value="1" data-slug="vest-blazer">Áo Vest & Blazer</option>
@@ -2710,14 +2717,33 @@
             </select>
           </div>
           <div>
-            <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Giá Bán Niêm Yết (VNĐ) *</label>
-            <input type="number" id="add-prod-price" placeholder="15000000" min="100000" required
+            <label for="add-prod-tag" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Nhãn Sản Phẩm (Tag)</label>
+            <select id="add-prod-tag"
+              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none; font-weight: 600;">
+              <option value="">Tự động (Hàng mới / Bán chạy)</option>
+              <option value="NEW ARRIVAL">NEW ARRIVAL</option>
+              <option value="EXCLUSIVE">EXCLUSIVE</option>
+              <option value="LIMITED">LIMITED</option>
+              <option value="BESTSELLER">BESTSELLER</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
+          <div>
+            <label for="add-prod-price" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Giá Bán Niêm Yết (VNĐ) *</label>
+            <input type="number" id="add-prod-price" placeholder="15000000" min="1000" step="1000" required
+              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
+          </div>
+          <div>
+            <label for="add-prod-cost-price" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Giá Vốn Chế Tác (VNĐ)</label>
+            <input type="number" id="add-prod-cost-price" placeholder="Tùy chọn, ví dụ: 8500000" min="0" step="1000"
               style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
           </div>
         </div>
 
         <div>
-            <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Xuất Xứ Chế Tác</label>
+            <label for="add-prod-origin" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Xuất Xứ Chế Tác</label>
             <input type="text" id="add-prod-origin" value="Atelier AURALIÈ Đồng Khởi"
               style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
         </div>
@@ -2902,9 +2928,10 @@
   </div>
 
   <!-- MODAL THÊM / CHỈNH SỬA DANH MỤC THỜI TRANG -->
-  <div id="admin-category-modal" class="modal-overlay" aria-hidden="true" style="display: none;">
+  <div id="admin-category-modal" class="modal-overlay" aria-hidden="true"
+    onclick="if (event.target === this) window.closeCategoryModal()">
     <div class="modal-container" style="max-width: 520px; padding: 2rem;">
-      <button class="modal-close-btn" onclick="window.closeCategoryModal()">&times;</button>
+      <button type="button" class="modal-close-btn" onclick="window.closeCategoryModal()">&times;</button>
 
       <div
         style="background: var(--primary-dark); color: var(--accent-gold); padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.25rem;">
@@ -2927,8 +2954,7 @@
           <input type="text" id="cat-slug" placeholder="Ví dụ: trang-phuc-da-hoi (tự động tạo nếu để trống)"
             maxlength="100"
             style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-          <small style="color: var(--text-muted); font-size: 0.75rem;">Được dùng trong đường dẫn URL và bộ lọc sản
-            phẩm.</small>
+          <small style="color: var(--text-muted); font-size: 0.75rem;">Được dùng trong đường dẫn URL và bộ lọc sản phẩm.</small>
         </div>
 
         <div>
@@ -2937,8 +2963,17 @@
             style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none; font-family: inherit; font-size: 0.85rem;"></textarea>
         </div>
 
+        <div>
+          <label for="cat-is-active" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Trạng Thái Hiển Thị *</label>
+          <select id="cat-is-active"
+            style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none; background: #fff; font-size: 0.85rem;">
+            <option value="1">Đang hiển thị (Công khai trên trang bán hàng)</option>
+            <option value="0">Đang ẩn (Chỉ hiển thị trong quản trị)</option>
+          </select>
+        </div>
+
         <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
-          <button type="submit" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.75rem;">
+          <button type="submit" id="btn-save-category" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.75rem;">
             <i class="fa-solid fa-check"></i> Lưu Danh Mục
           </button>
           <button type="button" class="btn-primary-luxury" style="background: #555; padding: 0.75rem 1rem;"
@@ -3148,14 +3183,19 @@
         train: '/api/admin/ai/trigger-train'
       };
       const res = await ApiClient.post(endpointMap[action], {});
-      alert(res.message || (res.data && res.data.message) || 'Đã thực thi xong!');
+      await Commerce.notify(res.message || (res.data && res.data.message) || 'Đã thực thi xong!');
       window.loadAIForecasting();
     };
 
     window.rollbackModel = async function (modelVersion) {
-      if (!confirm(`Xác nhận rollback mô hình Production về phiên bản ${modelVersion}?`)) return;
+      const confirmed = await Commerce.dialog(
+        'Xác nhận rollback mô hình AI',
+        `<p>Xác nhận rollback mô hình Production về phiên bản <strong>${AdminUI.escape(modelVersion)}</strong>?</p>`,
+        'Xác nhận rollback'
+      );
+      if (!confirmed) return;
       const res = await ApiClient.post('/api/admin/ai/model/rollback', { modelVersion });
-      alert(res.message || 'Đã rollback thành công!');
+      await Commerce.notify(res.message || 'Đã rollback thành công!');
       window.loadAIForecasting();
     };
 
@@ -3187,21 +3227,24 @@
         const categories = res.data || [];
         window.adminCategoriesData = categories;
 
+        const activeCount = categories.filter(c => c.is_active !== false && c.is_active !== 0).length;
         const subtitle = document.getElementById('admin-categories-count-subtitle');
         if (subtitle) {
-          subtitle.textContent = `Hiện có tổng cộng ${categories.length} phân loại danh mục sản phẩm thời trang trong CSDL`;
+          subtitle.textContent = `Hiện có tổng cộng ${categories.length} danh mục (${activeCount} đang hiển thị, ${categories.length - activeCount} đang ẩn • Đã khóa thao tác xóa)`;
         }
 
         const tbody = document.getElementById('admin-categories-tbody');
         if (!tbody) return;
 
         if (categories.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 2rem;">Chưa có danh mục nào trong hệ thống.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 2rem;">Chưa có danh mục nào trong hệ thống.</td></tr>';
           return;
         }
 
-        tbody.innerHTML = categories.map(c => `
-          <tr>
+        tbody.innerHTML = categories.map(c => {
+          const isActive = c.is_active !== false && c.is_active !== 0;
+          return `
+          <tr style="${isActive ? '' : 'opacity: 0.72;'}">
             <td><strong>#${c.id}</strong></td>
             <td><strong style="color: var(--primary-dark); font-size: 0.95rem;">${AdminUI.escape(c.name)}</strong></td>
             <td><code style="background: #f4efe9; color: #8a6d3b; padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 600;">${AdminUI.escape(c.slug)}</code></td>
@@ -3212,17 +3255,23 @@
               </span>
             </td>
             <td style="text-align: center; white-space: nowrap;">
+              <span class="status-badge ${isActive ? 'active' : 'pending'}">
+                ${isActive ? 'Đang hiển thị' : 'Đang ẩn'}
+              </span>
+            </td>
+            <td style="text-align: center; white-space: nowrap;">
               <div class="table-actions-cell" style="justify-content: center; gap: 8px; white-space: nowrap; flex-wrap: nowrap;">
                 <button onclick="window.openEditCategoryModal(${c.id})" class="admin-action-btn" style="background: linear-gradient(135deg, #c5a059, #9e7d3b); color: #ffffff; padding: 0.4rem 0.75rem; font-size: 0.75rem; border-radius: 6px; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(197, 160, 89, 0.35);" title="Chỉnh sửa danh mục">
                   <i class="fa-solid fa-pen-to-square"></i> Sửa
                 </button>
-                <button onclick="window.deleteCategory(${c.id}, '${AdminUI.escape(c.name)}', ${c.product_count || 0})" class="admin-action-btn btn-delete" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; border-radius: 6px; font-weight: 600; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(220, 53, 69, 0.25);" title="Xóa danh mục">
-                  <i class="fa-solid fa-trash"></i> Xóa
+                <button onclick="window.toggleCategoryStatus(${c.id}, ${!isActive})" class="admin-action-btn" style="background: ${isActive ? '#475569' : '#15803d'}; color: #ffffff; padding: 0.4rem 0.75rem; font-size: 0.75rem; border-radius: 6px; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" title="${isActive ? 'Ẩn danh mục này khỏi trang bán hàng' : 'Hiển thị lại danh mục này'}">
+                  <i class="fa-solid ${isActive ? 'fa-eye-slash' : 'fa-eye'}"></i> ${isActive ? 'Ẩn' : 'Hiện'}
                 </button>
               </div>
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
         // Tự động đồng bộ sang ô chọn Danh Mục ở modal Thêm Sản Phẩm Mới
         const prodCatSelect = document.getElementById('add-prod-category');
@@ -3241,28 +3290,34 @@
       document.getElementById('cat-name').value = '';
       document.getElementById('cat-slug').value = '';
       document.getElementById('cat-desc').value = '';
+      const activeSelect = document.getElementById('cat-is-active');
+      if (activeSelect) activeSelect.value = '1';
       document.getElementById('category-modal-title').textContent = 'THÊM DANH MỤC THỜI TRANG MỚI';
       const modal = document.getElementById('admin-category-modal');
-      modal.style.display = 'flex';
+      modal.classList.add('active');
       modal.setAttribute('aria-hidden', 'false');
+      document.getElementById('cat-name')?.focus();
     };
 
     window.openEditCategoryModal = function (id) {
-      const category = window.adminCategoriesData.find(c => c.id === id);
+      const category = (window.adminCategoriesData || []).find(c => Number(c.id) === Number(id));
       if (!category) return;
       document.getElementById('cat-id').value = category.id;
       document.getElementById('cat-name').value = category.name;
       document.getElementById('cat-slug').value = category.slug;
       document.getElementById('cat-desc').value = category.description || '';
+      const activeSelect = document.getElementById('cat-is-active');
+      if (activeSelect) activeSelect.value = (category.is_active === false || category.is_active === 0) ? '0' : '1';
       document.getElementById('category-modal-title').textContent = `CHỈNH SỬA DANH MỤC (#${category.id})`;
       const modal = document.getElementById('admin-category-modal');
-      modal.style.display = 'flex';
+      modal.classList.add('active');
       modal.setAttribute('aria-hidden', 'false');
+      document.getElementById('cat-name')?.focus();
     };
 
     window.closeCategoryModal = function () {
       const modal = document.getElementById('admin-category-modal');
-      modal.style.display = 'none';
+      modal.classList.remove('active');
       modal.setAttribute('aria-hidden', 'true');
     };
 
@@ -3272,51 +3327,66 @@
       const name = document.getElementById('cat-name').value.trim();
       const slug = document.getElementById('cat-slug').value.trim();
       const description = document.getElementById('cat-desc').value.trim();
+      const activeSelect = document.getElementById('cat-is-active');
+      const isActive = activeSelect ? activeSelect.value === '1' : true;
 
       if (!name) {
-        alert('Vui lòng nhập tên danh mục.');
+        await Commerce.notify('Vui lòng nhập tên danh mục.');
         return;
+      }
+
+      const saveBtn = document.getElementById('btn-save-category');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
       }
 
       try {
         let res;
         if (id) {
-          res = await window.ApiClient.put(`/api/v1/categories/${id}`, { name, slug, description });
+          res = await window.ApiClient.put(`/api/v1/categories/${id}`, { name, slug, description, isActive });
         } else {
-          res = await window.ApiClient.post('/api/v1/categories', { name, slug, description });
+          res = await window.ApiClient.post('/api/v1/categories', { name, slug, description, isActive });
         }
 
         if (res.status === 'success') {
-          alert(res.message || 'Thao tác thành công!');
           window.closeCategoryModal();
-          window.loadAdminCategories();
+          await window.loadAdminCategories();
+          await Commerce.notify(res.message || 'Thao tác thành công!');
         } else {
-          alert(res.message || 'Đã có lỗi xảy ra.');
+          await Commerce.notify(res.message || 'Đã có lỗi xảy ra.');
         }
       } catch (err) {
-        alert(err.message || 'Lỗi kết nối máy chủ.');
+        await Commerce.notify(err.message || 'Lỗi kết nối máy chủ.');
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Lưu Danh Mục';
+        }
       }
     };
 
-    window.deleteCategory = async function (id, name, count) {
-      if (count > 0) {
-        alert(`Không thể xóa danh mục "${name}" vì đang có ${count} sản phẩm thuộc danh mục này! Vui lòng chuyển hoặc xóa các sản phẩm liên kết trước.`);
-        return;
-      }
-      if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn danh mục "${name}" không?`)) {
-        return;
-      }
+    window.toggleCategoryStatus = async function (id, nextActive) {
+      const category = (window.adminCategoriesData || []).find(c => Number(c.id) === Number(id));
+      const catName = AdminUI.escape(category ? category.name : '#' + id);
+      const confirmed = await Commerce.dialog(
+        nextActive ? 'Hiển thị lại danh mục' : 'Ẩn danh mục khỏi trang bán hàng',
+        `<p>Bạn có chắc muốn <strong>${nextActive ? 'hiển thị lại' : 'ẩn khỏi trang bán hàng'}</strong> danh mục <strong>${catName}</strong>?</p>` +
+        `<p>${nextActive ? 'Danh mục và sản phẩm liên quan sẽ hiển thị lại trên trang khách hàng.' : 'Khách hàng sẽ không thấy danh mục này trên trang bán hàng, dữ liệu vẫn được bảo toàn trong hệ thống.'}</p>`,
+        nextActive ? 'Hiển thị lại' : 'Xác nhận ẩn'
+      );
+      if (!confirmed) return;
 
       try {
-        const res = await window.ApiClient.delete(`/api/v1/categories/${id}`);
+        const res = await window.ApiClient.patch(`/api/v1/categories/${id}/status`, { isActive: Boolean(nextActive) });
         if (res.status === 'success') {
-          alert(res.message || 'Đã xóa danh mục thành công!');
-          window.loadAdminCategories();
+          await window.loadAdminCategories();
+          await Commerce.notify(res.message || 'Đã cập nhật trạng thái danh mục!');
         } else {
-          alert(res.message || 'Xóa danh mục thất bại.');
+          await Commerce.notify(res.message || 'Cập nhật trạng thái danh mục thất bại.');
         }
       } catch (err) {
-        alert(err.message || 'Lỗi khi xóa danh mục.');
+        await Commerce.notify(err.message || 'Lỗi khi cập nhật trạng thái danh mục.');
       }
     };
   </script>

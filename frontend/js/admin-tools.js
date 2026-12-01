@@ -150,43 +150,135 @@
     }catch(error){await Commerce.notify(error.message);}
     finally{removeBusyGuard();stockDialogOpen=false;if(trigger)trigger.disabled=false;}
   }
-  async function readImage() {
-    const file = document.getElementById('add-prod-image')?.files[0];
-    if (!file) return undefined;
-    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) throw new Error('Chỉ chọn ảnh PNG, JPEG hoặc WebP.');
-    if (file.size > 2 * 1024 * 1024 || !file.size) throw new Error('Ảnh phải có dung lượng không quá 2 MB.');
+  const MAX_PRODUCT_IMAGES = 5;
+  let selectedImages = [];
+
+  function readImageFile(file) {
+    if (!file) return Promise.resolve(undefined);
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) {
+      return Promise.reject(new Error(`Ảnh "${file.name}": Chỉ chọn PNG, JPEG hoặc WebP.`));
+    }
+    if (file.size > 2 * 1024 * 1024 || !file.size) {
+      return Promise.reject(new Error(`Ảnh "${file.name}": Dung lượng tối đa 2 MB.`));
+    }
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Không đọc được ảnh, vui lòng chọn lại.'));
+      reader.onerror = () => reject(new Error(`Không đọc được ảnh "${file.name}", vui lòng chọn lại.`));
       reader.readAsDataURL(file);
     });
   }
-  function resetImage() {
-    const preview = document.getElementById('add-prod-image-preview');
-    if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
-    const icon = document.getElementById('add-prod-image-icon');
-    if (icon) icon.hidden = false;
-    const message = document.getElementById('add-prod-image-status');
-    if (message) message.textContent = '';
+
+  async function readImage() {
+    if (selectedImages.length > 0) {
+      const thumb = selectedImages.find(img => img.isThumbnail) || selectedImages[0];
+      return thumb?.imageData;
+    }
+    const file = document.getElementById('add-prod-image')?.files[0];
+    if (!file) return undefined;
+    return readImageFile(file);
   }
+
+  function renderImageGalleryPreview() {
+    const preview = document.getElementById('add-prod-image-preview');
+    const icon = document.getElementById('add-prod-image-icon');
+    const statusEl = document.getElementById('add-prod-image-status');
+    const galleryEl = document.getElementById('add-prod-gallery-preview');
+
+    if (selectedImages.length === 0) {
+      if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+      if (icon) icon.hidden = false;
+      if (galleryEl) { galleryEl.hidden = true; galleryEl.innerHTML = ''; }
+      if (statusEl) statusEl.textContent = '';
+      return;
+    }
+
+    if (!selectedImages.some(img => img.isThumbnail)) {
+      selectedImages[0].isThumbnail = true;
+    }
+    const thumb = selectedImages.find(img => img.isThumbnail) || selectedImages[0];
+    if (preview && thumb) {
+      preview.src = thumb.imageData;
+      preview.hidden = false;
+    }
+    if (icon) icon.hidden = true;
+    if (statusEl) {
+      statusEl.textContent = `Đã chọn ${selectedImages.length}/${MAX_PRODUCT_IMAGES} ảnh (ảnh đại diện: ${thumb.name})`;
+    }
+
+    if (galleryEl) {
+      galleryEl.hidden = false;
+      galleryEl.innerHTML = selectedImages.map((img, idx) => `
+        <div class="product-gallery-item ${img.isThumbnail ? 'is-thumb' : ''}" data-idx="${idx}">
+          <img src="${img.imageData}" alt="${esc(img.name)}">
+          <div class="product-gallery-actions">
+            <button type="button" class="product-gallery-thumb-btn" data-action="thumb" data-idx="${idx}">
+              ${img.isThumbnail ? '★ Ảnh chính' : 'Đặt chính'}
+            </button>
+            <button type="button" class="product-gallery-remove-btn" data-action="remove" data-idx="${idx}" title="Xóa ảnh">&times;</button>
+          </div>
+        </div>
+      `).join('');
+
+      galleryEl.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.idx);
+          if (btn.dataset.action === 'thumb' && selectedImages[idx]) {
+            selectedImages.forEach((item, i) => { item.isThumbnail = i === idx; });
+          } else if (btn.dataset.action === 'remove') {
+            selectedImages.splice(idx, 1);
+            if (selectedImages.length && !selectedImages.some(item => item.isThumbnail)) {
+              selectedImages[0].isThumbnail = true;
+            }
+          }
+          renderImageGalleryPreview();
+        });
+      });
+    }
+  }
+
+  function resetImage() {
+    selectedImages = [];
+    const input = document.getElementById('add-prod-image');
+    if (input) input.value = '';
+    renderImageGalleryPreview();
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('add-prod-image')?.addEventListener('change', async () => {
-      resetImage();
-      const file = document.getElementById('add-prod-image').files[0];
-      try {
-        const image = await readImage();
-        if (file !== document.getElementById('add-prod-image').files[0]) return;
-        if (image) {
-          const preview = document.getElementById('add-prod-image-preview');
-          preview.src = image; preview.hidden = false;
-          document.getElementById('add-prod-image-icon').hidden = true;
-          document.getElementById('add-prod-image-status').textContent = file.name;
+    const input = document.getElementById('add-prod-image');
+    input?.addEventListener('change', async () => {
+      const files = [...(input.files || [])];
+      if (!files.length) return;
+      const statusEl = document.getElementById('add-prod-image-status');
+      const remaining = MAX_PRODUCT_IMAGES - selectedImages.length;
+      if (remaining <= 0) {
+        if (statusEl) statusEl.textContent = `Đã đủ tối đa ${MAX_PRODUCT_IMAGES} ảnh. Vui lòng xóa bớt nếu muốn đổi.`;
+        input.value = '';
+        return;
+      }
+
+      const filesToLoad = files.slice(0, remaining);
+      const errors = [];
+      for (const file of filesToLoad) {
+        try {
+          const imageData = await readImageFile(file);
+          if (imageData) {
+            selectedImages.push({
+              name: file.name,
+              imageData,
+              isThumbnail: selectedImages.length === 0
+            });
+          }
+        } catch (err) {
+          errors.push(err.message);
         }
-      } catch (error) {
-        if (file === document.getElementById('add-prod-image').files[0]) {
-          document.getElementById('add-prod-image-status').textContent = error.message;
-        }
+      }
+      input.value = '';
+      renderImageGalleryPreview();
+      if (errors.length && statusEl) {
+        statusEl.textContent = errors[0];
+      } else if (files.length > remaining && statusEl) {
+        statusEl.textContent = `Đã giữ ${MAX_PRODUCT_IMAGES} ảnh đầu tiên (tối đa ${MAX_PRODUCT_IMAGES} ảnh/sản phẩm).`;
       }
     });
   });
@@ -282,64 +374,152 @@
       sizes: ['85', '90', '95', '100', '105']
     }
   };
+  const CUSTOM_SIZE_MODES = {
+    apparel: { label: 'Trang phục (S, M, L, XL, FreeSize)', sizes: ['S', 'M', 'L', 'XL', 'FreeSize'], isBag: false, isShoe: false },
+    shoes: { label: 'Giày dép (EU 36 - 43)', sizes: ['36', '37', '38', '39', '40', '41', '42', '43'], isBag: false, isShoe: true },
+    freesize: { label: 'Phụ kiện / Nước hoa / Kính (FreeSize)', sizes: ['FreeSize'], isBag: false, isShoe: false },
+    dimensions: { label: 'Túi / Đồ da theo kích thước (Mini - Large)', dimensions: ['Mini (18cm x 12cm x 6cm)', 'Small (22cm x 15cm x 8cm)', 'Medium (28cm x 20cm x 10cm)', 'Large (36cm x 28cm x 14cm)'], isBag: true, isShoe: false }
+  };
 
-  function renderCategoryAttributes(type = 'shoes') {
+  function createVariantGroupCard(scheme, index = 0) {
+    const colorOptions = [
+      ...scheme.colors.map(c => `<option value="${esc(c)}" ${index === 0 && c === scheme.colors[0] ? 'selected' : ''}>${esc(c)}</option>`),
+      `<option value="__custom__">+ Nhập tên màu tùy chỉnh...</option>`
+    ].join('');
+
+    const bodyHtml = scheme.isBag ? `
+      <div class="admin-attribute-grid">
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:0.25rem; font-size:0.78rem;">Kích Thước (Dimension)</label>
+          <select class="variant-bag-dim" style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
+            ${scheme.dimensions.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:0.25rem; font-size:0.78rem;">Tồn Kho (Chiếc) *</label>
+          <input type="number" class="variant-bag-stock" value="${index === 0 ? 10 : 5}" min="0" required style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
+        </div>
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:0.25rem; font-size:0.78rem;">Giá Riêng (VNĐ, tùy chọn)</label>
+          <input type="number" class="variant-bag-price" placeholder="Mặc định = giá niêm yết" min="1000" step="1000" style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
+        </div>
+      </div>
+    ` : `
+      <div style="font-size:0.76rem; color:#475569; margin-bottom:0.2rem;">
+        <i class="fa-solid ${scheme.isShoe ? 'fa-shoe-prints' : 'fa-ruler-combined'}"></i>
+        ${scheme.isShoe ? 'Bảng Size Giày & Tồn Kho (EU 36 - 43)' : 'Kích Cỡ, Tồn Kho & Giá Riêng Theo Size (tùy chọn)'}
+      </div>
+      <div class="variant-size-grid">
+        ${scheme.sizes.map(s => `
+          <div class="variant-size-cell">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.35rem;">
+              <span style="font-weight:700; font-size:0.8rem;">Size ${esc(s)}</span>
+              <input type="number" class="attr-size-stock" data-size="${esc(s)}" value="${index === 0 ? (s === '43' ? 0 : 5) : 0}" min="0" aria-label="Tồn kho size ${esc(s)}" style="width:68px; padding:0.22rem 0.35rem; font-size:0.78rem; border:1px solid #ccc; border-radius:3px;">
+            </div>
+            <input type="number" class="attr-size-price" data-size="${esc(s)}" placeholder="Giá riêng (tùy chọn)" min="1000" step="1000" aria-label="Giá riêng size ${esc(s)}" style="width:100%; padding:0.22rem 0.35rem; font-size:0.73rem; border:1px solid #e2e8f0; border-radius:3px;">
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    return `
+      <div class="variant-color-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+          <div style="flex:1 1 220px; display:flex; flex-direction:column; gap:0.35rem;">
+            <label style="font-weight:700; font-size:0.8rem;">Tông Màu Biến Thể *</label>
+            <select class="variant-color-select" style="width:100%; padding:0.48rem; border:1px solid var(--border-light); border-radius:4px;">
+              ${colorOptions}
+            </select>
+            <input type="text" class="variant-color-custom" placeholder="Nhập tên màu, ví dụ: Đỏ Rượu Vang" hidden style="width:100%; padding:0.45rem; border:1px solid #b79a5d; border-radius:4px;">
+          </div>
+          <button type="button" class="btn-remove-variant-group" style="align-self:flex-start; background:#fee2e2; color:#991b1b; border:1px solid #fecaca; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.75rem; font-weight:700; cursor:pointer;" ${index === 0 ? 'hidden' : ''}>
+            <i class="fa-solid fa-trash-can"></i> Xóa màu
+          </button>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }
+
+  function wireVariantGroupEvents(container, scheme) {
+    const groupsWrap = container.querySelector('#variant-color-groups');
+    if (!groupsWrap) return;
+
+    const refreshRemoveButtons = () => {
+      const cards = [...groupsWrap.querySelectorAll('.variant-color-card')];
+      cards.forEach(card => {
+        const btn = card.querySelector('.btn-remove-variant-group');
+        if (btn) btn.hidden = cards.length <= 1;
+      });
+    };
+
+    const bindCard = card => {
+      const colorSelect = card.querySelector('.variant-color-select');
+      const colorCustom = card.querySelector('.variant-color-custom');
+      colorSelect?.addEventListener('change', () => {
+        const isCustom = colorSelect.value === '__custom__';
+        if (colorCustom) {
+          colorCustom.hidden = !isCustom;
+          colorCustom.required = isCustom;
+          if (isCustom) colorCustom.focus();
+        }
+      });
+      card.querySelector('.btn-remove-variant-group')?.addEventListener('click', () => {
+        if (groupsWrap.querySelectorAll('.variant-color-card').length <= 1) return;
+        card.remove();
+        refreshRemoveButtons();
+      });
+    };
+
+    groupsWrap.querySelectorAll('.variant-color-card').forEach(bindCard);
+    refreshRemoveButtons();
+
+    container.querySelector('#btn-add-variant-color-group')?.addEventListener('click', () => {
+      const nextIndex = groupsWrap.querySelectorAll('.variant-color-card').length;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = createVariantGroupCard(scheme, nextIndex);
+      const newCard = wrapper.firstElementChild;
+      if (newCard) {
+        groupsWrap.appendChild(newCard);
+        bindCard(newCard);
+        refreshRemoveButtons();
+      }
+    });
+  }
+
+  function renderCategoryAttributes(type = 'shoes', customMode = 'apparel') {
     const container = document.getElementById('dynamic-category-fields');
     if (!container) return;
     const category = document.getElementById('add-prod-category')?.selectedOptions[0]?.dataset.slug;
     const chooseType = category === 'giay-phu-kien';
     const categoryScheme = Object.hasOwn(CATEGORY_ATTR_SCHEMES, category) ? CATEGORY_ATTR_SCHEMES[category] : null;
+    const isCustomCategory = !chooseType && !categoryScheme;
+    const customConfig = CUSTOM_SIZE_MODES[customMode] || CUSTOM_SIZE_MODES.apparel;
     const scheme = (chooseType ? ACCESSORY_SCHEMES[type] : categoryScheme) || {
-      title: 'Thông Số Đặc Trưng Sản Phẩm',
+      title: 'Thông Số Đặc Trưng Sản Phẩm (Danh mục mới)',
       badge: 'Couture Item',
-      fits: ['Tiêu chuẩn', 'Regular Fit', 'Slim Fit'],
-      materials: ['Vải cao cấp nhập khẩu', 'Lụa thượng hạng'],
-      linings: ['Lụa lót cao cấp'],
-      colors: ['Đen Tuyền', 'Trắng Sữa', 'Navy'],
-      sizes: ['S', 'M', 'L', 'FreeSize'],
-      isBag: false,
-      isShoe: false
+      fits: ['Tiêu chuẩn Atelier', 'Regular Fit', 'Slim Fit', 'Oversized / Relaxed Fit'],
+      materials: ['Chất liệu cao cấp nhập khẩu', '100% Lụa tơ tằm tự nhiên', 'Da bò Nappa Ý', 'Cashmere & Wool thượng hạng'],
+      linings: ['Không lót', 'Lụa lót cao cấp', 'Lớp lót Da Nappa', 'Satin Silk'],
+      hardwares: ['Khóa / Khuy mạ vàng 18K', 'Khóa mạ bạc Palladium', 'Phụ kiện đồng cổ'],
+      colors: ['Đen Tuyền', 'Trắng Ngà Ivory', 'Xanh Navy', 'Nâu Camel', 'Đỏ Burgundy'],
+      sizes: customConfig.sizes || ['S', 'M', 'L', 'FreeSize'],
+      dimensions: customConfig.dimensions,
+      isBag: Boolean(customConfig.isBag),
+      isShoe: Boolean(customConfig.isShoe)
     };
-
-    let sizeSectionHtml = '';
-    if (scheme.isBag) {
-      sizeSectionHtml = `
-        <div style="background:#fff; padding:0.75rem; border:1px solid #e2e8f0; border-radius:6px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-            <label style="font-weight:700; color:var(--primary-dark);"><i class="fa-solid fa-ruler"></i> Kích Thước Túi (Dimensions)</label>
-            <span style="font-size:0.75rem; color:#16a34a; font-weight:600;"><i class="fa-solid fa-check"></i> Không áp dụng size quần áo S/M/L</span>
-          </div>
-          <select id="attr-bag-dim" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none; margin-bottom:0.6rem;">
-            ${scheme.dimensions.map(d => `<option value="${d}">${d}</option>`).join('')}
-          </select>
-          <label style="font-weight:700; display:block; margin-bottom:0.25rem;">Số Lượng Tồn Kho Ban Đầu (Chiếc) *</label>
-          <input type="number" id="attr-single-stock" value="10" min="1" required style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-        </div>
-      `;
-    } else {
-      sizeSectionHtml = `
-        <div style="background:#fff; padding:0.75rem; border:1px solid #e2e8f0; border-radius:6px;">
-          <label style="font-weight:700; display:block; margin-bottom:0.4rem; color:var(--primary-dark);">
-            <i class="fa-solid ${scheme.isShoe ? 'fa-shoe-prints' : 'fa-ruler-combined'}"></i>
-            ${scheme.isShoe ? 'Bảng Size Giày & Tồn Kho Ban Đầu (EU 36 - 42)' : 'Kích Cỡ & Số Lượng Tồn Kho Theo Size'}
-          </label>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:0.5rem;">
-            ${scheme.sizes.map(s => `
-              <div style="display:flex; align-items:center; gap:0.35rem; border:1px solid #cbd5e1; padding:0.3rem 0.5rem; border-radius:4px; background:#f8fafc;">
-                <span style="font-weight:700; font-size:0.8rem; min-width:24px;">${s}:</span>
-                <input type="number" class="attr-size-stock" data-size="${s}" value="${s === '43' ? 0 : 5}" min="0" style="width:100%; padding:0.25rem; font-size:0.8rem; border:1px solid #ccc; border-radius:3px; outline:none;">
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
 
     container.innerHTML = `
       ${chooseType ? `<div>
         <label for="attr-product-type"><strong>Loại sản phẩm</strong></label>
         <select id="attr-product-type" class="admin-attribute-select">
           ${Object.entries(ACCESSORY_SCHEMES).map(([key, subtype]) => `<option value="${key}" ${key === type ? 'selected' : ''}>${subtype.badge}</option>`).join('')}
+        </select>
+      </div>` : ''}
+      ${isCustomCategory ? `<div>
+        <label for="attr-custom-mode"><strong>Kiểu kích cỡ áp dụng cho danh mục mới</strong></label>
+        <select id="attr-custom-mode" class="admin-attribute-select">
+          ${Object.entries(CUSTOM_SIZE_MODES).map(([key, cfg]) => `<option value="${key}" ${key === customMode ? 'selected' : ''}>${cfg.label}</option>`).join('')}
         </select>
       </div>` : ''}
       <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px dashed #cbd5e1; padding-bottom:0.4rem;">
@@ -351,48 +531,54 @@
 
       <div class="admin-attribute-grid">
         <div>
-          <label style="font-weight:bold; display:block; margin-bottom:0.3rem;">Phom Dáng / Thiết Kế (Fit) *</label>
+          <label for="attr-fit" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Phom Dáng / Thiết Kế (Fit) *</label>
           <select id="attr-fit" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.fits.map(f => `<option value="${f}">${f}</option>`).join('')}
+            ${scheme.fits.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
           </select>
         </div>
         <div>
-          <label style="font-weight:bold; display:block; margin-bottom:0.3rem;">Chất Liệu Cao Cấp *</label>
+          <label for="attr-material" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Chất Liệu Cao Cấp *</label>
           <select id="attr-material" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.materials.map(m => `<option value="${m}">${m}</option>`).join('')}
+            ${scheme.materials.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
           </select>
         </div>
       </div>
 
       ${scheme.linings?.length || scheme.hardwares?.length ? `<div class="admin-attribute-grid">
         ${scheme.linings?.length ? `<div>
-          <label style="font-weight:bold; display:block; margin-bottom:0.3rem;">Lớp Lót (Lining)</label>
+          <label for="attr-lining" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Lớp Lót (Lining)</label>
           <select id="attr-lining" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.linings.map(l => `<option value="${l}">${l}</option>`).join('')}
+            ${scheme.linings.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
           </select>
         </div>` : ''}
         ${scheme.hardwares?.length ? `<div>
           <label for="attr-hardware" style="font-weight:bold; display:block; margin-bottom:0.3rem;">${type === 'jewelry' && chooseType ? 'Chi tiết kim loại' : 'Khóa / Chi Tiết'}</label>
           <select id="attr-hardware" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
             <option value="">Không áp dụng</option>
-            ${scheme.hardwares.map(h => `<option value="${h}">${h}</option>`).join('')}
+            ${scheme.hardwares.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}
           </select>
         </div>` : ''}
       </div>` : ''}
 
-      <div>
-        <label style="font-weight:bold; display:block; margin-bottom:0.3rem;">Tông Màu Sản Phẩm *</label>
-        <select id="attr-color" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-          ${scheme.colors.map(c => `<option value="${c}">${c}</option>`).join('')}
-        </select>
+      <div id="variant-color-groups" style="display:flex; flex-direction:column; gap:0.75rem;">
+        ${createVariantGroupCard(scheme, 0)}
       </div>
 
-      ${sizeSectionHtml}
+      <div>
+        <button type="button" id="btn-add-variant-color-group" style="background:#fff; color:var(--primary-dark); border:1px dashed #b79a5d; border-radius:6px; padding:0.5rem 0.9rem; font-size:0.8rem; font-weight:700; cursor:pointer;">
+          <i class="fa-solid fa-plus"></i> Thêm Biến Thể Màu / Kích Thước Khác
+        </button>
+      </div>
     `;
     container.querySelector('#attr-product-type')?.addEventListener('change', event => {
-      renderCategoryAttributes(event.target.value);
+      renderCategoryAttributes(event.target.value, customMode);
       container.querySelector('#attr-product-type')?.focus();
     });
+    container.querySelector('#attr-custom-mode')?.addEventListener('change', event => {
+      renderCategoryAttributes(type, event.target.value);
+      container.querySelector('#attr-custom-mode')?.focus();
+    });
+    wireVariantGroupEvents(container, scheme);
   }
 
   // Khởi tạo và lắng nghe thay đổi danh mục
@@ -414,46 +600,112 @@
     const label = button.innerHTML;
     form.dataset.submitting = '1'; button.disabled = true;
     try {
+      const name = document.getElementById('add-prod-name').value.trim();
       const categoryId = document.getElementById('add-prod-category').value;
+      const basePriceRaw = document.getElementById('add-prod-price').value;
+      const costPriceRaw = document.getElementById('add-prod-cost-price')?.value;
+      const tag = document.getElementById('add-prod-tag')?.value || '';
+      const basePrice = Number(basePriceRaw);
+      if (!Number.isFinite(basePrice) || basePrice <= 0) {
+        throw new Error('Giá bán niêm yết phải lớn hơn 0.');
+      }
+      let costPrice;
+      if (costPriceRaw !== undefined && costPriceRaw !== null && String(costPriceRaw).trim() !== '') {
+        costPrice = Number(costPriceRaw);
+        if (!Number.isFinite(costPrice) || costPrice < 0) {
+          throw new Error('Giá vốn chế tác phải là số không âm.');
+        }
+      }
+
       const fit = document.getElementById('attr-fit')?.value || 'European Tailored Fit';
       const material = document.getElementById('attr-material')?.value || '100% Cashmere';
       const lining = document.getElementById('attr-lining')?.value || '';
       const hardware = document.getElementById('attr-hardware')?.value || '';
-      const color = document.getElementById('attr-color')?.value || 'Đen Tuyền';
       const origin = document.getElementById('add-prod-origin')?.value.trim() || 'Atelier AURALIÈ Đồng Khởi';
 
       const variants = [];
-      const bagDimensions = form.querySelector('#attr-bag-dim');
-      if (bagDimensions) {
-        const stock = Number(document.getElementById('attr-single-stock')?.value) || 10;
-        const dim = bagDimensions.value;
-        variants.push({ size: 'FreeSize', color: `${color} (${dim})`, stock });
-      } else {
-        const sizeInputs = document.querySelectorAll('.attr-size-stock');
-        sizeInputs.forEach(inp => {
-          const qty = Number(inp.value) || 0;
-          if (qty > 0) {
-            variants.push({ size: inp.dataset.size, color, stock: qty });
+      const seenVariantKeys = new Set();
+      const cards = [...form.querySelectorAll('.variant-color-card')];
+      for (const card of cards) {
+        const selectVal = card.querySelector('.variant-color-select')?.value;
+        const customVal = card.querySelector('.variant-color-custom')?.value.trim();
+        const cardColor = selectVal === '__custom__' ? customVal : (selectVal || 'Đen Tuyền');
+        if (!cardColor) {
+          throw new Error('Vui lòng nhập tên màu tùy chỉnh hoặc chọn màu có sẵn.');
+        }
+
+        const bagDim = card.querySelector('.variant-bag-dim');
+        if (bagDim) {
+          const stock = Number(card.querySelector('.variant-bag-stock')?.value ?? 0);
+          if (!Number.isInteger(stock) || stock < 0) {
+            throw new Error('Số lượng tồn kho túi phải là số nguyên không âm.');
           }
-        });
-        if (variants.length === 0) {
-          throw new Error('Nhập tồn kho lớn hơn 0 cho ít nhất một kích cỡ.');
+          const rawPrice = card.querySelector('.variant-bag-price')?.value;
+          const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? Number(rawPrice) : undefined;
+          if (variantPrice !== undefined && (!Number.isFinite(variantPrice) || variantPrice <= 0)) {
+            throw new Error('Giá riêng của biến thể túi phải lớn hơn 0.');
+          }
+          if (stock > 0) {
+            const resolvedColor = `${cardColor} (${bagDim.value})`;
+            const key = `FreeSize::${resolvedColor.toLowerCase()}`;
+            if (seenVariantKeys.has(key)) {
+              throw new Error(`Biến thể màu & kích thước "${resolvedColor}" đang bị trùng lặp.`);
+            }
+            seenVariantKeys.add(key);
+            variants.push({ size: 'FreeSize', color: resolvedColor, stock, ...(variantPrice ? { variantPrice } : {}) });
+          }
+        } else {
+          const sizeInputs = [...card.querySelectorAll('.attr-size-stock')];
+          for (const inp of sizeInputs) {
+            const qty = Number(inp.value ?? 0);
+            if (!Number.isInteger(qty) || qty < 0) {
+              throw new Error(`Tồn kho size ${inp.dataset.size} phải là số nguyên không âm.`);
+            }
+            if (qty > 0) {
+              const sizeName = inp.dataset.size;
+              const priceInp = card.querySelector(`.attr-size-price[data-size="${CSS.escape(sizeName)}"]`);
+              const rawPrice = priceInp?.value;
+              const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? Number(rawPrice) : undefined;
+              if (variantPrice !== undefined && (!Number.isFinite(variantPrice) || variantPrice <= 0)) {
+                throw new Error(`Giá riêng cho size ${sizeName} (${cardColor}) phải lớn hơn 0.`);
+              }
+              const key = `${sizeName}::${cardColor.toLowerCase()}`;
+              if (seenVariantKeys.has(key)) {
+                throw new Error(`Biến thể "${cardColor} - Size ${sizeName}" đang bị trùng lặp.`);
+              }
+              seenVariantKeys.add(key);
+              variants.push({ size: sizeName, color: cardColor, stock: qty, ...(variantPrice ? { variantPrice } : {}) });
+            }
+          }
         }
       }
 
+      if (variants.length === 0) {
+        throw new Error('Nhập tồn kho lớn hơn 0 cho ít nhất một biến thể màu / kích cỡ.');
+      }
+
+      const primaryColor = variants[0]?.color || 'Đen Tuyền';
+      const imagesPayload = selectedImages.length > 0
+        ? selectedImages.map(img => ({ imageData: img.imageData, isThumbnail: img.isThumbnail }))
+        : undefined;
+      const singleImageData = imagesPayload ? undefined : await readImage();
+
       const data = {
-        name: document.getElementById('add-prod-name').value.trim(),
+        name,
         categoryId: Number(categoryId),
-        basePrice: document.getElementById('add-prod-price').value,
+        basePrice,
+        ...(costPrice !== undefined ? { costPrice } : {}),
+        ...(tag ? { tag } : {}),
         origin,
         material,
         fit,
         lining,
         hardware,
         variants,
-        color,
+        color: primaryColor,
         description: document.getElementById('add-prod-desc').value.trim(),
-        imageData: await readImage()
+        ...(imagesPayload ? { images: imagesPayload } : {}),
+        ...(singleImageData ? { imageData: singleImageData } : {})
       };
 
       await Commerce.request('/api/v1/products', { method: 'POST', body: JSON.stringify(data) });
@@ -463,7 +715,7 @@
       resetImage();
       window.loadAdminProducts();
       window.refreshAdminStats?.();
-      await Commerce.notify('Đã thêm thiết kế mới thành công với đầy đủ thuộc tính thực tế và tồn kho!');
+      await Commerce.notify('Đã thêm thiết kế mới thành công với đầy đủ thuộc tính, hình ảnh và biến thể vào cơ sở dữ liệu!');
     } catch (error) {
       await Commerce.notify(error.message);
     }

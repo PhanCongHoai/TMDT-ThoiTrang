@@ -1017,8 +1017,14 @@
         }
       };
 
-      window.clearAllWishlist = function() {
-        if (wishlistData.length && confirm('Xóa toàn bộ sản phẩm khỏi danh sách yêu thích?')) {
+      window.clearAllWishlist = async function() {
+        if (!wishlistData.length) return;
+        const confirmed = await Commerce.dialog(
+          'Xác nhận xóa danh sách yêu thích',
+          '<p>Bạn có chắc muốn xóa toàn bộ sản phẩm khỏi danh sách yêu thích?</p>',
+          'Xác nhận xóa'
+        );
+        if (confirmed) {
           return deleteWishlistItems(wishlistData.map(item => item.id));
         }
       };

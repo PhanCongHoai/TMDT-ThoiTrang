@@ -2,10 +2,17 @@ const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/env');
 const ApiResponse = require('../utils/response');
 const { query } = require('../config/db');
+const { passwordFingerprint } = require('../modules/auth/password-reset');
 
 async function activeUser(decoded) {
-  const result = await query('SELECT r.role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = @id', { id: Number(decoded.id) });
-  return result.recordset.length ? { ...decoded, role: result.recordset[0].role_name || 'CUSTOMER' } : null;
+  const result = await query(
+    'SELECT u.password_hash, r.role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = @id',
+    { id: Number(decoded.id) }
+  );
+  const row = result.recordset[0];
+  if (!row) return null;
+  if (decoded.pwv && decoded.pwv !== passwordFingerprint(row.password_hash)) return null;
+  return { ...decoded, role: row.role_name || 'CUSTOMER' };
 }
 
 /**

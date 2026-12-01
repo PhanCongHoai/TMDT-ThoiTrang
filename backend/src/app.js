@@ -25,6 +25,7 @@ const analyticsRoutes = require('./modules/analytics/analytics.routes');
 const recommendationRoutes = require('./modules/recommendations/recommendations.routes');
 
 const app = express();
+app.set('trust proxy', process.env.TRUST_PROXY ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY) : 'loopback');
 
 // ====================================================================
 // GLOBAL SECURITY & PARSING MIDDLEWARES
@@ -52,7 +53,7 @@ app.use(cors({
   credentials: true
 }));
 
-app.use('/api/v1/products', express.json({ limit: '4mb' }));
+app.use('/api/v1/products', express.json({ limit: '16mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(globalLimiter);

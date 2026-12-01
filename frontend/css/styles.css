@@ -1,23 +1,24 @@
 /* Google Fonts Import */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 
 :root {
   --primary-dark: #121212;
   --secondary-dark: #1e1e1e;
   --accent-gold: #c9a24d;
   --accent-light-gold: #e6ca65;
-  --bg-light: #faf8f5;
+  --bg-light: #f3f1ed;
   --bg-card: #ffffff;
   --text-main: #1a1a1a;
   --text-muted: #6e6e73;
-  --border-light: #e5e0d8;
+  --border-light: #e2ddd4;
   --border-dark: #333333;
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 20px;
   --shadow-subtle: 0 10px 30px rgba(0, 0, 0, 0.05);
   --shadow-hover: 0 20px 40px rgba(0, 0, 0, 0.12);
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-logo: 'Cormorant Garamond', Georgia, serif;
+  --font-serif: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -105,7 +106,7 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 }
 
 .d-logo {
-  font-family: var(--font-serif);
+  font-family: var(--font-logo);
   font-size: 2rem;
   font-weight: 700;
   letter-spacing: 4px;
@@ -381,11 +382,11 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 
 .d-hero-title {
   font-family: var(--font-serif);
-  font-size: 3.8rem;
-  line-height: 1.1;
-  font-weight: 700;
+  font-size: 3.2rem;
+  line-height: 1.15;
+  font-weight: 600;
   margin-bottom: 1.25rem;
-  letter-spacing: 1px;
+  letter-spacing: -0.02em;
 }
 
 .d-hero-subtitle {
@@ -677,9 +678,10 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 
 .content-title {
   font-family: var(--font-serif);
-  font-size: 2.2rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 .content-subtitle {
@@ -854,8 +856,10 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 
 .card-title {
   font-family: var(--font-serif);
-  font-size: 1.35rem;
+  font-size: 1.08rem;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.38;
   margin: 0.25rem 0 0.75rem;
   color: var(--primary-dark);
 }
@@ -916,7 +920,7 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 }
 
 .footer-brand h2 {
-  font-family: var(--font-serif);
+  font-family: var(--font-logo);
   font-size: 2.2rem;
   letter-spacing: 4px;
   color: #ffffff;
@@ -1691,8 +1695,9 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
 /* SECTION TITLE & PAGE SECTION RESPONSIVE UTILITIES */
 .section-title {
   font-family: var(--font-serif);
-  font-size: 2.5rem;
-  font-weight: 700;
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.25;
   margin: 0.5rem 0 1.25rem;
   color: var(--primary-dark);
@@ -3197,7 +3202,7 @@ h1, h2, h3, h4, h5, h6, .section-title, .d-hero-title, .widget-title {
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
     padding: 1.5rem 1rem;
-    background: #faf8f5;
+    background: var(--bg-light);
   }
 
   .feature-card {
@@ -4567,15 +4572,38 @@ html:not(.has-wishlist-count) a[href="wishlist.html"] :is(.badge-count, .dropdow
 }
 
 /* ============================================================== */
-/* HYBRID RECOMMENDATION SECTION STYLES (6 SẢN PHẨM / 2 HÀNG) */
+/* HYBRID RECOMMENDATION SECTION STYLES (4 SẢN PHẨM / 1 HÀNG) */
 /* ============================================================== */
-#recommended-products-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2rem;
+.recommendation-section {
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 3rem 4rem 0.5rem;
 }
 
-@media (max-width: 1024px) {
+.recommendation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+#recommended-products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.75rem;
+}
+
+#recommended-products-grid .fashion-card {
+  max-width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .recommendation-section {
+    padding: 2.5rem 2rem 0.5rem;
+  }
   #recommended-products-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 1.5rem;
@@ -4583,6 +4611,9 @@ html:not(.has-wishlist-count) a[href="wishlist.html"] :is(.badge-count, .dropdow
 }
 
 @media (max-width: 640px) {
+  .recommendation-section {
+    padding: 2rem 1.25rem 0.5rem;
+  }
   #recommended-products-grid {
     grid-template-columns: 1fr;
     gap: 1.25rem;
@@ -4914,4 +4945,33 @@ html:not(.has-wishlist-count) a[href="wishlist.html"] :is(.badge-count, .dropdow
   color: var(--text-muted);
   font-style: italic;
   padding: 0.5rem 0;
+}
+
+/* Centered 3-article Editorial Journal grid */
+#home-journal-grid.product-grid-3col,
+.journal-grid-3col.product-grid-3col {
+  grid-template-columns: repeat(3, minmax(0, 380px));
+  justify-content: center;
+  justify-items: center;
+  gap: 2rem;
+  margin: 0 auto;
+}
+
+@media (max-width: 992px) {
+  #home-journal-grid.product-grid-3col,
+  .journal-grid-3col.product-grid-3col {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 380px));
+    justify-content: center;
+    justify-items: center;
+  }
+}
+
+@media (max-width: 768px) {
+  #home-journal-grid.product-grid-3col,
+  .journal-grid-3col.product-grid-3col {
+    grid-template-columns: minmax(0, 380px);
+    justify-content: center;
+    justify-items: center;
+    gap: 1.5rem;
+  }
 }
