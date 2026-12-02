@@ -3,6 +3,7 @@ const router = express.Router();
 const { query } = require('../../config/db');
 const { verifyToken, requireAdmin } = require('../../middlewares/auth.middleware');
 const ApiResponse = require('../../utils/response');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
 // POST Contact / Appointment Booking
 router.post('/contact', async (req, res, next) => {
@@ -35,9 +36,16 @@ router.post('/contact', async (req, res, next) => {
 // GET All Contact Inquiries (Admin)
 router.get('/admin/inquiries', verifyToken, requireAdmin, async (req, res, next) => {
   try {
-    const result = await query('SELECT * FROM contact_inquiries ORDER BY created_at DESC');
+    const pg = parsePagination(req.query, 10, 100);
+    const countRes = await query('SELECT COUNT(*) AS total FROM contact_inquiries');
+    const total = Number(countRes.recordset[0]?.total || 0);
+    const result = await query(
+      'SELECT * FROM contact_inquiries ORDER BY created_at DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY',
+      { offset: pg.offset, limit: pg.limit }
+    );
     return ApiResponse.success(res, result.recordset, 'Lấy danh sách yêu cầu tư vấn thành công', 200, {
-      total: result.recordset.length
+      total,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     });
   } catch (err) {
     next(err);
@@ -72,9 +80,16 @@ router.post('/newsletter/subscribe', async (req, res, next) => {
 // GET All Subscribers (Admin)
 router.get('/admin/newsletter-subscribers', verifyToken, requireAdmin, async (req, res, next) => {
   try {
-    const result = await query('SELECT * FROM newsletter_subscribers ORDER BY subscribed_at DESC');
+    const pg = parsePagination(req.query, 10, 100);
+    const countRes = await query('SELECT COUNT(*) AS total FROM newsletter_subscribers');
+    const total = Number(countRes.recordset[0]?.total || 0);
+    const result = await query(
+      'SELECT * FROM newsletter_subscribers ORDER BY subscribed_at DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY',
+      { offset: pg.offset, limit: pg.limit }
+    );
     return ApiResponse.success(res, result.recordset, 'Lấy danh sách đăng ký nhận tin thành công', 200, {
-      total: result.recordset.length
+      total,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     });
   } catch (err) {
     next(err);

@@ -5,6 +5,7 @@ const {
   MAX_BATCH_SIZE
 } = require('./tracking.constants');
 const TrackingRepository = require('./tracking.repository');
+const { emitBehaviorEvent, emitSessionUpdate } = require('../analytics/analytics.events');
 
 function sanitizeProperties(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -94,6 +95,17 @@ class TrackingService {
       await TrackingRepository.linkAnonymousToUser(String(anonymous_id).slice(0, 100), user.id);
     }
 
+    if (user?.role !== 'ADMIN' && !String(landing_page || '').includes('admin.html')) {
+      emitSessionUpdate({
+        session_id: String(session_id).slice(0, 100),
+        user_id: user ? user.id : null,
+        user_name: user ? user.fullName : null,
+        landing_page: landing_page || '/',
+        device_type: device_type || null,
+        browser: browser || null
+      });
+    }
+
     return { session_id };
   }
 
@@ -109,6 +121,13 @@ class TrackingService {
       userId: user ? user.id : null,
       ended: Boolean(ended)
     });
+    if (user?.role !== 'ADMIN') {
+      emitSessionUpdate({
+        session_id: String(session_id).slice(0, 100),
+        user_id: user ? user.id : null,
+        ended: Boolean(ended)
+      });
+    }
     return { updated: true };
   }
 
@@ -172,6 +191,26 @@ class TrackingService {
     }
 
     const result = await TrackingRepository.insertEventsBatch(validEvents);
+    if (user?.role !== 'ADMIN' && result.inserted > 0) {
+      for (const evt of validEvents) {
+        if (!String(evt.pageUrl || '').includes('admin.html')) {
+          emitBehaviorEvent({
+            event_id: evt.eventId,
+            event_name: evt.eventName,
+            user_id: evt.userId,
+            user_name: user?.fullName || null,
+            anonymous_id: evt.anonymousId,
+            session_id: evt.sessionId,
+            product_id: evt.productId,
+            page_url: evt.pageUrl,
+            device_type: evt.deviceType,
+            browser: evt.browser,
+            event_properties: evt.eventProperties,
+            event_timestamp: evt.eventTimestamp instanceof Date ? evt.eventTimestamp.toISOString() : new Date().toISOString()
+          });
+        }
+      }
+    }
     return {
       accepted: validEvents.length,
       rejected,

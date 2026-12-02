@@ -96,6 +96,7 @@ class RecommendationService {
           ) img ON p.id = img.product_id AND img.rn = 1
           LEFT JOIN product_reviews r ON p.id = r.product_id
           WHERE p.is_active = 1
+            AND COALESCE(c.is_active, 1) = 1
             AND p.id NOT IN (${excludeListStr})
             AND COALESCE(stock.stock_quantity, 0) > 0
           GROUP BY 
@@ -152,6 +153,7 @@ class RecommendationService {
         ) img ON p.id = img.product_id AND img.rn = 1
         LEFT JOIN product_reviews r ON p.id = r.product_id
         WHERE p.is_active = 1
+          AND COALESCE(c.is_active, 1) = 1
           AND COALESCE(stock.stock_quantity, 0) > 0
           ${excludeClause}
         GROUP BY 

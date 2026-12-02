@@ -8,8 +8,7 @@
 --               không làm mất dữ liệu hiện có.
 -- ====================================================================
 
-USE AURALIE_FashionDB;
-GO
+-- Áp dụng trên database đã chọn trong kết nối SQL Server.
 
 -- 1. Bổ sung các cột snapshot nếu chưa tồn tại
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('order_items') AND name = 'product_name')

@@ -15,14 +15,26 @@ class TrackingRepository {
   }
 
   static async hasAnalyticsConsent(anonymousId, userId = null) {
+    if (userId) {
+      const res = await query(`
+        SELECT TOP 1 consent_status
+        FROM tracking_consents
+        WHERE consent_type = 'ANALYTICS'
+          AND (user_id = @userId OR (user_id IS NULL AND anonymous_id = @anonymousId))
+        ORDER BY CASE WHEN user_id = @userId THEN 0 ELSE 1 END, consent_timestamp DESC
+      `, { anonymousId, userId });
+      if (!res.recordset.length) return true;
+      return res.recordset[0].consent_status !== 'DENIED';
+    }
     const res = await query(`
       SELECT TOP 1 consent_status
       FROM tracking_consents
       WHERE consent_type = 'ANALYTICS'
-        AND (anonymous_id = @anonymousId OR (@userId IS NOT NULL AND user_id = @userId))
+        AND user_id IS NULL
+        AND anonymous_id = @anonymousId
       ORDER BY consent_timestamp DESC
-    `, { anonymousId, userId: userId || null });
-    if (!res.recordset.length) return true; // Mặc định cho phép cho đến khi user chọn từ chối (opt-out), trừ khi user DENIED
+    `, { anonymousId });
+    if (!res.recordset.length) return true;
     return res.recordset[0].consent_status !== 'DENIED';
   }
 
@@ -112,19 +124,27 @@ class TrackingRepository {
         sessReq.input('deviceType', sql.NVarChar(30), evt.deviceType || null);
         sessReq.input('browser', sql.NVarChar(50), evt.browser || null);
         sessReq.input('os', sql.NVarChar(50), evt.operatingSystem || null);
-        await sessReq.query(`
+        const sessUpsert = await sessReq.query(`
           IF NOT EXISTS (SELECT 1 FROM user_sessions WHERE session_id = @sessionId)
           BEGIN
             INSERT INTO user_sessions (session_id, user_id, anonymous_id, device_type, browser, operating_system)
-            VALUES (@sessionId, @userId, @anonymousId, @deviceType, @browser, @os)
+            VALUES (@sessionId, @userId, @anonymousId, @deviceType, @browser, @os);
+            SELECT @userId AS resolved_user_id;
+          END
+          ELSE
+          BEGIN
+            IF @userId IS NOT NULL
+              UPDATE user_sessions SET user_id = COALESCE(user_id, @userId), last_activity_at = SYSUTCDATETIME() WHERE session_id = @sessionId;
+            SELECT COALESCE(@userId, user_id) AS resolved_user_id FROM user_sessions WHERE session_id = @sessionId;
           END
         `);
+        const resolvedUserId = sessUpsert.recordset[0]?.resolved_user_id || evt.userId || null;
 
         // Chèn user_events với kiểm tra trùng lặp event_id
         const evReq = new sql.Request(transaction);
         evReq.input('eventId', sql.NVarChar(100), evt.eventId);
         evReq.input('eventName', sql.NVarChar(80), evt.eventName);
-        evReq.input('userId', sql.Int, evt.userId || null);
+        evReq.input('userId', sql.Int, resolvedUserId);
         evReq.input('anonymousId', sql.NVarChar(100), evt.anonymousId);
         evReq.input('sessionId', sql.NVarChar(100), evt.sessionId);
         evReq.input('productId', sql.Int, evt.productId || null);
@@ -160,7 +180,7 @@ class TrackingRepository {
           if (evt.eventName === 'search' || evt.eventName === 'search_no_result' || evt.eventName === 'search_result_click') {
             const props = evt.eventProperties || {};
             const sReq = new sql.Request(transaction);
-            sReq.input('userId', sql.Int, evt.userId || null);
+            sReq.input('userId', sql.Int, resolvedUserId);
             sReq.input('anonymousId', sql.NVarChar(100), evt.anonymousId);
             sReq.input('sessionId', sql.NVarChar(100), evt.sessionId);
             sReq.input('keyword', sql.NVarChar(255), String(props.keyword || '').slice(0, 255));
@@ -177,7 +197,7 @@ class TrackingRepository {
           if (evt.productId && ['product_view', 'product_click', 'product_variant_select', 'add_to_cart', 'wishlist_add', 'product_share'].includes(evt.eventName)) {
             const props = evt.eventProperties || {};
             const pReq = new sql.Request(transaction);
-            pReq.input('userId', sql.Int, evt.userId || null);
+            pReq.input('userId', sql.Int, resolvedUserId);
             pReq.input('anonymousId', sql.NVarChar(100), evt.anonymousId);
             pReq.input('sessionId', sql.NVarChar(100), evt.sessionId);
             pReq.input('productId', sql.Int, evt.productId);

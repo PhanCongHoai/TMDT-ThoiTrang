@@ -23,11 +23,11 @@ export const EventQueue = {
     }
   },
 
-  enqueue(event) {
+  enqueue(event, immediate = false) {
     const queue = this.load();
     queue.push(event);
     this.save(queue);
-    if (queue.length >= 10) {
+    if (immediate || queue.length >= 10) {
       this.flush();
     }
   },
@@ -50,17 +50,38 @@ export const EventQueue = {
 
     const batch = queue.slice(0, MAX_BATCH);
     const remaining = queue.slice(MAX_BATCH);
+    const token = sessionStorage.getItem('auralie_token');
 
-    if (useBeacon && navigator.sendBeacon) {
-      const blob = new Blob([JSON.stringify({ events: batch })], { type: 'application/json' });
-      const ok = navigator.sendBeacon('/api/tracking/events/batch', blob);
-      if (ok) this.save(remaining);
-      return;
+    if (useBeacon) {
+      if (token) {
+        try {
+          fetch('/api/tracking/events/batch', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ events: batch }),
+            keepalive: true
+          }).then(res => {
+            if (res.ok) this.save(remaining);
+          }).catch(() => {});
+          this.save(remaining);
+          return;
+        } catch {
+          // Fallback sang sendBeacon nếu fetch keepalive không khả dụng
+        }
+      }
+      if (navigator.sendBeacon) {
+        const blob = new Blob([JSON.stringify({ events: batch })], { type: 'application/json' });
+        const ok = navigator.sendBeacon('/api/tracking/events/batch', blob);
+        if (ok) this.save(remaining);
+        return;
+      }
     }
 
     this._flushing = true;
     try {
-      const token = sessionStorage.getItem('auralie_token');
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 

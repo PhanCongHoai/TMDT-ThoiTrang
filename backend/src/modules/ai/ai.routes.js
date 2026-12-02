@@ -1,39 +1,69 @@
 const express = require('express');
 const router = express.Router();
 const ApiResponse = require('../../utils/response');
+const { optionalAuth } = require('../../middlewares/auth.middleware');
+const AiChatService = require('./ai.service');
 
-router.post('/chat', async (req, res, next) => {
+router.post('/chat', optionalAuth, async (req, res, next) => {
   try {
-    const { sessionCode, message } = req.body;
-    const userMsg = (message || '').toLowerCase();
+    const { sessionCode, message, imageData, channel } = req.body || {};
+    const result = await AiChatService.handleChat({
+      sessionCode,
+      message,
+      imageData,
+      channel,
+      userId: req.user?.id || null
+    });
+    return ApiResponse.success(res, result, 'Phản hồi tư vấn AI thành công');
+  } catch (err) {
+    next(err);
+  }
+});
 
-    let botReply = 'Cảm ơn Quý khách! Chuyên viên tư vấn phong cách AURALIÈ đã ghi nhận yêu cầu và sẽ hỗ trợ ngay.';
-    let intent = 'GENERAL_QUERY';
-    let recommendedProduct = null;
+router.get('/chat/sessions', optionalAuth, async (req, res, next) => {
+  try {
+    const codes = typeof req.query.codes === 'string'
+      ? req.query.codes.split(',').map(s => s.trim()).filter(Boolean)
+      : [];
+    const { items, pagination } = await AiChatService.listSessions({
+      userId: req.user?.id || null,
+      sessionCodes: codes,
+      page: req.query.page,
+      limit: req.query.limit,
+      returnMeta: true
+    });
+    return ApiResponse.success(res, items, 'Lấy danh sách lịch sử trò chuyện AI thành công', 200, {
+      total: pagination.total,
+      pagination
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
-    if (userMsg.includes('tiệc') || userMsg.includes('phối đồ') || userMsg.includes('mặc gì')) {
-      intent = 'RECOMMEND_OUTFIT';
-      botReply = 'Gợi ý Stylist AURALIÈ: Sự kết hợp giữa Minimalist Silk Trench Dress và Túi Xách Heritage Tan sẽ nâng tầm thần thái quyến rũ.';
-      recommendedProduct = { id: 5, name: "Minimalist Silk Trench Dress", price: 18900000, img: "assets/card_2.jpg" };
-    } else if (userMsg.includes('hot') || userMsg.includes('bán chạy') || userMsg.includes('túi')) {
-      intent = 'BESTSELLER_QUERY';
-      botReply = 'Sản phẩm Best-Seller tháng này: Túi xách da bê Heritage Tan chế tác thủ công mạ vàng 18K.';
-      recommendedProduct = { id: 13, name: "Heritage Tan Leather Handbag", price: 24000000, img: "assets/card_4.jpg" };
-    } else if (userMsg.includes('size') || userMsg.includes('kích thước')) {
-      intent = 'SIZE_GUIDE';
-      botReply = 'Bảng Size Chuẩn Châu Âu AURALIÈ: Size S (42-50kg), Size M (51-59kg), Size L (60-68kg).';
-    } else if (userMsg.includes('giảm giá') || userMsg.includes('mã') || userMsg.includes('vip')) {
-      intent = 'COUPON_REQUEST';
-      botReply = 'Mã ưu đãi VIP hôm nay: AURALIE2026 (Giảm 20% cho đơn từ 10tr).';
-    }
+router.get('/chat/history', optionalAuth, async (req, res, next) => {
+  try {
+    const history = await AiChatService.getHistory({
+      sessionCode: req.query.sessionCode,
+      userId: req.user?.id || null,
+      includeClosed: req.query.includeClosed === '1'
+    });
+    return ApiResponse.success(res, history, 'Lấy lịch sử trò chuyện AI thành công');
+  } catch (err) {
+    next(err);
+  }
+});
 
-    return ApiResponse.success(res, {
-      sessionCode: sessionCode || 'SESS-AI-' + Date.now(),
-      intent,
-      reply: botReply,
-      recommendedProduct,
-      timestamp: new Date().toISOString()
-    }, 'Phản hồi tư vấn AI thành công');
+router.delete('/chat/history', optionalAuth, async (req, res, next) => {
+  try {
+    const sessionCode = req.query.sessionCode || req.body?.sessionCode;
+    const permanent = req.query.permanent === '1' || req.body?.permanent === true;
+    await AiChatService.clearSession({
+      sessionCode,
+      userId: req.user?.id || null,
+      permanent
+    });
+    return ApiResponse.success(res, null, permanent ? 'Đã xóa cuộc trò chuyện.' : 'Đã làm mới phiên trò chuyện AI.');
   } catch (err) {
     next(err);
   }
@@ -55,4 +85,3 @@ router.post('/search-image', (req, res) => {
 });
 
 module.exports = router;
-

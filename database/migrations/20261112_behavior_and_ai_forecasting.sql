@@ -5,8 +5,7 @@
 -- Tính an toàn: Non-destructive, idempotent (IF NOT EXISTS), không sửa/xóa dữ liệu cũ
 -- ====================================================================
 
-USE AURALIE_FashionDB;
-GO
+-- Áp dụng trên database đã chọn trong kết nối SQL Server.
 
 -- 1. Quản lý đồng ý theo dõi (Tracking Consents - Bảo mật & Quyền riêng tư)
 IF OBJECT_ID('tracking_consents', 'U') IS NULL

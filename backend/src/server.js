@@ -4,6 +4,7 @@ const { poolPromise } = require('./config/db');
 const logger = require('./utils/logger');
 const { startExpiredOrdersCron } = require('./jobs/expiredOrders.job');
 const { startMLLifecycleCron } = require('./jobs/mlLifecycle.job');
+const AnalyticsService = require('./modules/analytics/analytics.service');
 
 // Kiểm tra kết nối CSDL và lắng nghe port
 poolPromise
@@ -16,6 +17,13 @@ poolPromise
       startExpiredOrdersCron(60000);
       // Bắt đầu Scheduler vòng đời dữ liệu & mô hình AI (6 giờ/lần)
       startMLLifecycleCron(6 * 60 * 60 * 1000);
+      // Đồng bộ tổng hợp hành vi ngày (ProductDailyMetrics & user_behavior_daily) mỗi 15 phút
+      setTimeout(() => {
+        AnalyticsService.runDailyAggregation().catch(err => logger.warn(`[Analytics Cron] ${err.message}`));
+      }, 10000);
+      setInterval(() => {
+        AnalyticsService.runDailyAggregation().catch(err => logger.warn(`[Analytics Cron] ${err.message}`));
+      }, 15 * 60 * 1000).unref();
     });
   })
   .catch((err) => {

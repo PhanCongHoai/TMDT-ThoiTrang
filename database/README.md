@@ -1,12 +1,14 @@
 # HƯỚNG DẪN CƠ SỞ DỮ LIỆU SQL SERVER - AURALIÈ HAUTE COUTURE
 
-Hệ thống cơ sở dữ liệu đã được khởi tạo và nạp toàn bộ dữ liệu mẫu vào Microsoft SQL Server trên máy cục bộ của bạn.
+Database của đồ án là `AURALIE_FashionDB`. Backend và AI cùng dùng database này. Xem [hướng dẫn khởi chạy](../docs/LOCAL_STARTUP.md) để cấu hình kết nối.
+
+Các mục bên dưới ghi lại cấu trúc và dữ liệu của bộ mẫu cũ. Script khởi tạo lưu bộ mẫu này vào database riêng `AURALIE_FashionDB_LegacySample`.
 
 ---
 
 ### 1. Thông Tin Kết Nối SQL Server
 - **Server Name:** `localhost` hoặc `.` hoặc `(local)`
-- **Database Name:** `AURALIE_FashionDB`
+- **Database Name:** `AURALIE_FashionDB_LegacySample`
 - **Authentication:** Windows Authentication (hoặc `sa` nếu đã bật SQL Server Authentication)
 - **Collation:** `Vietnamese_CI_AS` (Hỗ trợ tiếng Việt có dấu chuẩn Unicode `N''`)
 - **Tập tin script tổng hợp:** [database/sqlserver_setup.sql](file:///c:/Users/ASUS/Documents/Demo/DATN/database/sqlserver_setup.sql)
@@ -45,7 +47,7 @@ Hệ thống cơ sở dữ liệu đã được khởi tạo và nạp toàn b�
    - **Server name:** `localhost`
    - **Authentication:** Windows Authentication
 3. Nhấn **Connect**.
-4. Mở rộng cây thư mục: `Databases` ➔ `AURALIE_FashionDB` ➔ `Tables`.
+4. Mở rộng cây thư mục: `Databases` ➔ `AURALIE_FashionDB_LegacySample` ➔ `Tables`.
 5. Nhấp chuột phải vào bất kỳ bảng nào (ví dụ `products` hoặc `orders`) ➔ Chọn **Select Top 1000 Rows** để xem dữ liệu.
 
 ---

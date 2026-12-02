@@ -25,6 +25,7 @@ const analyticsRoutes = require('./modules/analytics/analytics.routes');
 const recommendationRoutes = require('./modules/recommendations/recommendations.routes');
 
 const app = express();
+app.set('trust proxy', process.env.TRUST_PROXY ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY) : 'loopback');
 
 // ====================================================================
 // GLOBAL SECURITY & PARSING MIDDLEWARES
@@ -41,10 +42,13 @@ const allowedOrigins = [
   'http://127.0.0.1:5173'
 ];
 
+const devLanOriginRegex = /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):(3000|5173)$/;
+
 app.use(cors({
   origin: (origin, callback) => {
-    // Cho phép requests không có origin (ví dụ curl, mobile app) hoặc nằm trong whitelist
-    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.trycloudflare.com')) {
+    // Cho phép requests không có origin (ví dụ curl, mobile app), whitelist, trycloudflare, hoặc LAN Wi-Fi khi dev
+    const isDevLan = process.env.NODE_ENV !== 'production' && origin && devLanOriginRegex.test(origin);
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.trycloudflare.com') || isDevLan) {
       return callback(null, true);
     }
     return callback(new Error('Chặn bởi chính sách CORS của AURALIÈ'));
@@ -52,7 +56,8 @@ app.use(cors({
   credentials: true
 }));
 
-app.use('/api/v1/products', express.json({ limit: '4mb' }));
+app.use('/api/v1/products', express.json({ limit: '16mb' }));
+app.use('/api/v1/ai', express.json({ limit: '4mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(globalLimiter);
@@ -63,12 +68,13 @@ app.use('/uploads', express.static(require('path').resolve(__dirname, '../upload
 // ====================================================================
 app.get('/api/health', async (req, res, next) => {
   try {
-    const result = await query('SELECT COUNT(*) AS total_products FROM products');
+    const result = await query('SELECT DB_NAME() AS database_name, COUNT(*) AS total_products FROM products');
+    const { database_name, total_products } = result.recordset[0];
     return res.json({
       status: 'success',
       message: 'AURALIÈ Haute Couture Enterprise API is running with Live Database',
-      database: 'Microsoft SQL Server (AURALIE_FashionDB)',
-      totalProductsInDB: result.recordset[0].total_products,
+      database: `Microsoft SQL Server (${database_name})`,
+      totalProductsInDB: total_products,
       timestamp: new Date().toISOString()
     });
   } catch (err) {

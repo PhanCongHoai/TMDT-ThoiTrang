@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <defs>
+    <marker id="uml-open-arrow" viewBox="0 0 12 10" refX="10.5" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1.5 1.5 L 10.5 5 L 1.5 8.5" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="794" height="1123" fill="#ffffff"/>
+  <text x="397" y="44" text-anchor="middle" font-family="Times New Roman, Arial, serif" font-size="18" font-weight="bold" fill="#000000">SƠ ĐỒ MÁY TRẠNG THÁI TỒN KHO BIẾN THỂ</text>
+  <text x="397" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" fill="#000000">Đối tượng: Đơn vị tồn kho (product_variants / inventory_movements) | Chuẩn OMG UML 2.5.1</text>
+  <rect x="34" y="86" width="726" height="1001" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="34,86 464.79999999999995,86 464.79999999999995,104 456.79999999999995,112 34,112" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text x="44" y="103" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">stm Trạng thái Tồn kho Biến thể (inventory_movements)</text>
+  <circle cx="397" cy="146" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <rect x="214" y="226" width="366" height="82" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="397.0" y="247" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Tồn khả dụng trên kệ</text>
+  <text x="397.0" y="262" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(AVAILABLE)</text>
+  <line x1="214" y1="269" x2="580" y2="269" stroke="#000000" stroke-width="1.1"/>
+  <text x="224" y="285" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / stock_quantity += qty; logMovement(IMPORT/RELEASE)</text>
+  <polyline points="397,155 397,226" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="405.0" y="181.0" width="265.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="408" y="192" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">importBatch [admin] / insertMovement(&#x27;IMPORT&#x27;)</text>
+  <polyline points="580,248 682,248 682,292 580,292" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="562.8" y="215.0" width="170.4" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="648" y="226" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">importAdjust [admin]</text>
+  <text x="648" y="240" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ stock += qty; log(&#x27;IMPORT&#x27;)</text>
+  <rect x="118" y="476" width="266" height="86" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="251.0" y="497" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đang giữ chỗ</text>
+  <text x="251.0" y="512" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(RESERVED)</text>
+  <line x1="118" y1="519" x2="384" y2="519" stroke="#000000" stroke-width="1.1"/>
+  <text x="128" y="535" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / stock_quantity -= qty</text>
+  <text x="128" y="550" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">do / logMovement(&#x27;RESERVE&#x27;)</text>
+  <polyline points="280,308 280,476" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="287.0" y="375.0" width="187.2" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="290" y="386" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">reserveCheckout [stock &gt;= qty]</text>
+  <text x="290" y="400" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ linkRef(ORDER | SEPAY_SESSION)</text>
+  <polyline points="118,519 58,519 58,267 214,267" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="58.0" y="333.0" width="148.0" height="44.0" fill="#ffffff" stroke="none"/>
+  <text x="132" y="344" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">cancelOrExpire</text>
+  <text x="132" y="358" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[cancelled || after(15m)]</text>
+  <text x="132" y="372" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ logMovement(&#x27;RELEASE&#x27;)</text>
+  <rect x="444" y="674" width="266" height="82" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="577.0" y="695" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã xuất khỏi kho</text>
+  <text x="577.0" y="710" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(EXPORTED)</text>
+  <line x1="444" y1="717" x2="710" y2="717" stroke="#000000" stroke-width="1.1"/>
+  <text x="454" y="733" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / finalizeOut(); logMovement(&#x27;EXPORT&#x27;)</text>
+  <polyline points="520,308 520,444 626,444 626,674" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="521.2" y="501.0" width="209.6" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="626" y="512" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">manualExport [admin &amp;&amp; stock &gt;= qty]</text>
+  <text x="626" y="526" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ stock -= qty; log(&#x27;EXPORT&#x27;)</text>
+  <polyline points="251,562 251,715 444,715" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="206.0" y="681.0" width="204.0" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="308" y="692" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">completeOrder [status == COMPLETED]</text>
+  <text x="308" y="706" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ confirmSale()</text>
+  <circle cx="577" cy="844" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="577" cy="844" r="7" fill="#000000"/>
+  <polyline points="577,756 577,832" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polygon points="76,894 706,894 718,906 718,976 76,976" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="706,894 706,906 718,906" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <text x="86" y="912" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Ghi chú chuẩn hóa UML 2.5.1 (inventory.service.js &amp; orders.repository.js):</text>
+  <text x="86" y="927" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Các sự kiện IMPORT, EXPORT, RESERVE, RELEASE được biểu diễn trên Transition và ghi vào inventory_movements.</text>
+  <text x="86" y="942" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Không tách hành động hoàn kho thành State riêng; khi hủy đơn hoặc hết hạn 15p, hàng quay trực tiếp về AVAILABLE.</text>
+  <text x="86" y="957" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Sử dụng khóa bi quan WITH (UPDLOCK, ROWLOCK) khi giữ chỗ nhằm đảm bảo tồn kho không bao giờ âm.</text>
+  <text x="42" y="1062" font-family="Arial, sans-serif" font-size="9.8" fill="#000000">Chú giải UML 2.5.1: ● Initial  |  ◉ Final  |  ◇ Choice  |  Hộp bo góc: State  |  Nhãn chuyển: event [guard] / effect</text>
+</svg>

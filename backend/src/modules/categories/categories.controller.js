@@ -31,8 +31,8 @@ class CategoryController {
 
   static async create(req, res, next) {
     try {
-      const { name, slug, description } = req.body;
-      const category = await CategoryService.create({ name, slug, description });
+      const { name, slug, description, isActive } = req.body;
+      const category = await CategoryService.create({ name, slug, description, isActive });
       return ApiResponse.success(res, category, `Đã thêm danh mục mới "${category.name}" thành công!`, 201);
     } catch (err) {
       next(err);
@@ -45,9 +45,25 @@ class CategoryController {
       if (isNaN(id)) {
         return ApiResponse.error(res, 'ID danh mục không hợp lệ.', 400);
       }
-      const { name, slug, description } = req.body;
-      const category = await CategoryService.update(id, { name, slug, description });
+      const { name, slug, description, isActive } = req.body;
+      const category = await CategoryService.update(id, { name, slug, description, isActive });
       return ApiResponse.success(res, category, `Đã cập nhật danh mục "${category.name}" thành công!`);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async toggleStatus(req, res, next) {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return ApiResponse.error(res, 'ID danh mục không hợp lệ.', 400);
+      }
+      const { isActive } = req.body || {};
+      const parsedActive = typeof isActive === 'boolean' ? isActive : undefined;
+      const category = await CategoryService.toggleStatus(id, parsedActive);
+      const label = category.is_active ? 'hiển thị' : 'ẩn';
+      return ApiResponse.success(res, category, `Đã ${label} danh mục "${category.name}" thành công!`);
     } catch (err) {
       next(err);
     }
@@ -59,8 +75,7 @@ class CategoryController {
       if (isNaN(id)) {
         return ApiResponse.error(res, 'ID danh mục không hợp lệ.', 400);
       }
-      const result = await CategoryService.delete(id);
-      return ApiResponse.success(res, result, `Đã xóa danh mục "${result.name}" thành công!`);
+      await CategoryService.delete(id);
     } catch (err) {
       next(err);
     }

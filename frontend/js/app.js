@@ -56,54 +56,6 @@ window.showLuxuryAlert = function({ title = 'Thông Báo', message = '', type = 
   }
 };
 
-// HỘP THOẠI XÁC NHẬN (LUXURY CONFIRMATION MODAL - KHÔNG DÙNG LOG/ALERT)
-window.showLuxuryConfirm = function({ title = 'Xác Nhận Thao Tác', message = '', type = 'warning', confirmText = 'Xác Nhận', cancelText = 'Hủy Bỏ', onConfirm = null, onCancel = null }) {
-  const old = document.querySelector('.luxury-alert-overlay');
-  if (old) old.remove();
-
-  let iconHtml = '<i class="fa-solid fa-triangle-exclamation"></i>';
-  if (type === 'danger') iconHtml = '<i class="fa-solid fa-trash-can"></i>';
-
-  const overlay = document.createElement('div');
-  overlay.className = 'luxury-alert-overlay';
-  overlay.innerHTML = `
-    <div class="luxury-alert-card" style="position: relative; max-width: 440px;">
-      <button class="modal-close-btn" style="position: absolute; top: 12px; right: 12px; background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
-      <div class="luxury-alert-icon-wrap ${type}">
-        ${iconHtml}
-      </div>
-      <h3 class="luxury-alert-title">${title}</h3>
-      <div class="luxury-alert-message" style="margin-bottom: 1.25rem; font-size: 0.95rem; line-height: 1.5;">${message}</div>
-      <div style="display: flex; gap: 0.75rem; justify-content: center; width: 100%;">
-        <button class="luxury-confirm-cancel-btn" style="flex: 1; padding: 0.75rem 1rem; border: 1px solid var(--border-light); background: #f5f5f5; border-radius: 6px; cursor: pointer; font-weight: 600; color: var(--text-dark);">
-          ${cancelText}
-        </button>
-        <button class="luxury-confirm-ok-btn" style="flex: 1; padding: 0.75rem 1rem; border: none; background: #c59b27; color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600;">
-          ${confirmText}
-        </button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-
-  requestAnimationFrame(() => {
-    overlay.classList.add('active');
-  });
-
-  const closeOverlay = (confirmed) => {
-    overlay.classList.remove('active');
-    setTimeout(() => {
-      overlay.remove();
-      if (confirmed && typeof onConfirm === 'function') onConfirm();
-      if (!confirmed && typeof onCancel === 'function') onCancel();
-    }, 200);
-  };
-
-  overlay.querySelector('.modal-close-btn').addEventListener('click', () => closeOverlay(false));
-  overlay.querySelector('.luxury-confirm-cancel-btn').addEventListener('click', () => closeOverlay(false));
-  overlay.querySelector('.luxury-confirm-ok-btn').addEventListener('click', () => closeOverlay(true));
-};
-
 // Tự động chuyển đổi các alert() mặc định trên mọi trang thành Luxury Modal Box
 window.alert = function(msg) {
   let type = 'success';
@@ -256,22 +208,43 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addToCart = async function(product) {
     if (!product) return;
     if (!await window.Commerce.requireUser('cart.html')) return;
+    if (!product.variantId) {
+      try {
+        let productId = Number(product.id);
+        if (!Number.isInteger(productId) || productId < 1) {
+          const items = await Commerce.request(`/api/v1/products?search=${encodeURIComponent(product.name || '')}`);
+          productId = items.find(item => item.name === product.name)?.id;
+        }
+        if (!productId) throw new Error('Sản phẩm này hiện không có trong danh mục.');
+        const item = await Commerce.request(`/api/v1/products/${productId}`);
+        if (product.name && item.name !== product.name) throw new Error('Thông tin sản phẩm đã thay đổi. Vui lòng chọn lại sản phẩm.');
+        const variant = item.variants.find(value => value.stock_quantity > 0 &&
+          (!product.size || value.size === product.size) && (!product.color || value.color === product.color));
+        if (!variant) throw new Error('Kích cỡ hoặc màu đã chọn hiện không có sẵn.');
+        product = { ...product, id: item.id, name: item.name, category: item.category_name,
+          size: variant.size, color: variant.color, variantId: variant.id,
+          price: variant.variant_price ?? item.base_price, img: item.images[0]?.image_url };
+      } catch (error) {
+        await Commerce.notify(error.message);
+        return;
+      }
+    }
     const cart = window.getCart();
-    const id = product.id || ('p-' + Date.now());
-    const name = product.name || 'Thiết Kế Haute Couture AURALIÈ';
-    const size = product.size || (document.getElementById('modal-selected-size')?.textContent.trim() || 'M');
-    const color = product.color || (document.getElementById('modal-selected-color')?.textContent.trim() || 'Đen Tuyền');
-    const qty = Number(product.qty) || (parseInt(document.getElementById('qty-input')?.value, 10) || 1);
-    const price = Number(product.price) || 12500000;
-    const img = product.img || product.image || 'assets/card_1.jpg';
+    const { id, variantId, name, size, color } = product;
+    const qty = Number(product.qty) || 1;
+    const price = Number(product.price);
+    const img = product.img || product.image || '';
     const category = product.category || 'Haute Couture';
 
-    const existing = cart.find(item => item.id == id && item.size === size && item.color === color);
+    const existing = cart.find(item => Number(item.variantId) === Number(variantId) ||
+      (!item.variantId && Number(item.id) === Number(id) && item.name === name && item.size === size && item.color === color));
     if (existing) {
+      Object.assign(existing, { id, variantId, name, size, color, price, img, category });
       existing.qty += qty;
     } else {
       cart.push({
         id,
+        variantId,
         name,
         category,
         price,
@@ -291,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.showLuxuryAlert({
       title: 'Đã Thêm Vào Giỏ Hàng',
-      message: `Đã thêm <strong>${name}</strong> (Size ${size}, SL: ${qty}) vào giỏ hàng thành công!`,
+      message: `Đã thêm <strong>${Commerce.escape(name)}</strong> (Cỡ ${Commerce.escape(size)}, SL: ${qty}) vào giỏ hàng thành công!`,
       type: 'success',
       btnText: 'Xem Giỏ Hàng',
       redirectUrl: 'cart.html',
@@ -310,6 +283,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const card = addBtn.closest('.fashion-card, .product-card, article');
       if (card) {
+        if (card.classList.contains('product-clickable') && document.getElementById('product-detail-modal')) {
+          openProductModal(card, 'tab-details');
+          return;
+        }
         const titleElem = card.querySelector('.card-title, h3, h4');
         const priceElem = card.querySelector('.card-price, .price');
         const imgElem = card.querySelector('img');
@@ -339,28 +316,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.updateCartBadge = function() {
-    const signedIn = Boolean(sessionStorage.getItem('auralie_token') || sessionStorage.getItem('auralie_user') || localStorage.getItem('auralie_user'));
-    document.documentElement.classList.toggle('has-cart-count', signedIn);
+    const signedIn = Boolean(sessionStorage.getItem('auralie_token'));
     const cart = signedIn ? window.getCart() : [];
     const totalQty = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
+    document.documentElement.classList.toggle('has-cart-count', signedIn && totalQty > 0);
     document.querySelectorAll('#cart-count, .cart-count-badge').forEach(badge => {
       badge.textContent = totalQty;
-      badge.style.display = (signedIn && totalQty > 0) ? 'inline-block' : 'none';
     });
   };
-
-  // Nếu chưa đăng nhập mà bấm vào Giỏ hàng hoặc Yêu thích thì chuyển sang trang Đăng nhập
-  document.addEventListener('click', (e) => {
-    if (e.defaultPrevented) return;
-    const link = e.target.closest('a[href="cart.html"], a[href="wishlist.html"]');
-    if (link && !window.location.pathname.endsWith('cart.html') && !window.location.pathname.endsWith('wishlist.html')) {
-      const signedIn = Boolean(sessionStorage.getItem('auralie_token') || sessionStorage.getItem('auralie_user') || localStorage.getItem('auralie_user'));
-      if (!signedIn) {
-        e.preventDefault();
-        window.Commerce.redirectToLogin(link.getAttribute('href'));
-      }
-    }
-  });
 
   window.renderCartPage = function() {
     const container = document.getElementById('cart-items-container');
@@ -416,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="cart-item-card" style="display: flex; gap: 1.5rem; background: #ffffff; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-light); align-items: center; justify-content: space-between; flex-wrap: wrap;">
         <div style="display: flex; gap: 1.25rem; align-items: center;">
           <input type="checkbox" class="cart-item-select" aria-label="Chọn ${window.Commerce.escape(item.name)}" ${item.selected ? 'checked' : ''} onchange="window.selectCartItem(${idx}, this.checked)">
-          <img src="${item.img || 'assets/card_1.jpg'}" alt="${item.name}" style="width: 90px; height: 110px; object-fit: cover; border-radius: 8px;">
+          ${item.img ? `<img src="${Commerce.escape(item.img)}" alt="${Commerce.escape(item.name)}" style="width:90px;height:110px;object-fit:cover;border-radius:8px;">` : '<span class="product-image-placeholder" aria-label="Chưa có ảnh sản phẩm"></span>'}
           <div>
             <span class="card-category">${item.category || 'Haute Couture'}</span>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0.2rem 0;">${item.name}</h3>
@@ -432,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button onclick="window.changeCartQty(${idx}, 1)" style="background: none; border: none; cursor: pointer; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">+</button>
           </div>
 
-          <button onclick="window.removeCartItem(${idx})" style="background: none; border: none; color: #a00; font-size: 1.2rem; cursor: pointer;" title="Xóa khỏi giỏ hàng">
+          <button type="button" class="cart-delete-btn" onclick="window.removeCartItem(${idx})" aria-label="Xóa khỏi giỏ hàng" title="Xóa khỏi giỏ hàng">
             <i class="fa-regular fa-trash-can"></i>
           </button>
         </div>
@@ -512,46 +475,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.removeCartItem = function(index) {
+  window.removeCartItem = async function(index) {
     const cart = window.getCart();
     if (!cart[index]) return;
     const item = cart[index];
 
-    window.showLuxuryConfirm({
-      title: 'Xác Nhận Xóa Sản Phẩm',
-      message: `Quý khách có chắc chắn muốn xóa sản phẩm <strong>${item.name}</strong> (Size ${item.size || 'M'}, Màu ${item.color || 'Đen'}) khỏi giỏ hàng?`,
-      type: 'danger',
-      confirmText: 'Xóa Ngay',
-      cancelText: 'Giữ Lại',
-      onConfirm: () => {
-        cart.splice(index, 1);
-        window.saveCart(cart);
-        if (window.AuralieTracking) {
-          const pid = parseInt(String(item.id || '').replace(/\D/g, ''), 10) || null;
-          window.AuralieTracking.track('remove_from_cart', {
-            productId: pid,
-            properties: {
-              product_name: item.name,
-              qty: item.qty || 1,
-              price: Number(item.price || 0),
-              size: item.size,
-              color: item.color
-            }
-          });
-        }
-        if (window.renderCartPage) window.renderCartPage();
-        window.updateCartBadge();
-        window.showLuxuryAlert({
-          title: 'Đã Xóa Sản Phẩm',
-          message: 'Sản phẩm đã được xóa khỏi giỏ hàng của Quý khách.',
-          type: 'success',
-          autoCloseMs: 2000
-        });
-      }
+    const confirmed = await Commerce.dialog('Xác nhận xóa sản phẩm',
+      `<p>Xóa <strong>${Commerce.escape(item.name)}</strong> (Size ${Commerce.escape(item.size || 'M')}, màu ${Commerce.escape(item.color || 'Đen')}) khỏi giỏ hàng?</p>`, 'Xóa ngay');
+    if (!confirmed) return;
+    const latestCart = window.getCart();
+    const itemIndex = latestCart.findIndex(product => product.cartKey === item.cartKey);
+    if (itemIndex === -1) return;
+    latestCart.splice(itemIndex, 1);
+    window.saveCart(latestCart);
+    window.AuralieTracking?.track('remove_from_cart', {
+      productId: parseInt(String(item.id || '').replace(/\D/g, ''), 10) || null,
+      properties: { product_name: item.name, qty: item.qty || 1, price: Number(item.price || 0), size: item.size, color: item.color }
     });
-  }
-
-;
+    window.renderCartPage();
+    window.updateCartBadge();
+    window.showLuxuryAlert({
+      title: 'Đã xóa sản phẩm',
+      message: 'Sản phẩm đã được xóa khỏi giỏ hàng.',
+      type: 'success',
+      autoCloseMs: 2000
+    });
+  };
 
   // Khởi chạy cập nhật giỏ hàng
   window.Commerce.restoreDraft();
@@ -566,6 +515,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ====================================================================
   const defaultCatalogFilters = {
     size: '',
+    sizeGroup: '',
     color: '',
     fit: '',
     material: '',
@@ -577,7 +527,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let catalogCategory = 'all';
   let catalogSearch = '';
   let catalogSort = 'newest';
+  let catalogPage = 1;
+  const CATALOG_PAGE_SIZE = 10;
   let catalogRequest;
+  const catalogFacets = new Map();
+  let filterRenderVersion = 0;
+  const sizeLabels = { shoe: 'Cỡ giày', apparel: 'Cỡ quần áo', other: 'Cỡ phụ kiện' };
+  const facetLabels = { color: 'Màu sắc', fit: 'Kiểu dáng', material: 'Chất liệu' };
+  function getCatalogFacets(category) {
+    if (!catalogFacets.has(category)) {
+      const request = Commerce.request(`/api/v1/products/filters?category=${encodeURIComponent(category)}`);
+      catalogFacets.set(category, request);
+      request.catch(() => catalogFacets.delete(category));
+    }
+    return catalogFacets.get(category);
+  }
 
   // CẤU HÌNH BỘ LỌC CHUYÊN BIỆT TỪNG DANH MỤC THỜI TRANG (CATEGORY-SPECIFIC FILTER CONFIG)
   const CATEGORY_FILTER_CONFIG = {
@@ -602,55 +566,12 @@ document.addEventListener('DOMContentLoaded', () => {
             { label: 'Kem Yến Mạch', value: 'Kem' }
           ]
         },
-        {
-          key: 'size',
-          label: 'Kích Cỡ / Phân Loại',
-          icon: 'fa-ruler-combined',
-          type: 'size',
-          options: [
-            { label: 'Tất cả', value: '' },
-            { label: 'S', value: 'S' },
-            { label: 'M', value: 'M' },
-            { label: 'L', value: 'L' },
-            { label: 'XL', value: 'XL' },
-            { label: 'FreeSize', value: 'FreeSize' },
-            { label: 'Giày 36', value: '36' },
-            { label: 'Giày 37', value: '37' },
-            { label: 'Giày 38', value: '38' },
-            { label: 'Giày 39-42', value: '40' }
-          ]
-        },
-        {
-          key: 'price',
-          label: 'Khoảng Giá',
-          icon: 'fa-tag',
-          type: 'price',
-          options: [
-            { label: 'Tất cả mức giá', min: '', max: '' },
-            { label: 'Dưới 15 Triệu', min: '0', max: '15000000' },
-            { label: '15 - 25 Triệu', min: '15000000', max: '25000000' },
-            { label: 'Trên 25 Triệu', min: '25000000', max: '999000000' }
-          ]
-        }
       ]
     },
     'vest-blazer': {
       title: 'Bộ Lọc Âu Phục & May Đo',
       icon: 'fa-user-tie',
       facets: [
-        {
-          key: 'size',
-          label: 'Kích Cỡ Âu Phục',
-          icon: 'fa-ruler-combined',
-          type: 'size',
-          options: [
-            { label: 'Tất cả size', value: '' },
-            { label: 'S (Ngực 88-92)', value: 'S' },
-            { label: 'M (Ngực 92-96)', value: 'M' },
-            { label: 'L (Ngực 96-102)', value: 'L' },
-            { label: 'XL (Ngực 102+)', value: 'XL' }
-          ]
-        },
         {
           key: 'fit',
           label: 'Phom Dáng May Đo',
@@ -701,18 +622,6 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: 'fa-person-dress',
       facets: [
         {
-          key: 'size',
-          label: 'Kích Cỡ Đầm',
-          icon: 'fa-ruler-combined',
-          type: 'size',
-          options: [
-            { label: 'Tất cả size', value: '' },
-            { label: 'S (Eo 64-68)', value: 'S' },
-            { label: 'M (Eo 68-72)', value: 'M' },
-            { label: 'L (Eo 72-76)', value: 'L' }
-          ]
-        },
-        {
           key: 'fit',
           label: 'Kiểu Dáng Dạ Tiệc',
           icon: 'fa-wand-magic-sparkles',
@@ -760,19 +669,6 @@ document.addEventListener('DOMContentLoaded', () => {
       title: 'Bộ Lọc Áo Khoác Thu Đông',
       icon: 'fa-snowflake',
       facets: [
-        {
-          key: 'size',
-          label: 'Kích Cỡ Áo Khoác',
-          icon: 'fa-ruler-combined',
-          type: 'size',
-          options: [
-            { label: 'Tất cả size', value: '' },
-            { label: 'S', value: 'S' },
-            { label: 'M', value: 'M' },
-            { label: 'L', value: 'L' },
-            { label: 'FreeSize', value: 'FreeSize' }
-          ]
-        },
         {
           key: 'fit',
           label: 'Kiểu Dáng Áo Khoác',
@@ -875,22 +771,6 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: 'fa-shoe-prints',
       facets: [
         {
-          key: 'size',
-          label: 'Size Giày Chuẩn EU',
-          icon: 'fa-shoe-prints',
-          type: 'size',
-          options: [
-            { label: 'Tất cả size', value: '' },
-            { label: '36', value: '36' },
-            { label: '37', value: '37' },
-            { label: '38', value: '38' },
-            { label: '39', value: '39' },
-            { label: '40', value: '40' },
-            { label: '41', value: '41' },
-            { label: '42', value: '42' }
-          ]
-        },
-        {
           key: 'fit',
           label: 'Phân Loại Dòng Sản Phẩm',
           icon: 'fa-crown',
@@ -944,67 +824,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobileContainer = document.getElementById('dynamic-mobile-filter-container');
     if (!desktopContainer && !mobileContainer) return;
 
-    let config = CATEGORY_FILTER_CONFIG[catSlug];
-    if (!config) {
-      // Trường hợp danh mục mới tạo từ CSDL (Fallback tự động thích ứng)
-      try {
-        const res = await fetch(`/api/v1/products/filters?category=${encodeURIComponent(catSlug)}`);
-        const result = await res.json();
-        const data = result.data || {};
-        config = {
-          title: `Bộ Lọc Danh Mục`,
-          icon: 'fa-sliders',
-          facets: []
-        };
-        if (data.sizes && data.sizes.length && !data.sizes.every(s => s === 'FreeSize')) {
-          config.facets.push({
-            key: 'size',
-            label: 'Kích Cỡ',
-            icon: 'fa-ruler-combined',
-            type: 'size',
-            options: [{ label: 'Tất cả', value: '' }, ...data.sizes.map(s => ({ label: s, value: s }))]
-          });
-        }
-        if (data.fits && data.fits.length) {
-          config.facets.push({
-            key: 'fit',
-            label: 'Phom Dáng / Kiểu',
-            icon: 'fa-tag',
-            type: 'pill',
-            options: [{ label: 'Tất cả', value: '' }, ...data.fits.map(f => ({ label: f, value: f }))]
-          });
-        }
-        if (data.materials && data.materials.length) {
-          config.facets.push({
-            key: 'material',
-            label: 'Chất Liệu',
-            icon: 'fa-gem',
-            type: 'pill',
-            options: [{ label: 'Tất cả', value: '' }, ...data.materials.map(m => ({ label: m, value: m }))]
-          });
-        }
-        if (data.colors && data.colors.length) {
-          config.facets.push({
-            key: 'color',
-            label: 'Màu Sắc',
-            icon: 'fa-palette',
-            type: 'color',
-            options: [{ label: 'Tất cả', value: '' }, ...data.colors.map(c => ({ label: c, value: c }))]
-          });
-        }
-      } catch (e) {
-        config = CATEGORY_FILTER_CONFIG['all'];
+    const version = ++filterRenderVersion;
+    const data = await getCatalogFacets(catSlug).catch(() => ({}));
+    if (version !== filterRenderVersion) return;
+    const config = Object.hasOwn(CATEGORY_FILTER_CONFIG, catSlug) ? CATEGORY_FILTER_CONFIG[catSlug]
+      : { title: 'Bộ lọc danh mục', icon: 'fa-sliders', facets: [] };
+    const facets = config.facets.filter(facet => facet.key !== 'size' && facet.key !== 'price');
+    if (!facets.length) {
+      for (const [key, values] of [['color', data.colors], ['fit', data.fits], ['material', data.materials]]) {
+        if (values?.length) facets.push({ key, icon: 'fa-tag', options: [{ label: 'Tất cả', value: '' }, ...values.map(value => ({ label: value, value }))] });
       }
     }
+    for (const [group, label] of Object.entries(sizeLabels)) {
+      const sizes = data.sizeGroups?.[group];
+      if (!sizes?.length) continue;
+      const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+      const rank = size => order.includes(size) ? order.indexOf(size) : order.length;
+      sizes.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'vi', { numeric: true }));
+      facets.push({ key: 'size', group, label, icon: 'fa-ruler-combined', type: 'size',
+        options: [{ label: 'Tất cả', value: '' }, ...sizes.map(value => ({ label: value === 'FreeSize' ? 'Một cỡ' : value, value }))] });
+    }
+    const maxPrice = Math.ceil(Number(data.maxPrice || 0));
+    if (maxPrice > 0) facets.push({ key: 'price', label: 'Khoảng giá', icon: 'fa-tag' });
+    const priceMin = Number(catalogFilters.minPrice || 0);
+    const priceMax = catalogFilters.maxPrice === '' ? maxPrice : Number(catalogFilters.maxPrice);
+    const money = amount => Number(amount).toLocaleString('vi-VN') + ' ₫';
 
     // Danh sách các bộ lọc đang kích hoạt để hiển thị Chips
     const activeFiltersList = [];
     if (catalogFilters.color) activeFiltersList.push({ key: 'color', label: 'Màu', val: catalogFilters.color });
-    if (catalogFilters.size) activeFiltersList.push({ key: 'size', label: 'Size', val: catalogFilters.size });
+    if (catalogFilters.size) activeFiltersList.push({ key: 'size', label: sizeLabels[catalogFilters.sizeGroup] || 'Kích cỡ', val: catalogFilters.size === 'FreeSize' ? 'Một cỡ' : catalogFilters.size });
     if (catalogFilters.fit) activeFiltersList.push({ key: 'fit', label: 'Kiểu', val: catalogFilters.fit });
     if (catalogFilters.material) activeFiltersList.push({ key: 'material', label: 'Chất liệu', val: catalogFilters.material });
     if (catalogFilters.minPrice || catalogFilters.maxPrice) {
-      activeFiltersList.push({ key: 'price', label: 'Mức giá', val: catalogFilters.minPrice ? 'Đã lọc giá' : 'Mức giá' });
+      activeFiltersList.push({ key: 'price', label: 'Giá', val: `${money(priceMin)} – ${money(priceMax)}` });
     }
 
     const buildHTML = (isMobile = false) => {
@@ -1026,7 +879,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="active-filter-chips">
             ${activeFiltersList.map(item => `
               <span class="filter-chip">
-                ${item.label}: <strong>${item.val}</strong>
+                ${item.label}: <strong>${Commerce.escape(item.val)}</strong>
                 <i class="fa-solid fa-xmark chip-remove" data-clear-facet="${item.key}" title="Bỏ lọc"></i>
               </span>
             `).join('')}
@@ -1034,11 +887,13 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
       }
 
-      config.facets.forEach((facet, idx) => {
+      facets.forEach((facet, idx) => {
         const collapseId = `${isMobile ? 'm-' : ''}facet-col-${idx}`;
         let isFacetActive = false;
         if (facet.key === 'price') {
           isFacetActive = !!(catalogFilters.minPrice || catalogFilters.maxPrice);
+        } else if (facet.key === 'size') {
+          isFacetActive = catalogFilters.sizeGroup === facet.group;
         } else {
           isFacetActive = !!catalogFilters[facet.key];
         }
@@ -1047,37 +902,42 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="filter-group-accordion">
             <div class="widget-header-accordion" data-accordion="${collapseId}">
               <span class="filter-label-accordion">
-                <i class="fa-solid ${facet.icon}"></i> ${facet.label}
+                <i class="fa-solid ${facet.icon}"></i> ${facetLabels[facet.key] || facet.label}
                 ${isFacetActive ? `<span class="facet-active-badge">1</span>` : ''}
               </span>
               <i class="fa-solid fa-chevron-down accordion-icon"></i>
             </div>
             <div class="accordion-content" id="${collapseId}">
-              <div class="${facet.type === 'size' ? 'size-options compact-pills' : 'color-options compact-swatches'}" data-facet-key="${facet.key}">
+              ${facet.key === 'price' ? `
+                <div class="catalog-price-filter" data-max-price="${maxPrice}">
+                  <div class="catalog-price-sliders">
+                    <input type="range" min="0" max="${maxPrice}" step="1" value="${priceMin}" data-price-slider="min" aria-label="Điều chỉnh giá từ">
+                    <input type="range" min="0" max="${maxPrice}" step="1" value="${priceMax}" data-price-slider="max" aria-label="Điều chỉnh giá đến">
+                  </div>
+                  <div class="catalog-price-inputs">
+                    <label>Từ (₫)<input type="number" inputmode="numeric" min="0" max="${maxPrice}" step="1" value="${priceMin}" data-price-input="min"></label>
+                    <label>Đến (₫)<input type="number" inputmode="numeric" min="0" max="${maxPrice}" step="1" value="${priceMax}" data-price-input="max"></label>
+                  </div>
+                </div>` : `<div class="${facet.type === 'size' ? 'size-options compact-pills' : 'color-options compact-swatches'}" data-facet-key="${facet.key}">
                 ${facet.options.map(opt => {
-                  let isSelected = false;
-                  if (facet.key === 'price') {
-                    isSelected = (catalogFilters.minPrice === opt.min && catalogFilters.maxPrice === opt.max);
-                  } else {
-                    isSelected = (catalogFilters[facet.key] === opt.value);
-                  }
+                  const isSelected = opt.value === catalogFilters[facet.key] &&
+                    (facet.key !== 'size' || !opt.value || facet.group === catalogFilters.sizeGroup);
                   return `
                     <button type="button" 
                       class="size-btn catalog-option ${isSelected ? 'active' : ''}" 
                       data-facet-key="${facet.key}"
-                      data-facet-val="${opt.value !== undefined ? opt.value : ''}"
-                      data-facet-min="${opt.min !== undefined ? opt.min : ''}"
-                      data-facet-max="${opt.max !== undefined ? opt.max : ''}"
+                      data-facet-val="${Commerce.escape(opt.value)}"
+                      data-size-group="${facet.group || ''}"
                       aria-pressed="${isSelected}"
                     >
-                      ${opt.label}
+                      ${Commerce.escape(opt.label)}
                     </button>
                   `;
                 }).join('')}
-              </div>
+              </div>`}
             </div>
           </div>
-          ${idx < config.facets.length - 1 ? '<div class="filter-divider"></div>' : ''}
+          ${idx < facets.length - 1 ? '<div class="filter-divider"></div>' : ''}
         `;
       });
 
@@ -1097,24 +957,12 @@ document.addEventListener('DOMContentLoaded', () => {
       container.querySelectorAll('.catalog-option').forEach(btn => {
         btn.addEventListener('click', () => {
           const key = btn.getAttribute('data-facet-key');
-          if (key === 'price') {
-            const min = btn.getAttribute('data-facet-min');
-            const max = btn.getAttribute('data-facet-max');
-            if (catalogFilters.minPrice === min && catalogFilters.maxPrice === max) {
-              catalogFilters.minPrice = '';
-              catalogFilters.maxPrice = '';
-            } else {
-              catalogFilters.minPrice = min;
-              catalogFilters.maxPrice = max;
-            }
-          } else {
-            const val = btn.getAttribute('data-facet-val');
-            if (catalogFilters[key] === val) {
-              catalogFilters[key] = '';
-            } else {
-              catalogFilters[key] = val;
-            }
-          }
+          const val = btn.dataset.facetVal;
+          const group = btn.dataset.sizeGroup;
+          const repeated = catalogFilters[key] === val && (key !== 'size' || catalogFilters.sizeGroup === group);
+          if (key === 'size' && !val && catalogFilters.sizeGroup !== group) return;
+          catalogFilters[key] = repeated ? '' : val;
+          if (key === 'size') catalogFilters.sizeGroup = catalogFilters.size ? group : '';
 
           window.renderCategoryFilters(catSlug);
           if (!isMobile) {
@@ -1122,6 +970,38 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
       });
+
+      const price = container.querySelector('.catalog-price-filter');
+      if (price) {
+        const clamps = (value, edge) => value === '' || !Number.isFinite(Number(value)) ? edge : Math.min(maxPrice, Math.max(0, Math.round(Number(value))));
+        const low = price.querySelector('[data-price-input="min"]');
+        const high = price.querySelector('[data-price-input="max"]');
+        const from = price.querySelector('[data-price-slider="min"]');
+        const to = price.querySelector('[data-price-slider="max"]');
+        const syncPrice = () => {
+          from.value = low.value;
+          to.value = high.value;
+          price.style.setProperty('--price-start', Number(from.value) / maxPrice * 100 + '%');
+          price.style.setProperty('--price-end', Number(to.value) / maxPrice * 100 + '%');
+          from.style.zIndex = Number(from.value) === maxPrice ? '3' : '1';
+        };
+        const commit = edge => {
+          let min = clamps(low.value, 0), max = clamps(high.value, maxPrice);
+          if (edge === 'min') min = Math.min(min, max);
+          else max = Math.max(min, max);
+          catalogFilters.minPrice = min === 0 ? '' : String(min);
+          catalogFilters.maxPrice = max === maxPrice ? '' : String(max);
+          window.renderCategoryFilters(catSlug);
+          if (!isMobile) window.loadCatalogProducts();
+        };
+        from.addEventListener('input', () => { low.value = Math.min(Number(from.value), clamps(high.value, maxPrice)); syncPrice(); });
+        to.addEventListener('input', () => { high.value = Math.max(Number(to.value), clamps(low.value, 0)); syncPrice(); });
+        from.addEventListener('change', () => commit('min'));
+        to.addEventListener('change', () => commit('max'));
+        low.addEventListener('change', () => commit('min'));
+        high.addEventListener('change', () => commit('max'));
+        syncPrice();
+      }
 
       // Nút Xóa tất cả bộ lọc
       container.querySelectorAll('.clear-all-filters-btn').forEach(btn => {
@@ -1140,6 +1020,7 @@ document.addEventListener('DOMContentLoaded', () => {
             catalogFilters.maxPrice = '';
           } else if (facetKey) {
             catalogFilters[facetKey] = '';
+            if (facetKey === 'size') catalogFilters.sizeGroup = '';
           }
           window.renderCategoryFilters(catSlug);
           if (!isMobile) {
@@ -1160,11 +1041,13 @@ document.addEventListener('DOMContentLoaded', () => {
     window.loadCatalogProducts();
   };
 
-  window.loadCatalogProducts = async function(categorySlug = catalogCategory, searchQuery = catalogSearch) {
+  window.loadCatalogProducts = async function(categorySlug = catalogCategory, searchQuery = catalogSearch, page = 1) {
     const grid = document.getElementById('product-grid-container');
+    const paginationEl = document.getElementById('catalog-pagination');
     if (!grid) return;
     catalogCategory = categorySlug;
     catalogSearch = searchQuery;
+    catalogPage = Math.max(1, Number(page) || 1);
     appliedCatalogFilters = { ...catalogFilters };
     catalogRequest?.abort();
     const request = new AbortController();
@@ -1176,12 +1059,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <p style="font-size: 1rem; font-weight: 600; color: var(--primary-dark); font-family: var(--font-serif);">Đang truy vấn danh mục sản phẩm trực tiếp từ Cơ Sở Dữ Liệu SQL Server...</p>
       </div>
     `;
+    if (paginationEl) paginationEl.hidden = true;
 
     try {
       const params = new URLSearchParams();
+      params.set('page', String(catalogPage));
+      params.set('limit', String(CATALOG_PAGE_SIZE));
       if (categorySlug) params.set('category', categorySlug);
       if (searchQuery) params.set('search', searchQuery);
       if (catalogFilters.size) params.set('size', catalogFilters.size);
+      if (catalogFilters.sizeGroup) params.set('sizeGroup', catalogFilters.sizeGroup);
       if (catalogFilters.color) params.set('color', catalogFilters.color);
       if (catalogFilters.material) params.set('material', catalogFilters.material);
       if (catalogFilters.fit) params.set('fit', catalogFilters.fit);
@@ -1196,9 +1083,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (result.status === 'success' && result.data) {
         const products = result.data;
+        const pg = result.pagination || {
+          page: catalogPage,
+          limit: CATALOG_PAGE_SIZE,
+          total: result.total ?? products.length,
+          totalPages: Math.max(1, Math.ceil((result.total ?? products.length) / CATALOG_PAGE_SIZE))
+        };
         if (searchQuery && window.AuralieTracking) {
-          window.AuralieTracking.track(products.length === 0 ? 'search_no_result' : 'search', {
-            properties: { keyword: searchQuery, result_count: products.length, filters: { category: categorySlug } }
+          window.AuralieTracking.track(pg.total === 0 ? 'search_no_result' : 'search', {
+            properties: { keyword: searchQuery, result_count: pg.total, filters: { category: categorySlug } }
           });
         } else if (categorySlug && categorySlug !== 'all' && window.AuralieTracking) {
           window.AuralieTracking.track('category_view', { properties: { category_slug: categorySlug } });
@@ -1211,38 +1104,16 @@ document.addEventListener('DOMContentLoaded', () => {
             ? 'Bộ Sưu Tập Nổi Bật'
             : `Danh Mục: ${products[0]?.category || categoryName || categorySlug}`;
         }
-        
-        let displayProducts = products;
-        if (catalogSort === 'newest' && categorySlug === 'all' && !searchQuery && !catalogFilters.size && !catalogFilters.color && !catalogFilters.material && !catalogFilters.fit && !catalogFilters.minPrice && !catalogFilters.maxPrice) {
-          const catBuckets = {};
-          products.forEach(p => {
-            const cat = p.category || p.catSlug || 'khac';
-            if (!catBuckets[cat]) catBuckets[cat] = [];
-            catBuckets[cat].push(p);
-          });
 
-          const catKeys = Object.keys(catBuckets);
-          const balanced = [];
-          let round = 0;
-          let hasMore = true;
-          while (balanced.length < 18 && hasMore) {
-            hasMore = false;
-            for (const k of catKeys) {
-              if (catBuckets[k][round]) {
-                balanced.push(catBuckets[k][round]);
-                hasMore = true;
-                if (balanced.length === 18) break;
-              }
-            }
-            round++;
-          }
-          displayProducts = balanced;
-        } else if (displayProducts.length > 18) {
-          displayProducts = displayProducts.slice(0, 18);
-        }
-
+        const displayProducts = products;
         if (catalogSubtitle) {
-          catalogSubtitle.textContent = `Hiển thị ${displayProducts.length} sản phẩm tuyển chọn`;
+          if (pg.total > 0) {
+            const start = (pg.page - 1) * pg.limit + 1;
+            const end = Math.min(pg.page * pg.limit, pg.total);
+            catalogSubtitle.textContent = `Hiển thị ${start}–${end} / ${pg.total} sản phẩm (Trang ${pg.page}/${pg.totalPages})`;
+          } else {
+            catalogSubtitle.textContent = '0 sản phẩm phù hợp';
+          }
         }
         if (displayProducts.length === 0) {
           grid.innerHTML = `
@@ -1255,6 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </button>
             </div>
           `;
+          window.Commerce?.renderPagination?.(paginationEl, null);
           return;
         }
 
@@ -1281,7 +1153,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <img src="${p.img || 'assets/card_1.jpg'}" alt="${p.name}">
               ${p.tag ? `<span class="card-tag">${p.tag}</span>` : ''}
               <div class="card-quick-actions">
-                <button class="btn-add-cart" onclick="event.stopPropagation(); window.addToCart({ id: ${p.id}, name: '${p.name.replace(/'/g, "\\'")}', category: '${p.category || 'Haute Couture'}', price: ${p.price}, img: '${p.img || 'assets/card_1.jpg'}' })">
+                <button type="button" class="btn-add-cart">
                   <i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng
                 </button>
               </div>
@@ -1293,9 +1165,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               <div class="card-price-row">
                 <span class="card-price">${Number(p.price).toLocaleString('vi-VN')} ₫</span>
-                <span class="card-rating open-reviews-btn" title="Click để xem ${p.reviewCount || 0} Đánh Giá">
-                  <i class="fa-solid fa-star"></i> ${Number(p.rating || 5.0).toFixed(1)}
-                </span>
+                ${p.reviewCount > 0 ? `<span class="card-rating open-reviews-btn" title="Xem ${p.reviewCount} đánh giá"><i class="fa-solid fa-star"></i> ${Number(p.rating).toFixed(1)}</span>` : ''}
               </div>
             </div>
           </article>
@@ -1316,57 +1186,64 @@ document.addEventListener('DOMContentLoaded', () => {
             openProductModal(card, e.target.closest('.open-reviews-btn') ? 'tab-reviews' : 'tab-details');
           });
         });
+
+        window.Commerce?.renderPagination?.(paginationEl, pg, nextPage => {
+          void window.loadCatalogProducts(catalogCategory, catalogSearch, nextPage);
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 'sản phẩm');
       }
     } catch (err) {
       if (request.signal.aborted) return;
       console.error('Lỗi tải sản phẩm từ CSDL:', err);
       grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: red; padding: 3rem;">Lỗi kết nối tới cơ sở dữ liệu.</div>`;
+      window.Commerce?.renderPagination?.(paginationEl, null);
     }
   };
 
-  // Cập nhật số lượng danh mục trực tiếp từ SQL Server
+  const categoryLists = [...document.querySelectorAll('.category-list')].filter(list => list.querySelector('a[data-cat="all"]'));
+  const syncCategorySelection = selected => {
+    for (const list of categoryLists) {
+      for (const link of list.querySelectorAll('a[data-cat]')) link.classList.toggle('active', link.dataset.cat === selected);
+    }
+  };
+
   window.loadCategoryCounts = async function() {
+    if (!categoryLists.length) return;
     try {
-      const res = await fetch('/api/v1/categories');
-      const result = await res.json();
-      if (result.status === 'success' && result.data) {
-        const cats = result.data;
-        let total = 0;
-        cats.forEach(c => {
-          total += (c.product_count || 0);
-          document.querySelectorAll(`.category-list a[data-cat="${c.slug}"] .category-count`).forEach(badge => {
-            badge.textContent = c.product_count;
-          });
+      const categories = await Commerce.request('/api/v1/categories');
+      const total = categories.reduce((sum, category) => sum + Number(category.product_count || 0), 0);
+      for (const list of categoryLists) {
+        const all = list.querySelector('a[data-cat="all"]');
+        all.querySelector('.category-count').textContent = total;
+        const entries = categories.map(category => {
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          const label = document.createElement('span');
+          const badge = document.createElement('span');
+          link.href = '#catalog';
+          link.dataset.cat = category.slug;
+          label.textContent = category.name;
+          badge.className = 'category-count';
+          badge.textContent = category.product_count;
+          link.append(label, badge);
+          item.append(link);
+          return item;
         });
-        document.querySelectorAll('.category-list a[data-cat="all"] .category-count').forEach(badge => {
-          badge.textContent = total;
-        });
+        list.replaceChildren(all.closest('li'), ...entries);
       }
-    } catch (e) {
-      console.error('Lỗi tải danh mục:', e);
-    }
+      syncCategorySelection(catalogCategory);
+    } catch (error) { console.error(error.message); }
   };
 
-  // Gán sự kiện chọn danh mục: Tự động đổi bộ lọc sang danh mục đó
-  const catLinks = document.querySelectorAll('.category-list a[data-cat]');
-  catLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const selectedCat = link.getAttribute('data-cat') || 'all';
-
-      catLinks.forEach(l => {
-        l.classList.toggle('active', (l.getAttribute('data-cat') || 'all') === selectedCat);
-      });
-
-      // Reset các bộ lọc đang chọn khi đổi danh mục
-      catalogFilters = { ...defaultCatalogFilters };
-
-      // Render lại bộ lọc chuyên biệt cho danh mục vừa chọn
-      window.renderCategoryFilters(selectedCat);
-
-      // Tải lại sản phẩm của danh mục đó
-      window.loadCatalogProducts(selectedCat, '');
-    });
+  for (const list of categoryLists) list.addEventListener('click', event => {
+    const link = event.target.closest('a[data-cat]');
+    if (!link) return;
+    event.preventDefault();
+    const selected = link.dataset.cat;
+    syncCategorySelection(selected);
+    catalogFilters = { ...defaultCatalogFilters };
+    window.renderCategoryFilters(selected);
+    window.loadCatalogProducts(selected, '');
   });
 
   // Gán sự kiện sắp xếp (Sort dropdown)
@@ -1395,7 +1272,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isCatalogPresent = document.getElementById('product-grid-container');
         if (isCatalogPresent) {
-          catLinks.forEach(link => link.classList.toggle('active', link.dataset.cat === 'all'));
+          syncCategorySelection('all');
           window.loadCatalogProducts('all', query);
           const catalogSection = document.getElementById('catalog');
           if (catalogSection) catalogSection.scrollIntoView({ behavior: 'smooth' });
@@ -1428,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!container) return;
 
     try {
-      const res = await fetch('/api/v1/blogs');
+      const res = await fetch('/api/v1/blogs?page=1&limit=3');
       const result = await res.json();
       if (result.status === 'success' && result.data) {
         const blogs = result.data.slice(0, 3);
@@ -1456,28 +1333,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.loadBlogPage = async function(selectedCat = 'all') {
+  let blogPage = 1;
+  let blogCat = 'all';
+  let blogSearch = '';
+
+  window.loadBlogPage = async function(selectedCat = blogCat, page = 1, search = blogSearch) {
     const grid = document.getElementById('blog-articles-grid');
     const heroCard = document.getElementById('blog-featured-card');
+    const paginationEl = document.getElementById('blog-pagination');
     if (!grid) return;
 
+    blogCat = selectedCat || 'all';
+    blogPage = Math.max(1, Number(page) || 1);
+    blogSearch = typeof search === 'string' ? search : '';
+
     try {
-      const res = await fetch('/api/v1/blogs');
+      const params = new URLSearchParams({ page: String(blogPage), limit: '10' });
+      if (blogCat !== 'all') params.set('category', blogCat);
+      if (blogSearch.trim()) params.set('search', blogSearch.trim());
+
+      const res = await fetch(`/api/v1/blogs?${params.toString()}`);
       const result = await res.json();
       if (result.status === 'success' && result.data) {
-        let blogs = result.data;
-        if (selectedCat !== 'all') {
-          const catMap = {
-            'xu-huong': 'XU HƯỚNG',
-            'nghe-thuat': 'NGHỆ THUẬT CẮT MAY',
-            'bi-quyet': 'BÍ QUYẾT PHONG CÁCH',
-            'vip': 'ĐẶC QUYỀN VIP'
-          };
-          const targetCategory = catMap[selectedCat] || selectedCat;
-          blogs = blogs.filter(b => (b.category || '').toUpperCase().includes(targetCategory.toUpperCase()));
-        }
+        const blogs = result.data;
+        const pg = result.pagination || { page: blogPage, limit: 10, total: blogs.length, totalPages: 1 };
 
-        if (blogs.length > 0 && heroCard && selectedCat === 'all') {
+        if (blogs.length > 0 && heroCard && blogCat === 'all' && blogPage === 1 && !blogSearch.trim()) {
           const hero = blogs[0];
           const heroImg = heroCard.querySelector('img');
           const heroCat = heroCard.querySelector('.card-category');
@@ -1490,23 +1371,32 @@ document.addEventListener('DOMContentLoaded', () => {
           if (heroP) heroP.textContent = hero.summary;
         }
 
-        const gridBlogs = (selectedCat === 'all' && blogs.length > 1) ? blogs.slice(1) : blogs;
-        grid.innerHTML = gridBlogs.map(b => `
-          <article class="fashion-card blog-post-item" data-category="${b.category}">
-            <div class="card-img-wrap" style="height: 240px;">
-              <img src="${b.cover_image || 'assets/card_2.jpg'}" alt="${b.title}">
-              <span class="card-tag">${b.category || 'JOURNAL'}</span>
-            </div>
-            <div class="card-body">
-              <div>
-                <span class="card-category"><i class="fa-regular fa-clock"></i> 5 phút đọc • ${b.author_name || 'AURALIÈ'}</span>
-                <h3 class="card-title" style="font-size: 1.1rem; margin-top: 0.3rem;"><a href="blog-detail.html" style="color: inherit; text-decoration: none;">${b.title}</a></h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem; line-height: 1.6;">${b.summary}</p>
+        const gridBlogs = (blogCat === 'all' && blogPage === 1 && !blogSearch.trim() && blogs.length > 1) ? blogs.slice(1) : blogs;
+        if (!gridBlogs.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem 1rem;color:var(--text-muted);">Không tìm thấy bài viết nào phù hợp.</div>';
+        } else {
+          grid.innerHTML = gridBlogs.map(b => `
+            <article class="fashion-card blog-post-item" data-category="${b.category}">
+              <div class="card-img-wrap" style="height: 240px;">
+                <img src="${b.cover_image || 'assets/card_2.jpg'}" alt="${b.title}">
+                <span class="card-tag">${b.category || 'JOURNAL'}</span>
               </div>
-              <a href="blog-detail.html" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-gold); text-decoration: none; margin-top: 1rem; display: inline-block;">Đọc Tiếp <i class="fa-solid fa-chevron-right" style="font-size: 0.7rem;"></i></a>
-            </div>
-          </article>
-        `).join('');
+              <div class="card-body">
+                <div>
+                  <span class="card-category"><i class="fa-regular fa-clock"></i> 5 phút đọc • ${b.author_name || 'AURALIÈ'}</span>
+                  <h3 class="card-title" style="font-size: 1.1rem; margin-top: 0.3rem;"><a href="blog-detail.html" style="color: inherit; text-decoration: none;">${b.title}</a></h3>
+                  <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem; line-height: 1.6;">${b.summary}</p>
+                </div>
+                <a href="blog-detail.html" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-gold); text-decoration: none; margin-top: 1rem; display: inline-block;">Đọc Tiếp <i class="fa-solid fa-chevron-right" style="font-size: 0.7rem;"></i></a>
+              </div>
+            </article>
+          `).join('');
+        }
+
+        window.Commerce?.renderPagination?.(paginationEl, pg, nextPage => {
+          void window.loadBlogPage(blogCat, nextPage, blogSearch);
+          grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 'bài viết');
       }
     } catch (err) {
       console.error('Lỗi tải trang blog:', err);
@@ -1514,11 +1404,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.loadHomeJournal();
-  window.loadBlogPage('all');
+  window.loadBlogPage('all', 1, '');
 
   // ==============================================================
   // HYBRID RECOMMENDATION ENGINE (Content-based + Session + Popularity)
-  // Gợi ý 6 sản phẩm chia thành 2 hàng phía trên Tạp chí / Bài viết
+  // Gợi ý 4 sản phẩm hiển thị 1 hàng ngay dưới 4 thẻ giá trị thương hiệu
   // ==============================================================
   window.loadRecommendedProducts = async function() {
     const grid = document.getElementById('recommended-products-grid');
@@ -1541,7 +1431,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (sessionId) headers['X-Session-Id'] = sessionId;
       if (anonymousId) headers['X-Anonymous-Id'] = anonymousId;
 
-      const params = new URLSearchParams({ limit: '6' });
+      const params = new URLSearchParams({ limit: '4' });
       if (sessionId) params.set('sessionId', sessionId);
       if (anonymousId) params.set('anonymousId', anonymousId);
 
@@ -1557,7 +1447,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const products = result.data.slice(0, 6);
+      const products = result.data.slice(0, 4);
       const isPersonalized = result.mode === 'PERSONALIZED_HYBRID' || result.meta?.mode === 'PERSONALIZED_HYBRID';
 
       const badgeEl = document.getElementById('recommendation-badge');
@@ -1569,8 +1459,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (descEl) {
         descEl.textContent = isPersonalized
-          ? 'Tuyển chọn 6 thiết kế Haute Couture đồng điệu nhất với gu thời trang và chất liệu bạn vừa quan tâm.'
-          : 'Tuyển chọn 6 trang phục may đo cao cấp bán chạy nhất tại Atelier AURALIÈ.';
+          ? 'Tuyển chọn 4 thiết kế Haute Couture đồng điệu nhất với gu thời trang và chất liệu bạn vừa quan tâm.'
+          : 'Tuyển chọn 4 trang phục may đo cao cấp bán chạy nhất tại Atelier AURALIÈ.';
       }
 
       grid.innerHTML = products.map(p => `
@@ -1596,7 +1486,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <img src="${p.img || 'assets/card_1.jpg'}" alt="${p.name}">
             ${p.tag ? `<span class="card-tag">${p.tag}</span>` : ''}
             <div class="card-quick-actions">
-              <button class="btn-add-cart" onclick="event.stopPropagation(); window.addToCart({ id: ${p.id}, name: '${p.name.replace(/'/g, "\\'")}', category: '${p.category || 'Haute Couture'}', price: ${p.price}, img: '${p.img || 'assets/card_1.jpg'}' })">
+              <button type="button" class="btn-add-cart">
                 <i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng
               </button>
             </div>
@@ -1613,9 +1503,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="card-price-row" style="margin-top: 0.8rem;">
               <span class="card-price" style="font-size: 1.1rem;">${Number(p.price).toLocaleString('vi-VN')} ₫</span>
-              <span class="card-rating open-reviews-btn" title="Đánh giá chất lượng">
-                <i class="fa-solid fa-star"></i> ${Number(p.rating || 5.0).toFixed(1)}
-              </span>
+              ${p.reviewCount > 0 ? `<span class="card-rating open-reviews-btn" title="Xem đánh giá"><i class="fa-solid fa-star"></i> ${Number(p.rating).toFixed(1)}</span>` : ''}
             </div>
           </div>
         </article>
@@ -1629,7 +1517,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const prodTitle = card.getAttribute('data-title');
           if (window.AuralieTracking) {
             window.AuralieTracking.track('product_view', {
-              product_id: pid,
+              productId: pid,
               properties: { name: prodTitle, source: 'recommendation_section' }
             });
           }
@@ -1653,16 +1541,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Binds category tabs on blog page
+  // Binds category tabs and search on blog page
   const blogTabBtns = document.querySelectorAll('.blog-tab-btn');
   blogTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       blogTabBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const cat = btn.getAttribute('data-blog-cat') || 'all';
-      window.loadBlogPage(cat);
+      window.loadBlogPage(cat, 1, blogSearch);
     });
   });
+
+  const blogSearchInput = document.querySelector('.widget-search-form input');
+  const blogSearchBtn = document.querySelector('.widget-search-form button');
+  if (blogSearchInput) {
+    const runBlogSearch = () => window.loadBlogPage(blogCat, 1, blogSearchInput.value.trim());
+    blogSearchInput.addEventListener('keypress', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runBlogSearch();
+      }
+    });
+    blogSearchBtn?.addEventListener('click', runBlogSearch);
+  }
 
   // Lookbook Collection Tabs Filtering (collections.html)
   const collectionTabBtns = document.querySelectorAll('.collection-tabs .tab-btn');
@@ -1672,15 +1573,16 @@ document.addEventListener('DOMContentLoaded', () => {
         collectionTabBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
 
-        const filterText = btn.textContent.trim().toLowerCase();
+        const filterTab = btn.getAttribute('data-tab') || btn.textContent.trim().toLowerCase();
         const lookbookCards = document.querySelectorAll('main .fashion-card');
 
         lookbookCards.forEach(card => {
-          if (filterText.includes('tất cả')) {
+          if (filterTab === 'all' || filterTab.includes('tất cả')) {
             card.style.display = 'flex';
           } else {
+            const cardTags = (card.getAttribute('data-tags') || '').toLowerCase();
             const cardCatText = card.textContent.toLowerCase();
-            if (cardCatText.includes(filterText) || cardCatText.includes(filterText.replace('phụ kiện luxury', 'túi'))) {
+            if (cardTags.includes(filterTab) || cardCatText.includes(filterTab)) {
               card.style.display = 'flex';
             } else {
               card.style.display = 'none';
@@ -1697,92 +1599,92 @@ document.addEventListener('DOMContentLoaded', () => {
   const lookbookData = [
     {
       id: 1,
-      tag: 'LOOKBOOK #01',
+      tag: 'BỘ SƯU TẬP #01',
       category: 'BỘ SƯU TẬP THU ĐÔNG',
-      title: 'Winter Cashmere Tailored 2026',
+      title: 'Tuyệt Tác May Đo Cashmere Thu Đông 2026',
       img: 'assets/products/vest_1_double_breasted.jpg',
       thumbs: ['assets/products/vest_1_double_breasted.jpg', 'assets/products/vest_2_black_blazer.jpg', 'assets/products/vest_3_velvet_tuxedo.jpg'],
       concept: 'Bản giao thoa tinh tế giữa phong cách may đo chuẩn quý tộc Châu Âu và chất liệu len Cashmere thượng hạng vùng Piedmont (Ý). Từng đường cắt cúp tạo phom dáng chuẩn mực, cân đối tỉ lệ cơ thể và toát lên khí chất quyền lực, đĩnh đạc của giới thượng lưu.',
-      tailoring: 'Cắt cúp Bespoke 3D, đệm vai bán thủ công',
-      fabric: '100% Cashmere Loro Piana Ý',
-      palette: 'Midnight Charcoal & Jet Black',
-      origin: 'Milan Atelier & Biella Weavers',
+      tailoring: 'Cắt cúp chuẩn 3D, đệm vai bán thủ công',
+      fabric: '100% Len Cashmere Loro Piana Ý',
+      palette: 'Than Đá Sẫm & Đen Tuyền',
+      origin: 'Xưởng May Milan & Nhà Dệt Biella, Ý',
       stylist: 'Phối cùng áo sơ mi lụa Poplin trắng tinh khôi, cà vạt lụa dệt kim đen và giày Oxford da bê bóng bẩy cho các buổi dạ tiệc ngoại giao và hội nghị thượng đỉnh quốc tế.',
       shopLink: 'index.html?search=Vest#catalog'
     },
     {
       id: 2,
-      tag: 'LOOKBOOK #02',
-      category: 'HAUTE COUTURE RUNWAY',
-      title: 'Auralia Silk Evening Dress',
+      tag: 'BỘ SƯU TẬP #02',
+      category: 'SÀN DIỄN THỜI TRANG CAO CẤP',
+      title: 'Đầm Lụa Dạ Hội Auralia Thượng Hạng',
       img: 'assets/products/dress_1_silk_minimalist.jpg',
       thumbs: ['assets/products/dress_1_silk_minimalist.jpg', 'assets/products/dress_2_emerald_velvet.jpg', 'assets/products/dress_3_midnight_satin.jpg'],
-      concept: 'Tuyệt phẩm đầm dạ hội dệt từ lụa tơ tằm nguyên bản cao cấp, áp dụng kỹ thuật draping điêu khắc trực tiếp trên phom ma-nơ-canh Paris. Thiết kế đường xẻ tà sắc sảo cùng bờ vai quyến rũ tôn vinh đường cong tự nhiên và nét đẹp kiêu sa lộng lẫy dưới ánh đèn đêm.',
-      tailoring: 'Draping 3D Haute Couture Paris',
-      fabric: '100% Lụa Tơ Tằm Bảo Lộc & Taffeta Pháp',
-      palette: 'Obsidian Noir & Ánh Kim Vàng 18K',
-      origin: 'Paris Fashion Week Runway Capsule',
-      stylist: 'Hoàn hảo khi kết hợp cùng trang sức kim cương solitaire, khuyên tai giọt nước và ví cầm tay đính đá ngọc lục bảo trong các đêm tiệc Gala thảm đỏ.',
+      concept: 'Tuyệt phẩm đầm dạ hội dệt từ lụa tơ tằm nguyên bản cao cấp, áp dụng kỹ thuật tạo nếp trực tiếp trên phom ma-nơ-canh Paris. Thiết kế đường xẻ tà sắc sảo cùng bờ vai quyến rũ tôn vinh đường cong tự nhiên và nét đẹp kiêu sa lộng lẫy dưới ánh đèn đêm.',
+      tailoring: 'Tạo phom 3D Thời Trang Cao Cấp Paris',
+      fabric: '100% Lụa Tơ Tằm Bảo Lộc & Lụa Taffeta Pháp',
+      palette: 'Đen Huyền Bí & Ánh Kim Vàng 18K',
+      origin: 'Tuần Lễ Thời Trang Paris',
+      stylist: 'Hoàn hảo khi kết hợp cùng trang sức kim cương đơn giản, khuyên tai giọt nước và ví cầm tay đính đá ngọc lục bảo trong các đêm tiệc thảm đỏ.',
       shopLink: 'index.html?search=Đầm#catalog'
     },
     {
       id: 3,
-      tag: 'LOOKBOOK #03',
-      category: 'MINIMALIST COLLECTION',
-      title: 'Oversized Knitwear Capsule',
+      tag: 'BỘ SƯU TẬP #03',
+      category: 'BỘ SƯU TẬP TỐI GIẢN',
+      title: 'Len Dệt Kim Dáng Rộng Thanh Lịch',
       img: 'assets/products/coat_1_cashmere_sweater.jpg',
       thumbs: ['assets/products/coat_1_cashmere_sweater.jpg', 'assets/products/coat_3_cashmere_trench.jpg', 'assets/products/coat_4_double_faced_wool.jpg'],
-      concept: 'Biểu tượng của xu hướng Quiet Luxury (Sang trọng thầm lặng). Những chiếc áo len dệt kim sợi len cừu Merino chải kỹ mang phom dáng thả lỏng tinh tế, đem lại cảm giác ấm áp, thư thái và đẳng cấp vượt thời gian không cần phô trương.',
-      tailoring: 'Dệt kim nguyên khối Seamless Knit',
-      fabric: 'Superfine Merino Wool & Cashmere pha lụa',
-      palette: 'Warm Oatmeal, Sandstone & Mộc Trai',
-      origin: 'Biella Atelier, Italy',
-      stylist: 'Phối cùng quần âu ống rộng lụa tơ tằm hoặc chân váy midi xếp ly, kết hợp bốt da lộn cổ thấp cho những buổi gặp gỡ trà chiều hoặc kỳ nghỉ dưỡng cuối tuần.',
+      concept: 'Biểu tượng của phong cách sang trọng thầm lặng. Những chiếc áo len dệt kim sợi len cừu Merino chải kỹ mang phom dáng thả lỏng tinh tế, đem lại cảm giác ấm áp, thư thái và đẳng cấp vượt thời gian không cần phô trương.',
+      tailoring: 'Dệt kim nguyên khối liền mạch',
+      fabric: 'Len Lông Cừu Merino Siêu Mịn & Cashmere Pha Lụa',
+      palette: 'Yến Mạch Ấm, Cát Tự Nhiên & Trắng Ngọc Trai',
+      origin: 'Xưởng Dệt Biella, Ý',
+      stylist: 'Phối cùng quần âu ống rộng lụa tơ tằm hoặc chân váy xếp ly ngang gối, kết hợp bốt da lộn cổ thấp cho những buổi gặp gỡ trà chiều hoặc kỳ nghỉ dưỡng cuối tuần.',
       shopLink: 'index.html?search=Len#catalog'
     },
     {
       id: 4,
-      tag: 'LOOKBOOK #04',
-      category: 'LUXURY ACCESSORIES',
-      title: 'Heritage Leather Goods',
+      tag: 'BỘ SƯU TẬP #04',
+      category: 'PHỤ KIỆN DA XA XỈ',
+      title: 'Đồ Da Di Sản Chế Tác Thủ Công',
       img: 'assets/products/bag_1_heritage_tan_handbag.jpg',
       thumbs: ['assets/products/bag_1_heritage_tan_handbag.jpg', 'assets/products/bag_2_ostrich_tote.jpg', 'assets/products/bag_3_mini_flap_crossbody.jpg'],
-      concept: 'Bộ sưu tập đồ da thủ công trường tồn với thời gian. Sử dụng dòng da thuộc thảo mộc Full-grain nguyên tấm từ vùng Florence, kết hợp các chi tiết kim loại đúc đặc mạ vàng 18K bền màu vĩnh cửu.',
-      tailoring: 'Khâu tay thủ công Saddle Stitching',
-      fabric: 'Da bò thuộc thảo mộc Tuscany Full-Grain',
-      palette: 'Caramel Cognac & Khóa mạ vàng 18K',
-      origin: 'Florence Workshops, Italy',
-      stylist: 'Điểm nhấn hoàn hảo cho cả trang phục công sở hiện đại lẫn phong cách casual cuối tuần thanh lịch. Dễ dàng phối cùng áo măng tô dạ dáng dài.',
+      concept: 'Bộ sưu tập đồ da thủ công trường tồn với thời gian. Sử dụng dòng da bò nguyên tấm thuộc thảo mộc từ vùng Florence, kết hợp các chi tiết kim loại đúc đặc mạ vàng 18K bền màu vĩnh cửu.',
+      tailoring: 'Khâu tay thủ công mũi yên ngựa truyền thống',
+      fabric: 'Da Bò Nguyên Tấm Thuộc Thảo Mộc Tuscany',
+      palette: 'Nâu Caramel Cognac & Khóa Mạ Vàng 18K',
+      origin: 'Xưởng Chế Tác Thủ Công Florence, Ý',
+      stylist: 'Điểm nhấn hoàn hảo cho cả trang phục công sở hiện đại lẫn phong cách dạo phố cuối tuần thanh lịch. Dễ dàng phối cùng áo măng tô dạ dáng dài.',
       shopLink: 'index.html?search=Túi#catalog'
     },
     {
       id: 5,
-      tag: 'LOOKBOOK #05',
-      category: 'WOMEN TAILORED SUITS',
-      title: 'Modern Power Suiting',
+      tag: 'BỘ SƯU TẬP #05',
+      category: 'THỜI TRANG NỮ MAY ĐO QUYỀN LỰC',
+      title: 'Blazer & Vest Nữ Quyền Lực Hiện Đại',
       img: 'assets/products/vest_2_black_blazer.jpg',
       thumbs: ['assets/products/vest_2_black_blazer.jpg', 'assets/products/vest_4_wool_blazer.jpg', 'assets/products/vest_5_ivory_satin.jpg'],
-      concept: 'Thiết kế bộ vest nữ tôn vinh nữ quyền và tầm vóc của các nữ lãnh đạo kiệt xuất. Đường vai sắc gọn kết hợp đường eo chiết lượn sóng tạo nên sự quyền lực tối thượng nhưng vẫn đầy nét mềm mại, quyến rũ.',
-      tailoring: 'Bespoke Savile Row Tailored Cut',
-      fabric: 'Len Wool Crepe Ý & Lót lụa Habotai',
-      palette: 'Classic Midnight Charcoal & Ivory White',
-      origin: 'London Savile Row Inspired',
-      stylist: 'Kết hợp cùng áo ren tơ tằm cổ chữ V bên trong, giày cao gót mũi nhọn da bóng và đồng hồ mặt số vàng khối cho thần thái nữ chủ tịch tự tin.',
+      concept: 'Thiết kế bộ vest nữ tôn vinh khí chất và tầm vóc của các nữ lãnh đạo kiệt xuất. Đường vai sắc gọn kết hợp đường eo chiết lượn sóng tạo nên sự quyền lực tối thượng nhưng vẫn đầy nét mềm mại, quyến rũ.',
+      tailoring: 'Cắt May Đo Riêng Chuẩn Phom Savile Row',
+      fabric: 'Len Wool Crepe Ý & Lót Lụa Habotai',
+      palette: 'Than Đá Cổ Điển & Trắng Ngà Tinh Khôi',
+      origin: 'Cảm Hứng Savile Row, Luân Đôn',
+      stylist: 'Kết hợp cùng áo ren tơ tằm cổ chữ V bên trong, giày cao gót mũi nhọn da bóng và đồng hồ mặt số vàng khối cho thần thái tự tin.',
       shopLink: 'index.html?search=Vest#catalog'
     },
     {
       id: 6,
-      tag: 'LOOKBOOK #06',
-      category: 'GENTLEMAN COLLECTION',
-      title: 'Midnight Navy Tailored Suit',
+      tag: 'BỘ SƯU TẬP #06',
+      category: 'BỘ SƯU TẬP QUÝ ÔNG THƯỢNG LƯU',
+      title: 'Suit May Đo Xanh Đêm Đẳng Cấp',
       img: 'assets/products/vest_6_navy_pinstripe.jpg',
       thumbs: ['assets/products/vest_6_navy_pinstripe.jpg', 'assets/products/vest_3_velvet_tuxedo.jpg', 'assets/products/vest_7_burgundy_tuxedo.jpg'],
-      concept: 'Đỉnh cao của phong độ quý ông thượng lưu. Màu xanh Midnight Navy huyền bí dưới ánh đèn tiệc sang trọng, sử dụng vải Super 160s độc quyền dệt từ len cừu Úc nguyên lông cho bề mặt óng ả và độ rủ hoàn mỹ.',
-      tailoring: 'May đo chuẩn phom Napoli Bespoke',
-      fabric: 'Super 160s Worsted Wool Scabal',
-      palette: 'Deep Midnight Navy & Nút vỏ trai tự nhiên',
-      origin: 'Naples Atelier, Italy',
-      stylist: 'Đi kèm nơ dạ tiệc lụa Satin hoặc cà vạt lụa họa tiết Paisley chìm, khăn cài túi ngực (Pocket Square) lụa trắng và đồng hồ dây da cá sấu.',
+      concept: 'Đỉnh cao của phong độ quý ông thượng lưu. Màu xanh đêm huyền bí dưới ánh đèn tiệc sang trọng, sử dụng vải dệt từ len cừu Úc nguyên lông cao cấp cho bề mặt óng ả và độ rủ hoàn mỹ.',
+      tailoring: 'May Đo Độc Bản Chuẩn Phom Napoli',
+      fabric: 'Len Lông Cừu Úc Thượng Hạng Super 160s',
+      palette: 'Xanh Đêm Thẩm Thấu & Khuy Vỏ Trai Tự Nhiên',
+      origin: 'Xưởng May Napoli, Ý',
+      stylist: 'Đi kèm nơ dạ tiệc lụa Satin hoặc cà vạt lụa họa tiết chìm, khăn cài túi ngực lụa trắng và đồng hồ dây da cá sấu.',
       shopLink: 'index.html?search=Suit#catalog'
     }
   ];
@@ -1968,7 +1870,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalCategory = document.getElementById('modal-category');
   const modalTitle = document.getElementById('modal-title');
   const modalPrice = document.getElementById('modal-price');
-  const modalRatingVal = document.getElementById('modal-rating-val');
   const modalTag = document.getElementById('modal-product-tag');
 
   const modalTabBtns = document.querySelectorAll('.modal-tab-btn');
@@ -1987,85 +1888,118 @@ document.addEventListener('DOMContentLoaded', () => {
 
     qtyPlus.addEventListener('click', () => {
       let val = parseInt(qtyInput.value, 10) || 1;
-      if (val < 10) qtyInput.value = val + 1;
+      if (val < Number(qtyInput.max)) qtyInput.value = val + 1;
     });
+  }
+
+  let modalRequestVersion = 0;
+  let selectedProductVariant = null;
+  const variantSizes = document.querySelector('.modal-size-btns');
+  const variantColors = document.querySelector('.modal-color-dots');
+  const gallery = document.querySelector('.modal-thumbnails');
+  const modalSelectedSizeText = document.getElementById('modal-selected-size');
+  const modalSelectedColorText = document.getElementById('modal-selected-color');
+  const modalBtnAddCart = document.getElementById('modal-btn-add-cart');
+  const variantStatus = document.getElementById('modal-variant-status');
+
+  function renderProductSelection(product) {
+    const images = product.images.filter(image => image.image_url);
+    const variants = product.variants.filter(variant => variant.stock_quantity > 0);
+    const colors = [...new Set(variants.map(variant => variant.color))];
+    const preferred = variants.find(variant => variant.size === catalogFilters.size &&
+      (!catalogFilters.color || variant.color.toLowerCase().includes(catalogFilters.color.toLowerCase())));
+    const initial = preferred || variants[0];
+    const cover = images[0]?.image_url || '';
+    const displayImage = src => {
+      modalMainImg.hidden = !src;
+      if (src) modalMainImg.src = src;
+      else modalMainImg.removeAttribute('src');
+      gallery.querySelectorAll('img').forEach(thumb => thumb.classList.toggle('active', thumb.getAttribute('src') === src));
+    };
+    gallery.replaceChildren(...images.map((image, index) => {
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'product-gallery-thumb';
+      thumb.setAttribute('aria-label', 'Xem ảnh ' + (index + 1));
+      const preview = document.createElement('img');
+      preview.className = 'modal-thumb';
+      preview.src = image.image_url;
+      preview.alt = '';
+      thumb.append(preview);
+      thumb.onclick = () => displayImage(image.image_url);
+      return thumb;
+    }));
+    const options = (container, values, selected, action) => {
+      container.replaceChildren(...values.map(value => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'size-btn' + (value === selected ? ' active' : '');
+        button.setAttribute('aria-pressed', String(value === selected));
+        button.textContent = value === 'FreeSize' ? 'Một cỡ' : value;
+        button.dataset.value = value;
+        button.onclick = () => action(value);
+        return button;
+      }));
+    };
+    const select = (color, size) => {
+      const available = variants.filter(variant => variant.color === color);
+      const variant = available.find(entry => entry.size === size) || available[0];
+      if (!variant) return;
+      const image = images.find(entry => Number(entry.variant_id) === Number(variant.id))
+        || images.find(entry => entry.color && entry.color === color);
+      selectedProductVariant = { ...variant, image: image?.image_url || cover };
+      options(variantColors, colors, color, next => select(next, variant.size));
+      options(variantSizes, [...new Set(available.map(entry => entry.size))], variant.size, next => select(color, next));
+      modalSelectedColorText.textContent = color;
+      modalSelectedSizeText.textContent = variant.size === 'FreeSize' ? 'Một cỡ' : variant.size;
+      window.activeModalProductPrice = Number(variant.variant_price ?? product.base_price);
+      modalPrice.textContent = window.activeModalProductPrice.toLocaleString('vi-VN') + ' ₫';
+      qtyInput.max = Math.min(10, variant.stock_quantity);
+      qtyInput.value = Math.min(Number(qtyInput.value) || 1, Number(qtyInput.max));
+      displayImage(selectedProductVariant.image);
+    };
+    displayImage(cover);
+    if (initial) select(initial.color, initial.size);
+    modalBtnAddCart.disabled = !initial;
+    variantStatus.textContent = initial ? '' : 'Sản phẩm hiện hết hàng.';
   }
 
   // Open Modal function
   const openProductModal = (card, focusTab = 'tab-reviews') => {
     if (!productModal) return;
 
-    const productId = card.getAttribute('data-id') || 1;
+    const productId = Number(card.dataset.id);
+    const requestVersion = ++modalRequestVersion;
     const title = card.getAttribute('data-title') || 'Sản phẩm Haute Couture';
     const category = card.getAttribute('data-category') || 'Thời trang cao cấp';
     const price = card.getAttribute('data-price') || '12.500.000 ₫';
     const rawPrice = card.getAttribute('data-price-raw') || 12500000;
-    const rating = card.getAttribute('data-rating') || '4.9';
-    const img = card.getAttribute('data-img') || 'assets/card_1.jpg';
+    const img = card.dataset.img || '';
     const desc = card.getAttribute('data-desc') || 'Sản phẩm thuộc bộ sưu tập Haute Couture độc quyền từ thương hiệu AURALIÈ.';
 
-    window.activeModalProductId = productId;
+    window.activeModalProductId = null;
     window.activeModalProductPrice = Number(rawPrice);
     window.activeModalProductName = title;
     window.activeModalProductCategory = category;
     window.activeModalProductCatSlug = card.getAttribute('data-cat') || '';
-    window.activeModalProductImg = img;
 
     // Cập nhật các nút Size trong Modal theo đúng danh mục mặt hàng (Không dùng chung size quần áo)
-    const modalSizeBtnsContainer = document.querySelector('.modal-size-btns');
-    const modalSelectedSizeText = document.getElementById('modal-selected-size');
-    const catCheck = (category || '').toLowerCase();
-    const catSlugCheck = (card.getAttribute('data-cat') || '').toLowerCase();
-
-    if (modalSizeBtnsContainer) {
-      let availableSizes = ['S', 'M', 'L', 'XL'];
-      if (catCheck.includes('túi') || catSlugCheck.includes('tui')) {
-        // Túi Xách: Không dùng S/M/L quần áo mà dùng phân khúc kích thước túi
-        availableSizes = ['Petite', 'Classic', 'Grand Tote'];
-      } else if (catCheck.includes('giày') || catSlugCheck.includes('giay') || catCheck.includes('phụ kiện')) {
-        // Giày & Phụ kiện: Dùng size giày EU hoặc kích cỡ thắt lưng
-        if (catCheck.includes('nữ') || title.toLowerCase().includes('nữ') || title.toLowerCase().includes('cao gót') || title.toLowerCase().includes('sandal')) {
-          availableSizes = ['35', '36', '37', '38', '39'];
-        } else {
-          availableSizes = ['39', '40', '41', '42', '43'];
-        }
-      } else if (catCheck.includes('đầm') || catCheck.includes('váy') || catSlugCheck.includes('dam') || catSlugCheck.includes('vay')) {
-        // Đầm dạ hội
-        availableSizes = ['XS', 'S', 'M', 'L'];
-      } else if (catCheck.includes('khoác') || catSlugCheck.includes('khoac')) {
-        // Áo khoác Thu Đông
-        availableSizes = ['S', 'M', 'L', 'XL', 'XXL'];
-      } else {
-        // Áo Vest & Blazer
-        availableSizes = ['S', 'M', 'L', 'XL'];
-      }
-
-      modalSizeBtnsContainer.innerHTML = availableSizes.map((sz, idx) => `
-        <button type="button" class="size-btn ${idx === 1 || (availableSizes.length === 1 && idx === 0) ? 'active' : ''}">${sz}</button>
-      `).join('');
-
-      const defaultSelected = availableSizes[1] || availableSizes[0] || 'M';
-      if (modalSelectedSizeText) modalSelectedSizeText.textContent = defaultSelected;
-
-      modalSizeBtnsContainer.querySelectorAll('.size-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          modalSizeBtnsContainer.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          if (modalSelectedSizeText) modalSelectedSizeText.textContent = btn.textContent.trim();
-        });
-      });
-    }
-
-    // Cập nhật trạng thái biểu tượng trái tim (Đỏ nếu đã có trong Wishlist)
-    if (typeof window.updateModalWishlistButtonState === 'function') {
-      window.updateModalWishlistButtonState(productId);
-    }
+    selectedProductVariant = null;
+    modalBtnAddCart.disabled = true;
+    variantStatus.textContent = 'Đang tải biến thể sản phẩm…';
+    variantColors.replaceChildren();
+    variantSizes.replaceChildren();
+    gallery.replaceChildren();
+    modalSelectedColorText.textContent = '—';
+    modalSelectedSizeText.textContent = '—';
+    qtyInput.value = 1;
 
     if (modalTitle) modalTitle.textContent = title;
     if (modalCategory) modalCategory.textContent = category;
     if (modalPrice) modalPrice.textContent = price;
-    if (modalRatingVal) modalRatingVal.textContent = rating;
-    if (modalMainImg) modalMainImg.src = img;
+    modalMainImg.hidden = !img;
+    if (img) modalMainImg.src = img;
+    else modalMainImg.removeAttribute('src');
     if (modalTag) {
       modalTag.textContent = card.dataset.tag || '';
       modalTag.hidden = !card.dataset.tag;
@@ -2074,10 +2008,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalDescElem = document.getElementById('modal-desc');
     if (modalDescElem) modalDescElem.textContent = desc;
 
-    // Load Live Reviews directly from SQL Server
-    if (typeof window.fetchProductReviews === 'function') {
-      window.fetchProductReviews(productId);
-    }
+    renderReviewSummary([]);
+    document.getElementById('reviews-list').textContent = '';
+    document.getElementById('write-review-form').classList.add('hidden');
 
     // Dynamic Secondary Attributes (Thuộc tính phụ sản phẩm)
     const catLower = category.toLowerCase();
@@ -2162,10 +2095,36 @@ document.addEventListener('DOMContentLoaded', () => {
     productModal.classList.add('active');
     productModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    void (async () => {
+      try {
+        let id = productId;
+        if (!Number.isInteger(id) || id < 1) {
+          const matches = await Commerce.request(`/api/v1/products?search=${encodeURIComponent(title)}`);
+          id = matches.find(item => item.name === title)?.id;
+        }
+        if (!id) throw new Error('Sản phẩm này hiện không có trong danh mục.');
+        const product = await Commerce.request(`/api/v1/products/${id}`);
+        if (requestVersion !== modalRequestVersion) return;
+        window.activeModalProductId = product.id;
+        window.activeModalProductName = product.name;
+        window.activeModalProductCatSlug = product.category_slug;
+        modalTitle.textContent = product.name;
+        modalCategory.textContent = product.category_name || category;
+        modalMainImg.alt = product.name;
+        renderProductSelection(product);
+        productModal.dataset.productId = product.id;
+        window.updateModalWishlistButtonState?.(product.id);
+        window.fetchProductReviews(product.id);
+      } catch (error) {
+        if (requestVersion === modalRequestVersion) variantStatus.textContent = error.message;
+      }
+    })();
   };
 
   const closeProductModal = () => {
     if (!productModal) return;
+    modalRequestVersion++;
+    window.activeModalProductId = null;
     productModal.classList.remove('active');
     productModal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -2190,53 +2149,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  // Thumbnail Gallery Switcher in Modal
-  const modalThumbs = document.querySelectorAll('.modal-thumb');
-  if (modalThumbs.length > 0 && modalMainImg) {
-    modalThumbs.forEach((thumb, idx) => {
-      thumb.addEventListener('click', () => {
-        modalThumbs.forEach(t => t.classList.remove('active'));
-        thumb.classList.add('active');
-        modalMainImg.style.transition = 'opacity 0.2s ease';
-        modalMainImg.style.opacity = '0.3';
-        setTimeout(() => {
-          modalMainImg.src = thumb.src;
-          modalMainImg.style.opacity = '1';
-        }, 150);
-        if (window.AuralieTracking) {
-          const pid = parseInt(String((productModal && productModal.getAttribute('data-product-id')) || '').replace(/\D/g, ''), 10) || null;
-          window.AuralieTracking.track('product_image_view', {
-            productId: pid,
-            properties: { image_index: idx, image_src: thumb.getAttribute('src') },
-            dedupeKey: `img-view-${pid}-${idx}`
-          });
-        }
-      });
-    });
-  }
-
   // Review Filter Pills inside Modal (Tất cả, 5 Sao, 4 Sao,...)
+  let activeReviewFilter = 'all';
   const reviewPills = document.querySelectorAll('.review-pill');
   if (reviewPills.length > 0) {
     reviewPills.forEach(pill => {
       pill.addEventListener('click', () => {
         reviewPills.forEach(p => p.classList.remove('active'));
         pill.classList.add('active');
-        const filterText = pill.textContent.trim().toLowerCase();
-        const reviewItems = document.querySelectorAll('#reviews-list .review-item');
-        reviewItems.forEach(item => {
-          if (filterText.includes('tất cả')) {
-            item.style.display = 'block';
-          } else if (filterText.includes('5 sao')) {
-            const stars = item.querySelectorAll('.review-stars-given .fa-star').length;
-            item.style.display = stars === 5 ? 'block' : 'none';
-          } else if (filterText.includes('4 sao')) {
-            const stars = item.querySelectorAll('.review-stars-given .fa-star').length;
-            item.style.display = stars === 4 ? 'block' : 'none';
-          } else if (filterText.includes('hình ảnh')) {
-            item.style.display = 'block';
-          }
-        });
+        activeReviewFilter = pill.dataset.reviewFilter || 'all';
+        if (window.activeModalProductId) {
+          window.fetchProductReviews(window.activeModalProductId, 1, activeReviewFilter);
+        }
       });
     });
   }
@@ -2295,61 +2219,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Color Swatch Selection inside Modal (Đổi ảnh theo màu sắc tương ứng)
-  const modalColorDots = document.querySelectorAll('.modal-color-dots .color-dot');
-  const modalSelectedColorText = document.getElementById('modal-selected-color');
-  modalColorDots.forEach((dot, dotIdx) => {
-    dot.addEventListener('click', () => {
-      modalColorDots.forEach(d => d.classList.remove('selected'));
-      dot.classList.add('selected');
-      const colorName = dot.getAttribute('data-color') || 'Đen Tuyền';
-      if (modalSelectedColorText) modalSelectedColorText.textContent = colorName;
-
-      // Đổi ảnh chính tương ứng khi chọn màu
-      const colorImg = dot.getAttribute('data-img');
-      const thumbs = document.querySelectorAll('.modal-thumbnails .modal-thumb');
-      if (modalMainImg) {
-        if (colorImg) {
-          modalMainImg.src = colorImg;
-        } else if (thumbs && thumbs[dotIdx]) {
-          modalMainImg.src = thumbs[dotIdx].src;
-          thumbs.forEach(t => t.classList.remove('active'));
-          thumbs[dotIdx].classList.add('active');
-        }
-      }
-
-      if (window.AuralieTracking) {
-        const pid = parseInt(String((productModal && productModal.getAttribute('data-product-id')) || '').replace(/\D/g, ''), 10) || null;
-        window.AuralieTracking.track('product_variant_select', {
-          productId: pid,
-          properties: { variant_type: 'color', color: colorName, size: modalSelectedSizeText ? modalSelectedSizeText.textContent.trim() : null },
-          dedupeKey: `var-color-${pid}-${colorName}`
-        });
-      }
-    });
-  });
-
-  // Size Button Selection inside Modal
-  const modalSizeBtns = document.querySelectorAll('.modal-size-btns .size-btn');
-  const modalSelectedSizeText = document.getElementById('modal-selected-size');
-  modalSizeBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      modalSizeBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      if (modalSelectedSizeText) modalSelectedSizeText.textContent = btn.textContent;
-      if (window.AuralieTracking) {
-        const pid = parseInt(String((productModal && productModal.getAttribute('data-product-id')) || '').replace(/\D/g, ''), 10) || null;
-        window.AuralieTracking.track('product_variant_select', {
-          productId: pid,
-          properties: { variant_type: 'size', size: btn.textContent.trim(), color: modalSelectedColorText ? modalSelectedColorText.textContent.trim() : null },
-          dedupeKey: `var-size-${pid}-${btn.textContent.trim()}`
-        });
-      }
-    });
-  }
-
-);
-
-  // 10.1. SIZE GUIDE MODAL LOGIC (BẢNG QUY ĐỔI KÍCH CỠ CHUẨN AURALIÈ THEO TỪNG MẶT HÀNG)
   const sizeGuideModal = document.getElementById('size-guide-modal');
   const openSizeGuideBtn = document.getElementById('open-size-guide-btn');
   const closeSizeGuideModalBtn = document.getElementById('close-size-guide-modal');
@@ -2533,84 +2402,115 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnApplySizeToProduct) {
     btnApplySizeToProduct.addEventListener('click', () => {
       const selectedSize = calcSizeOutput ? calcSizeOutput.textContent.trim() : 'M';
-      let matched = false;
-      modalSizeBtns.forEach(btn => {
-        if (btn.textContent.trim().toUpperCase() === selectedSize.toUpperCase()) {
-          modalSizeBtns.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          if (modalSelectedSizeText) modalSelectedSizeText.textContent = btn.textContent;
-          matched = true;
-        }
-      });
-      if (!matched && modalSelectedSizeText) {
-        modalSelectedSizeText.textContent = selectedSize;
-      }
+      [...variantSizes.querySelectorAll('button')].find(btn => btn.dataset.value.toUpperCase() === selectedSize.toUpperCase())?.click();
       closeSizeGuideModal();
     });
   }
 
   // Modal Add to Cart Action (Lưu sản phẩm đã chọn vào Giỏ Hàng)
-  const modalBtnAddCart = document.getElementById('modal-btn-add-cart');
   if (modalBtnAddCart) {
     modalBtnAddCart.addEventListener('click', () => {
-      const size = modalSelectedSizeText ? modalSelectedSizeText.textContent.trim() : 'M';
-      const color = modalSelectedColorText ? modalSelectedColorText.textContent.trim() : 'Đen Tuyền';
+      if (!selectedProductVariant || !window.activeModalProductId) return;
+      const { id: variantId, size, color, image } = selectedProductVariant;
       const qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
 
       window.addToCart({
-        id: window.activeModalProductId || 1,
+        id: window.activeModalProductId,
+        variantId,
         name: modalTitle ? modalTitle.textContent.trim() : 'Sản phẩm Haute Couture',
         category: modalCategory ? modalCategory.textContent.trim() : 'Haute Couture',
-        price: window.activeModalProductPrice || 12500000,
-        img: modalMainImg ? modalMainImg.src : 'assets/card_1.jpg',
+        price: window.activeModalProductPrice,
+        img: image,
         size,
         color,
         qty
       });
 
-      modalBtnAddCart.innerHTML = '<i class="fa-solid fa-check"></i> Đã Thêm Giỏ Hàng!';
-      modalBtnAddCart.style.background = 'var(--accent-gold)';
-      setTimeout(() => {
-        modalBtnAddCart.innerHTML = '<i class="fa-solid fa-bag-shopping"></i> Thêm Vào Giỏ Hàng';
-        modalBtnAddCart.style.background = '';
-      }, 1800);
     });
   }
 
-  // Live Product Reviews Fetcher từ SQL Server (AURALIE_FashionDB)
-  window.fetchProductReviews = function(productId) {
+  function renderReviewSummary(summaryInput, activeFilter = 'all') {
+    const isArray = Array.isArray(summaryInput);
+    const totalReviews = isArray ? summaryInput.length : Number(summaryInput?.totalReviews || 0);
+    const hasReviews = totalReviews > 0;
+    const header = document.getElementById('modal-rating-scroll-trigger');
+    const summary = document.querySelector('.reviews-summary-card');
+    const filters = document.querySelector('.reviews-filter-pills');
+    header.hidden = summary.hidden = filters.hidden = !hasReviews;
+    document.getElementById('modal-tab-count').textContent = totalReviews;
+    if (!hasReviews) return;
+
+    const counts = [0, 0, 0, 0, 0, 0];
+    let average = '5.0';
+    let withImageCount = 0;
+    if (isArray) {
+      for (const review of summaryInput) counts[Number(review.rating)]++;
+      average = (summaryInput.reduce((sum, review) => sum + Number(review.rating), 0) / totalReviews).toFixed(1);
+      withImageCount = summaryInput.filter(review => review.image_url).length;
+    } else {
+      for (let star = 1; star <= 5; star++) counts[star] = Number(summaryInput?.ratingCounts?.[star] || 0);
+      average = Number(summaryInput?.averageRating ?? 5).toFixed(1);
+      withImageCount = Number(summaryInput?.withImageCount || 0);
+    }
+
+    document.getElementById('modal-rating-val').textContent = average;
+    document.getElementById('modal-review-count').textContent = `(${totalReviews} đánh giá)`;
+    document.getElementById('review-score-big').textContent = average;
+    summary.querySelector('.score-text').textContent = `Từ ${totalReviews} đánh giá`;
+    for (const stars of [header.querySelector('.stars-stars'), summary.querySelector('.score-stars')]) {
+      stars.innerHTML = Array.from({ length: 5 }, (_, index) =>
+        `<i class="fa-${index < Math.round(Number(average)) ? 'solid' : 'regular'} fa-star" aria-hidden="true"></i>`).join('');
+    }
+    summary.querySelectorAll('.bar-row').forEach((row, index) => {
+      const percent = Math.round(counts[5 - index] / totalReviews * 100) + '%';
+      row.querySelector('.bar-fill').style.width = percent;
+      row.lastElementChild.textContent = percent;
+    });
+    for (const pill of filters.querySelectorAll('[data-review-filter]')) {
+      const filter = pill.dataset.reviewFilter;
+      const label = filter === 'all' ? 'Tất cả' : filter === 'image' ? 'Có ảnh' : filter + ' sao';
+      const count = filter === 'all' ? totalReviews : filter === 'image' ? withImageCount : counts[Number(filter)];
+      pill.textContent = `${label} (${count})`;
+      pill.classList.toggle('active', filter === activeFilter);
+    }
+  }
+
+  window.fetchProductReviews = function(productId, page = 1, filter = 'all') {
     const reviewsList = document.getElementById('reviews-list');
-    const modalTabCount = document.getElementById('modal-tab-count');
-    const reviewCountBadge = document.getElementById('modal-review-count');
-    const modalRatingVal = document.getElementById('modal-rating-val');
+    const paginationEl = document.getElementById('reviews-pagination');
 
     if (!reviewsList) return;
+    activeReviewFilter = filter || 'all';
+    const pageNum = Math.max(1, Number(page) || 1);
     reviewsList.innerHTML = `
       <div style="text-align: center; padding: 2.5rem 1rem; color: var(--accent-gold);">
         <i class="fa-solid fa-spinner fa-spin" style="font-size: 1.8rem; margin-bottom: 0.5rem;"></i>
         <p style="font-size: 0.85rem; color: var(--text-muted); font-family: var(--font-serif);">Đang truy vấn đánh giá khách hàng trực tiếp từ SQL Server...</p>
       </div>
     `;
+    if (paginationEl) paginationEl.hidden = true;
 
-    fetch(`/api/v1/products/${productId}/reviews`)
+    const params = new URLSearchParams({ page: String(pageNum), limit: '10' });
+    if (activeReviewFilter === 'image') params.set('hasImage', '1');
+    else if (['1', '2', '3', '4', '5'].includes(activeReviewFilter)) params.set('rating', activeReviewFilter);
+
+    fetch(`/api/v1/products/${productId}/reviews?${params.toString()}`)
       .then(res => res.json())
       .then(data => {
+        if (Number(window.activeModalProductId) !== Number(productId)) return;
         if (data.status === 'success') {
           const revs = data.reviews || [];
-          const summary = data.summary || { averageRating: 5.0, totalReviews: revs.length };
-
-          if (modalTabCount) modalTabCount.textContent = summary.totalReviews;
-          if (reviewCountBadge) reviewCountBadge.textContent = `(${summary.totalReviews} Đánh giá từ khách hàng)`;
-          if (modalRatingVal) modalRatingVal.textContent = Number(summary.averageRating).toFixed(1);
+          renderReviewSummary(data.summary || revs, activeReviewFilter);
 
           if (revs.length === 0) {
             reviewsList.innerHTML = `
               <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); background: #faf8f5; border-radius: 8px; border: 1px dashed var(--border-light);">
                 <i class="fa-regular fa-comment-dots" style="font-size: 2.2rem; color: var(--accent-gold); margin-bottom: 0.5rem;"></i>
-                <p style="font-size: 0.95rem; font-weight: 600; color: var(--primary-dark);">Chưa có đánh giá nào cho sản phẩm này trong CSDL</p>
+                <p style="font-size: 0.95rem; font-weight: 600; color: var(--primary-dark);">Chưa có đánh giá nào phù hợp trong CSDL</p>
                 <p style="font-size: 0.82rem; color: #888;">Quý khách hãy là người đầu tiên chia sẻ cảm nhận trải nghiệm sản phẩm!</p>
               </div>
             `;
+            window.Commerce?.renderPagination?.(paginationEl, null);
             return;
           }
 
@@ -2623,38 +2523,48 @@ document.addEventListener('DOMContentLoaded', () => {
             const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
 
             return `
-              <div class="review-item" style="border-left: 3px solid var(--accent-gold); margin-bottom: 1rem; animation: fadeIn 0.4s ease;">
+              <div class="review-item" data-rating="${Number(r.rating)}" data-has-image="${Boolean(r.image_url)}" style="border-left: 3px solid var(--accent-gold); margin-bottom: 1rem; animation: fadeIn 0.4s ease;">
                 <div class="review-user-header">
                   <div class="review-avatar gold-av">${initials}</div>
                   <div class="review-user-info">
-                    <div class="review-user-name">${r.user_name} <span class="verified-buyer"><i class="fa-solid fa-shield-check"></i> ${r.is_verified_buyer ? 'Đã xác thực mua hàng' : 'Khách hàng'}</span></div>
+                    <div class="review-user-name">${Commerce.escape(r.user_name)} <span class="verified-buyer"><i class="fa-solid fa-shield-check"></i> ${r.is_verified_buyer ? 'Đã xác thực mua hàng' : 'Khách hàng'}</span></div>
                     <div class="review-meta">${r.variant_info || 'Trang phục may đo Haute Couture'} | ${dateStr}</div>
                   </div>
                   <div class="review-stars-given">${starsHTML}</div>
                 </div>
-                <p class="review-text">${r.comment}</p>
+                <p class="review-text">${Commerce.escape(r.comment)}</p>
                 <div class="review-actions">
                   <button class="btn-helpful" data-likes="${r.helpful_count || 0}" onclick="window.likeReview(${r.id}, this)"><i class="fa-regular fa-thumbs-up"></i> Hữu ích (${r.helpful_count || 0})</button>
                 </div>
               </div>
             `;
           }).join('');
+
+          window.Commerce?.renderPagination?.(paginationEl, data.pagination, nextPage => {
+            window.fetchProductReviews(productId, nextPage, activeReviewFilter);
+          }, 'đánh giá');
         }
       })
       .catch(err => {
+        if (Number(window.activeModalProductId) !== Number(productId)) return;
         console.error('Lỗi tải đánh giá:', err);
         reviewsList.innerHTML = `<div style="text-align: center; color: red; padding: 1.5rem;">Lỗi tải đánh giá từ CSDL.</div>`;
+        window.Commerce?.renderPagination?.(paginationEl, null);
       });
   };
 
-  window.likeReview = function(revId, btn) {
-    if (!revId) return;
-    const current = parseInt(btn.getAttribute('data-likes') || '0', 10);
-    const nextVal = current + 1;
-    btn.setAttribute('data-likes', nextVal);
-    btn.innerHTML = `<i class="fa-solid fa-thumbs-up" style="color:var(--accent-gold);"></i> Đã thích (${nextVal})`;
+  window.likeReview = async function(revId, btn) {
+    if (!revId || btn.disabled) return;
     btn.disabled = true;
-    fetch(`/api/v1/reviews/${revId}/like`, { method: 'POST' }).catch(e => console.warn('Like review failed:', e));
+    try {
+      await Commerce.request(`/api/v1/reviews/${revId}/like`, { method: 'POST' });
+      const count = Number(btn.dataset.likes) + 1;
+      btn.dataset.likes = count;
+      btn.innerHTML = `<i class="fa-solid fa-thumbs-up" style="color:var(--accent-gold);"></i> Đã thích (${count})`;
+    } catch (error) {
+      btn.disabled = false;
+      await Commerce.notify(error.message);
+    }
   };
 
   // Toggle Write Review Form
@@ -2665,10 +2575,10 @@ document.addEventListener('DOMContentLoaded', () => {
     toggleWriteReviewBtn.addEventListener('click', async () => {
       let currentUser = null;
       try {
-        currentUser = JSON.parse(sessionStorage.getItem('auralie_user') || localStorage.getItem('auralie_user') || 'null');
+        currentUser = JSON.parse(sessionStorage.getItem('auralie_user') || 'null');
       } catch (e) { currentUser = null; }
 
-      if (!currentUser) {
+      if (!currentUser || !sessionStorage.getItem('auralie_token')) {
         window.showLuxuryAlert({
           title: 'Yêu Cầu Đăng Nhập',
           message: 'Chưa đăng nhập quý khách chỉ có thể xem các đánh giá từ khách hàng khác. Vui lòng đăng nhập để gửi đánh giá sản phẩm.',
@@ -2679,11 +2589,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const prodId = window.activeModalProductId || 1;
+      const prodId = window.activeModalProductId;
+      if (!prodId) return;
       try {
-        const checkRes = await fetch(`/api/v1/products/${prodId}/reviews/eligibility?email=${encodeURIComponent(currentUser.email || '')}&phone=${encodeURIComponent(currentUser.phone || '')}`);
-        const checkData = await checkRes.json();
-        if (checkData && checkData.data && checkData.data.eligible === false) {
+        const checkData = await Commerce.request(`/api/v1/products/${prodId}/reviews/eligibility`);
+        if (!checkData.eligible) {
           window.showLuxuryAlert({
             title: 'Chưa Thể Đánh Giá',
             message: 'Chỉ khách hàng <strong>đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED)</strong> mới được quyền gửi đánh giá.',
@@ -2693,15 +2603,14 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
       } catch (err) {
-        console.warn('Review eligibility check bypassed:', err);
+        await Commerce.notify(err.message);
+        return;
       }
 
       writeReviewForm.classList.toggle('hidden');
       if (!writeReviewForm.classList.contains('hidden')) {
         const nameInput = document.getElementById('review-user-name');
-        if (nameInput && currentUser.name && !nameInput.value) {
-          nameInput.value = currentUser.name;
-        }
+        if (nameInput) nameInput.value = currentUser.fullName || '';
         writeReviewForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     });
@@ -2713,7 +2622,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentRatingScore = 5;
 
   if (starPicker) {
-    const stars = starPicker.querySelectorAll('i');
+    const stars = starPicker.querySelectorAll('button');
     const ratingLabels = {
       1: '1/5 - Rất không hài lòng',
       2: '2/5 - Chưa hài lòng',
@@ -2726,11 +2635,8 @@ document.addEventListener('DOMContentLoaded', () => {
       star.addEventListener('click', () => {
         currentRatingScore = idx + 1;
         stars.forEach((s, sIdx) => {
-          if (sIdx <= idx) {
-            s.classList.add('selected');
-          } else {
-            s.classList.remove('selected');
-          }
+          s.classList.toggle('selected', sIdx <= idx);
+          s.setAttribute('aria-pressed', String(sIdx === idx));
         });
         if (starPickerLabel) starPickerLabel.textContent = ratingLabels[currentRatingScore];
       });
@@ -2744,7 +2650,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const userName = document.getElementById('review-user-name')?.value.trim();
       const userComment = document.getElementById('review-user-comment')?.value.trim();
-      const prodId = window.activeModalProductId || 1;
+      const prodId = window.activeModalProductId;
+      if (!prodId) return;
 
       if (!userName || !userComment) return;
 
@@ -2754,21 +2661,13 @@ document.addEventListener('DOMContentLoaded', () => {
         submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu vào CSDL...';
       }
 
-      let currentUser = null;
-      try {
-        currentUser = JSON.parse(sessionStorage.getItem('auralie_user') || localStorage.getItem('auralie_user') || 'null');
-      } catch (e) { currentUser = null; }
-
       const variantStr = `Màu: ${modalSelectedColorText ? modalSelectedColorText.textContent : 'Đen'} | Size: ${modalSelectedSizeText ? modalSelectedSizeText.textContent : 'M'}`;
 
       fetch('/api/v1/reviews', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessionStorage.getItem('auralie_token') },
         body: JSON.stringify({
           productId: prodId,
-          userName: userName,
-          userEmail: currentUser?.email || '',
-          userPhone: currentUser?.phone || '',
           rating: currentRatingScore,
           comment: userComment,
           variantInfo: variantStr
@@ -2786,7 +2685,7 @@ document.addEventListener('DOMContentLoaded', () => {
           writeReviewForm.classList.add('hidden');
           window.showLuxuryAlert({
             title: 'Đánh Giá Đã Lưu CSDL',
-            message: 'Cảm ơn Quý khách <strong>' + userName + '</strong>! Đánh giá đã được ghi nhận trực tiếp vào SQL Server và xuất bản trên hệ thống.',
+            message: 'Cảm ơn Quý khách <strong>' + Commerce.escape(userName) + '</strong>! Đánh giá đã được xuất bản.',
             type: 'success',
             btnText: 'Hoàn Tất',
             autoCloseMs: 3000
@@ -2825,7 +2724,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.setWishlistBadge = count => {
     document.querySelectorAll(wishlistBadgeSelector).forEach(badge => { badge.textContent = count; });
-    document.documentElement.classList.toggle('has-wishlist-count', Boolean(sessionStorage.getItem('auralie_token')) || count > 0);
+    document.documentElement.classList.toggle('has-wishlist-count', Boolean(sessionStorage.getItem('auralie_token')) && count > 0);
   };
 
   if (initialWishlistIds.length > 0) {
@@ -2866,14 +2765,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.loadWishlist = async () => {
+  window.loadWishlist = async (page = 1, extraParams = {}) => {
     try {
-      const items = await window.Commerce.request('/api/v1/wishlist');
-      const list = Array.isArray(items) ? items : (items?.data || []);
-      const ids = list.map(i => Number(i.id || i.product_id));
+      const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)), limit: '10' });
+      if (extraParams.category && extraParams.category !== 'all') params.set('category', extraParams.category);
+      if (extraParams.sort) params.set('sort', extraParams.sort);
+
+      const envelope = await window.Commerce.request(`/api/v1/wishlist?${params.toString()}`, { responseEnvelope: true });
+      const list = Array.isArray(envelope?.data) ? envelope.data : [];
+      const ids = Array.isArray(envelope?.allIds)
+        ? envelope.allIds.map(Number)
+        : list.map(i => Number(i.id || i.product_id));
       window.userWishlistProductIds = new Set(ids);
       localStorage.setItem('auralie_wishlist_ids', JSON.stringify(ids));
-      window.setWishlistBadge(ids.length);
+      window.setWishlistBadge(envelope?.totalAll ?? ids.length);
+      window.lastWishlistPagination = envelope?.pagination || null;
 
       if (window.activeModalProductId) {
         window.updateModalWishlistButtonState(window.activeModalProductId);
@@ -3046,6 +2952,7 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.removeItem('userName');
       localStorage.removeItem('userEmail');
       localStorage.removeItem('userId');
+      localStorage.removeItem('auralie_ai_session_code');
       sessionStorage.removeItem('auralie_token');
       sessionStorage.removeItem('auralie_user');
       sessionStorage.removeItem('cartReminderShownAfterLogin');
@@ -3161,28 +3068,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
-
-
-
-    const removeCouponBtn = document.getElementById('remove-coupon-btn');
+  const removeCouponBtn = document.getElementById('remove-coupon-btn');
   if (removeCouponBtn && couponInput) {
     removeCouponBtn.addEventListener('click', async () => {
       couponInput.value = '';
-      window.appliedCouponDiscount = 0;
       window.appliedCouponCode = null;
       window.couponMessage = '';
       removeCouponBtn.style.display = 'none';
-      if (window.Commerce && typeof window.Commerce.applyCoupon === 'function') {
-        await window.Commerce.applyCoupon('');
-      } else {
-        if (window.renderCartPage) window.renderCartPage();
-      }
-      window.showLuxuryAlert({
-        title: 'Đã Hủy Mã',
-        message: 'Đã xóa mã ưu đãi thành công. Giá trị đơn hàng đã trở về mức ban đầu.',
-        type: 'success',
-        autoCloseMs: 2000
-      });
+      await Commerce.refreshCoupon();
+      await Commerce.notify('Đã bỏ mã giảm giá.');
     });
   }
 
@@ -3242,6 +3136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       selectedPaymentMethod = shipping.paymentMethod;
       const cart = shipping.cartItems;
       if (!cart || cart.length === 0) {
+        delete checkoutBtn.dataset.submitting;
         window.showLuxuryAlert({
           title: 'Giỏ Hàng Đang Trống',
           message: 'Quý khách vui lòng chọn thêm sản phẩm vào giỏ hàng trước khi tiến hành thanh toán!',
@@ -3284,35 +3179,51 @@ document.addEventListener('DOMContentLoaded', () => {
         'Content-Type': 'application/json',
         ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {})
       };
-      const activeCoupon = window.appliedCouponCode || undefined;
+      const orderPayload = {
+        fullName: userName,
+        phone: shipping.phone,
+        address: shipping.address,
+        paymentMethod: selectedPaymentMethod,
+        couponCode: window.appliedCouponCode || undefined,
+        trackingSessionId: sessionStorage.getItem('auralie_session_id') || undefined,
+        trackingAnonymousId: localStorage.getItem('auralie_anonymous_id') || undefined,
+        items: cart.map(item => ({
+          id: item.id, variantId: item.variantId ?? item.variant_id, name: item.name,
+          size: item.size, color: item.color, qty: Number(item.qty || 1)
+        }))
+      };
+      let attempt;
+      try {
+        attempt = await Commerce.checkoutAttempt(shipping.userId, orderPayload);
+      } catch (error) {
+        delete checkoutBtn.dataset.submitting;
+        window.Commerce.renderCheckoutSummary();
+        await Commerce.notify('Không thể lưu mã yêu cầu đặt hàng trên trình duyệt. Vui lòng thử lại.');
+        return;
+      }
+      const placeOrder = () => fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: { ...authHeaders, 'Idempotency-Key': attempt.key },
+        body: JSON.stringify(orderPayload),
+        signal: AbortSignal.timeout(15000)
+      });
 
       // 1. THANH TOÁN KHI NHẬN HÀNG (COD)
       if (selectedPaymentMethod === 'COD') {
         checkoutBtn.disabled = true;
         checkoutBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang khởi tạo đơn hàng COD...';
 
-        fetch('/api/v1/orders', {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify({
-            fullName: userName,
-            phone: shipping.phone,
-            address: shipping.address,
-            totalAmount: finalTotal,
-            paymentMethod: 'COD',
-            couponCode: activeCoupon,
-            items: cart
-          })
-        })
+        placeOrder()
         .then(res => res.json())
         .then(orderRes => {
-          if (orderRes.status !== 'success' || !orderRes.data?.orderCode) throw new Error(orderRes.message || 'Không thể tạo đơn hàng.');
+          if (orderRes.status !== 'success' || !orderRes.data?.orderCode) throw new Error(orderRes.message || 'Không thể mở phiên thanh toán.');
           window.Commerce.rememberOrder(orderRes.data, shipping);
           delete checkoutBtn.dataset.submitting;
           checkoutBtn.disabled = false;
           window.Commerce.renderCheckoutButton();
 
           window.Commerce.completePurchase(cart);
+          attempt.clear();
           window.appliedCouponDiscount = 0;
           window.appliedCouponCode = null;
           window.updateCartBadge();
@@ -3340,19 +3251,7 @@ document.addEventListener('DOMContentLoaded', () => {
         checkoutBtn.disabled = true;
         checkoutBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý giao dịch thẻ...';
 
-        fetch('/api/v1/orders', {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify({
-            fullName: userName,
-            phone: shipping.phone,
-            address: shipping.address,
-            totalAmount: finalTotal,
-            paymentMethod: 'VISA',
-            couponCode: activeCoupon,
-            items: cart
-          })
-        })
+        placeOrder()
         .then(res => res.json())
         .then(orderRes => {
           if (orderRes.status !== 'success' || !orderRes.data?.orderCode) throw new Error(orderRes.message || 'Không thể tạo đơn hàng.');
@@ -3362,6 +3261,7 @@ document.addEventListener('DOMContentLoaded', () => {
           window.Commerce.renderCheckoutButton();
 
           window.Commerce.completePurchase(cart);
+          attempt.clear();
           window.appliedCouponDiscount = 0;
           window.appliedCouponCode = null;
           window.updateCartBadge();
@@ -3388,30 +3288,20 @@ document.addEventListener('DOMContentLoaded', () => {
       checkoutBtn.disabled = true;
       checkoutBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo mã VietQR SePay...';
 
-      fetch('/api/v1/orders', {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
-          fullName: userName,
-          phone: shipping.phone,
-          address: shipping.address,
-          totalAmount: finalTotal,
-          paymentMethod: 'SEPAY_QR',
-          couponCode: activeCoupon,
-          items: cart
-        })
-      })
+      placeOrder()
       .then(res => res.json())
       .then(orderRes => {
           if (orderRes.status !== 'success' || !orderRes.data?.orderCode) throw new Error(orderRes.message || 'Không thể tạo đơn hàng.');
+          if (orderRes.data.status === 'CANCELLED') {
+            attempt.clear();
+            throw new Error('Phiên trước đã hết hạn hoặc bị hủy. Bấm thanh toán lại để nhận mã QR mới.');
+          }
           window.Commerce.rememberOrder(orderRes.data, shipping);
-        delete checkoutBtn.dataset.submitting;
-        checkoutBtn.disabled = false;
-        window.Commerce.renderCheckoutButton();
+        checkoutBtn.disabled = true;
 
         const orderData = orderRes.data || {};
         const orderCode = orderData.orderCode || 'AUR-2026-992';
-        const numAmount = orderData.totalAmount || finalTotal;
+        const numAmount = orderData.totalAmount ?? finalTotal;
         const bankInfo = orderData.bankInfo || {
           bankCode: 'MBBank',
           bankShortName: 'MB',
@@ -3440,13 +3330,14 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
 
-            <div class="sepay-qr-box">
-              <img src="${qrUrl}" alt="VietQR SePay Cổng Thanh Toán" class="sepay-qr-img">
+            <div class="sepay-qr-and-amount">
+              <div class="sepay-qr-box">
+                <img src="${qrUrl}" alt="VietQR SePay Cổng Thanh Toán" class="sepay-qr-img">
+              </div>
+              <div class="sepay-amount-display">${Number(numAmount).toLocaleString('vi-VN')} ₫</div>
             </div>
-
-            <div class="sepay-amount-display">${Number(numAmount).toLocaleString('vi-VN')} ₫</div>
             <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
-              Quét mã QR từ bất kỳ app Ngân hàng (MB, VCB, ACB, TPB, Techcombank...) hoặc Ví điện tử
+              Quét mã QR bằng ứng dụng ngân hàng. Đơn hàng sẽ xuất hiện sau khi SePay xác nhận đã nhận đủ tiền.
             </p>
 
             <div class="sepay-bank-details">
@@ -3481,7 +3372,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
 
-            <div class="sepay-status-indicator" id="sepay-poll-status">
+            <div class="sepay-status-indicator" id="sepay-poll-status" role="status">
               <span class="pulsing-dot"></span>
               <span>Đang chờ hệ thống SePay quét giao dịch chuyển khoản...</span>
             </div>
@@ -3518,9 +3409,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Hàm hiển thị giao diện thành công
+        let paymentCompleted = false;
         const renderPaymentSuccess = () => {
-          if (!modal.isConnected) return;
+          if (!modal.isConnected || paymentCompleted) return;
+          paymentCompleted = true;
           window.Commerce.completePurchase(cart);
+          attempt.clear();
           window.appliedCouponDiscount = 0;
           window.updateCartBadge();
 
@@ -3567,27 +3461,44 @@ document.addEventListener('DOMContentLoaded', () => {
           `;
         };
 
-        // Polling kiểm tra trạng thái thanh toán tự động qua SePay Webhook
-        let isPolling = true;
-        const pollTimer = setInterval(async () => {
-          if (!isPolling) {
-            clearInterval(pollTimer);
-            return;
-          }
+        const manualCheck = modal.querySelector('#btn-sepay-manual-check');
+        const statusText = modal.querySelector('#sepay-poll-status');
+        let checking = false;
+        let finished = false;
+        const checkPayment = async (manual = false) => {
+          if (checking || finished || !modal.isConnected) return;
+          checking = true;
+          manualCheck.disabled = true;
+          if (manual) statusText.textContent = 'Đang kiểm tra giao dịch…';
           try {
-            const checkRes = await fetch(`/api/v1/orders/${orderCode}/payment-status`);
-            const checkData = await checkRes.json();
-            if (checkData.status === 'success' && checkData.data && checkData.data.isPaid) {
-              isPolling = false;
+            const data = await Commerce.request(`/api/v1/orders/${encodeURIComponent(orderCode)}/payment-status`, { signal: AbortSignal.timeout(10000) });
+            if (!modal.isConnected) return;
+            if (data.isPaid) {
+              finished = true;
               clearInterval(pollTimer);
               renderPaymentSuccess();
+            } else if (data.status === 'CANCELLED') {
+              finished = true;
+              clearInterval(pollTimer);
+              attempt.clear();
+              statusText.textContent = 'Phiên thanh toán đã hết hạn. Đóng cửa sổ để nhận mã QR mới.';
+            } else if (data.paymentStatus === 'PARTIALLY_PAID') {
+              statusText.textContent = 'Đã ghi nhận thanh toán một phần. Vui lòng kiểm tra số tiền đã chuyển.';
+            } else if (manual) {
+              statusText.textContent = 'Chưa ghi nhận chuyển khoản cho đơn này. Bạn có thể kiểm tra lại.';
             }
-          } catch (err) {}
-        }, 2500);
+          } catch (error) {
+            if (manual && modal.isConnected) statusText.textContent = 'Chưa kiểm tra được. Vui lòng thử lại.';
+          } finally {
+            checking = false;
+            if (!finished && modal.isConnected) manualCheck.disabled = false;
+          }
+        };
+        const pollTimer = setInterval(checkPayment, 2500);
 
         // Closing dismisses the payment view without changing the existing order.
         const closePayment = () => {
-          isPolling = false;
+          finished = true;
           clearInterval(pollTimer);
           document.removeEventListener('keydown', closeOnEscape);
           modal.remove();
@@ -3599,25 +3510,12 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.addEventListener('click', event => { if (event.target.closest('#close-sepay-modal')) closePayment(); });
         modal.querySelector('#close-sepay-modal')?.setAttribute('aria-label', 'Đóng thanh toán');
 
-        // Nút kiểm tra thủ công ngay
-        modal.querySelector('#btn-sepay-manual-check')?.addEventListener('click', async () => {
-          const btn = modal.querySelector('#btn-sepay-manual-check');
-          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang truy vấn CSDL...';
-          try {
-            const checkRes = await fetch(`/api/v1/orders/${orderCode}/payment-status`);
-            const checkData = await checkRes.json();
-            if (checkData.status === 'success' && checkData.data && checkData.data.isPaid) {
-              isPolling = false;
-              clearInterval(pollTimer);
-              renderPaymentSuccess();
-            } else {
-              btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Tôi Đã Chuyển Khoản (Kiểm Tra Ngay)';
-              alert('Hệ thống SePay đang đợi quét giao dịch từ ngân hàng của Quý khách. Nếu đã chuyển thành công, đơn hàng sẽ được duyệt tự động trong vài giây!');
-            }
-          } catch (e) {
-            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Tôi Đã Chuyển Khoản (Kiểm Tra Ngay)';
-          }
-        });
+        manualCheck.addEventListener('click', () => { void checkPayment(true); });
+        if (orderData.paymentStatus === 'PAID') {
+          finished = true;
+          clearInterval(pollTimer);
+          renderPaymentSuccess();
+        }
 
         // Nút Giả lập SePay (Dành cho việc Báo Cáo / Demo ĐATN - Yêu cầu Admin)
         modal.querySelector('#btn-sepay-simulate-demo')?.addEventListener('click', async () => {
@@ -3635,7 +3533,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const simJson = await simRes.json();
             if (simJson.status === 'success') {
-              isPolling = false;
+              finished = true;
               clearInterval(pollTimer);
               renderPaymentSuccess();
             } else {
@@ -3661,7 +3559,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.Commerce.renderCheckoutButton();
         window.showLuxuryAlert({
           title: 'Lỗi Kết Nối',
-          message: 'Không thể khởi tạo đơn hàng: ' + err.message,
+          message: 'Không thể mở phiên thanh toán: ' + err.message,
           type: 'warning'
         });
       });
@@ -3704,10 +3602,20 @@ document.addEventListener('DOMContentLoaded', () => {
               </span>
             </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <button id="chat-clear-btn" title="Xóa lịch sử trò chuyện" style="background: none; border: none; color: var(--accent-gold); font-size: 0.85rem; cursor: pointer; padding: 4px;"><i class="fa-solid fa-rotate-right"></i></button>
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            <button id="chat-history-btn" title="Lịch sử tư vấn AI" style="background: none; border: none; color: var(--accent-gold); font-size: 0.85rem; cursor: pointer; padding: 4px;"><i class="fa-solid fa-clock-rotate-left"></i></button>
+            <button id="chat-clear-btn" title="Tạo cuộc trò chuyện mới" style="background: none; border: none; color: var(--accent-gold); font-size: 0.85rem; cursor: pointer; padding: 4px;"><i class="fa-solid fa-rotate-right"></i></button>
             <button id="chat-close-btn" title="Đóng" style="background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer; padding: 4px; line-height: 1;">&times;</button>
           </div>
+        </div>
+
+        <!-- History Panel (Hidden by default) -->
+        <div id="chat-history-panel" style="display: none; padding: 0.85rem; height: 280px; overflow-y: auto; flex-direction: column; gap: 0.55rem; font-size: 0.8rem; background: #faf8f5;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-light);padding-bottom:0.45rem;">
+            <strong style="color:var(--primary-dark);">Lịch sử tư vấn đã lưu</strong>
+            <button type="button" id="chat-history-back-btn" style="background:none;border:none;color:var(--accent-gold);font-weight:700;cursor:pointer;font-size:0.75rem;">← Quay lại chat</button>
+          </div>
+          <div id="chat-history-list" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
         </div>
 
         <!-- Messages Area -->
@@ -3735,7 +3643,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <!-- Hidden Photo Input -->
-        <input type="file" id="chat-photo-input" accept="image/*" style="display: none;">
+        <input type="file" id="chat-photo-input" accept="image/png,image/jpeg,image/webp" style="display: none;">
 
         <!-- Input Bar with Voice Mic & Attachment & Send -->
         <div style="padding: 0.6rem 0.75rem; background: #fff; border-top: 1px solid var(--border-light); display: flex; align-items: center; gap: 0.4rem;">
@@ -3759,6 +3667,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const toggleBtn = document.getElementById('chat-toggle-btn');
     const closeBtn = document.getElementById('chat-close-btn');
+    const historyBtn = document.getElementById('chat-history-btn');
+    const historyBackBtn = document.getElementById('chat-history-back-btn');
+    const historyPanel = document.getElementById('chat-history-panel');
+    const historyList = document.getElementById('chat-history-list');
     const clearBtn = document.getElementById('chat-clear-btn');
     const chatBox = document.getElementById('chat-window-box');
     const sendBtn = document.getElementById('chat-send-btn');
@@ -3771,32 +3683,311 @@ document.addEventListener('DOMContentLoaded', () => {
     const attachName = document.getElementById('chat-attachment-name');
     const removeAttachBtn = document.getElementById('chat-remove-attachment');
 
-    let currentAttachment = null;
+    const CHAT_SESSION_KEY = 'auralie_ai_session_code';
+    const CHAT_SESSION_LIST_KEY = 'auralie_ai_session_codes';
+    let currentAttachment = null; // { name, dataUrl }
     let isRecording = false;
+    let isSending = false;
+    let isClearing = false;
+    let historyLoaded = false;
+    let historyLoadPromise = null;
+    let hasUserSentMessage = false;
+
+    const getSavedCodes = () => {
+      try {
+        const arr = JSON.parse(localStorage.getItem(CHAT_SESSION_LIST_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    };
+    const rememberSessionCode = (code) => {
+      if (!code) return;
+      localStorage.setItem(CHAT_SESSION_KEY, code);
+      const updated = [code, ...getSavedCodes().filter(c => c !== code)].slice(0, 20);
+      localStorage.setItem(CHAT_SESSION_LIST_KEY, JSON.stringify(updated));
+    };
+
+    const escape = (val) => (window.Commerce && typeof window.Commerce.escape === 'function')
+      ? window.Commerce.escape(val)
+      : String(val ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    const formatRichReply = (text) => escape(text)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+
+    const defaultGreetingHtml = `
+      <div style="background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 88%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;">
+        ✨ Xin chào quý khách! Tôi là <strong>AURALIÈ AI Concierge</strong> - Trợ lý phong cách & tư vấn thời trang VIP.<br><br>Tôi có thể giúp quý khách chọn phom Size chuẩn, gợi ý thiết kế đang có sẵn, kiểm tra đơn hàng, hoặc cung cấp mã ưu đãi VIP hôm nay.
+      </div>
+    `;
+
+    const appendUserBubble = ({ text, imageUrl, imageName }) => {
+      const userMsg = document.createElement('div');
+      userMsg.style.cssText = 'background: var(--primary-dark); color: #fff; padding: 0.65rem 0.9rem; border-radius: 14px 14px 2px 14px; align-self: flex-end; max-width: 82%; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.4;';
+      let inner = '';
+      if (imageUrl) {
+        inner += `<div style="margin-bottom:0.35rem;"><img src="${escape(imageUrl)}" alt="${escape(imageName || 'Ảnh đính kèm')}" style="max-width:160px; max-height:130px; border-radius:8px; display:block; object-fit:cover;"></div>`;
+      } else if (imageName) {
+        inner += `<div style="font-size:0.75rem;opacity:0.85;"><i class="fa-solid fa-image"></i> <i>${escape(imageName)}</i></div>`;
+      }
+      if (text) inner += `<div>${escape(text).replace(/\n/g, '<br>')}</div>`;
+      userMsg.innerHTML = inner;
+      msgContainer.appendChild(userMsg);
+    };
+
+    const appendBotBubble = ({ reply, recommendedProducts = [], coupon = null }) => {
+      const botMsg = document.createElement('div');
+      botMsg.style.cssText = 'background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 90%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;';
+
+      let html = `<div>${formatRichReply(reply)}</div>`;
+
+      if (Array.isArray(recommendedProducts) && recommendedProducts.length > 0) {
+        html += recommendedProducts.map(p => `
+          <div style="margin-top: 0.6rem; background: #faf8f5; border: 1px solid var(--accent-gold); border-radius: 8px; padding: 0.55rem; display: flex; gap: 0.55rem; align-items: center;">
+            <a href="product-detail.html?id=${Number(p.id)}" style="flex-shrink:0;">
+              <img src="${escape(p.img || 'assets/card_1.jpg')}" alt="${escape(p.name)}" style="width: 48px; height: 55px; object-fit: cover; border-radius: 4px; display:block;">
+            </a>
+            <div style="flex: 1; min-width:0; font-size: 0.74rem;">
+              <a href="product-detail.html?id=${Number(p.id)}" style="font-weight:700; display:block; color:#121212; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escape(p.name)}</a>
+              <span style="color: var(--accent-gold); font-weight: bold;">${Number(p.price || 0).toLocaleString('vi-VN')} ₫</span>
+            </div>
+            <button type="button" class="chat-add-cart-btn" data-id="${Number(p.id)}" data-name="${escape(p.name)}" style="background: var(--primary-dark); color: var(--accent-gold); border: 1px solid var(--accent-gold); padding: 0.35rem 0.55rem; border-radius: 4px; font-size: 0.68rem; cursor: pointer; font-weight: 600; flex-shrink:0;">
+              <i class="fa-solid fa-cart-plus"></i> Thêm
+            </button>
+          </div>
+        `).join('');
+      }
+
+      if (coupon && coupon.code) {
+        html += `
+          <div style="margin-top: 0.55rem; background: linear-gradient(135deg, #121212, #2a2a2a); color: #fff; border: 1px dashed var(--accent-gold); border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; align-items: center; justify-content: space-between; gap:0.5rem;">
+            <div>
+              <strong style="color: var(--accent-gold); font-size: 0.82rem;">Mã: ${escape(coupon.code)}</strong>
+              <div style="font-size: 0.7rem; opacity: 0.85;">${escape(coupon.description)}</div>
+            </div>
+            <button type="button" class="chat-copy-coupon-btn" data-code="${escape(coupon.code)}" style="background: var(--accent-gold); color: #121212; border: none; font-weight: bold; padding: 0.35rem 0.6rem; border-radius: 4px; font-size: 0.7rem; cursor: pointer; flex-shrink:0;">
+              Sao chép
+            </button>
+          </div>
+        `;
+      }
+
+      botMsg.innerHTML = html;
+      botMsg.querySelectorAll('.chat-add-cart-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          window.addToCart?.({ id: Number(btn.dataset.id), name: btn.dataset.name });
+        });
+      });
+      botMsg.querySelectorAll('.chat-copy-coupon-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.code);
+            await window.Commerce?.notify?.(`Đã sao chép mã ${btn.dataset.code}! Dùng ngay tại Giỏ Hàng.`);
+          } catch {
+            await window.Commerce?.notify?.(`Mã ưu đãi của bạn: ${btn.dataset.code}`);
+          }
+        });
+      });
+      msgContainer.appendChild(botMsg);
+    };
+
+    const showMessagesView = () => {
+      if (historyPanel) historyPanel.style.display = 'none';
+      if (msgContainer) msgContainer.style.display = 'flex';
+    };
+
+    const loadChatHistory = async (explicitCode = null, includeClosed = false) => {
+      if (!explicitCode && historyLoadPromise) return historyLoadPromise;
+      if (!explicitCode && historyLoaded) return;
+
+      const runLoad = async () => {
+        const targetCode = explicitCode || localStorage.getItem(CHAT_SESSION_KEY);
+        const isLoggedIn = Boolean(window.Commerce?.token?.() || sessionStorage.getItem('auralie_token'));
+        if (!explicitCode) historyLoaded = true;
+        if (!targetCode && !isLoggedIn) return;
+        try {
+          const params = new URLSearchParams();
+          if (targetCode) params.set('sessionCode', targetCode);
+          if (includeClosed) params.set('includeClosed', '1');
+          const qs = params.toString();
+          let res = await window.Commerce.request(`/api/v1/ai/chat/history${qs ? '?' + qs : ''}`);
+
+          if (!explicitCode && targetCode && !res?.session) {
+            localStorage.removeItem(CHAT_SESSION_KEY);
+            if (isLoggedIn) {
+              res = await window.Commerce.request('/api/v1/ai/chat/history');
+            }
+          }
+
+          const msgs = res?.messages || [];
+          if (res?.session?.session_code) {
+            rememberSessionCode(res.session.session_code);
+          }
+          if (msgs.length > 0 && (explicitCode || !hasUserSentMessage)) {
+            if (explicitCode) hasUserSentMessage = false;
+            msgContainer.innerHTML = defaultGreetingHtml;
+            msgs.forEach(m => {
+              if (m.sender_type === 'USER') {
+                appendUserBubble({
+                  text: m.message_text === '[Đã gửi hình ảnh trang phục]' && m.attachment_url ? '' : m.message_text,
+                  imageUrl: m.attachment_url
+                });
+              } else {
+                appendBotBubble({
+                  reply: m.message_text,
+                  recommendedProducts: m.metadata?.recommendedProducts || [],
+                  coupon: m.metadata?.coupon || null
+                });
+              }
+            });
+            msgContainer.scrollTop = msgContainer.scrollHeight;
+          }
+        } catch {
+          // Ignore stale session load error
+        }
+      };
+
+      if (!explicitCode) {
+        historyLoadPromise = runLoad().finally(() => { historyLoadPromise = null; });
+        return historyLoadPromise;
+      }
+      return runLoad();
+    };
+
+    const renderSessionHistoryPanel = async (page = 1) => {
+      if (!historyPanel || !historyList) return;
+      msgContainer.style.display = 'none';
+      historyPanel.style.display = 'flex';
+      historyList.innerHTML = '<div style="padding:1rem;text-align:center;color:#777;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải lịch sử...</div>';
+      try {
+        const codes = getSavedCodes();
+        const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)), limit: '10' });
+        if (codes.length) params.set('codes', codes.join(','));
+        const envelope = await window.Commerce.request(`/api/v1/ai/chat/sessions?${params.toString()}`, { responseEnvelope: true });
+        const sessions = Array.isArray(envelope?.data) ? envelope.data : [];
+        const pg = envelope?.pagination;
+        if (sessions.length === 0) {
+          historyList.innerHTML = '<div style="padding:1.25rem;text-align:center;color:#777;">Chưa có cuộc trò chuyện nào được lưu.</div>';
+          return;
+        }
+        const itemsHtml = sessions.map(s => {
+          const title = escape((s.first_question || s.last_message || 'Tư vấn thời trang AURALIÈ').slice(0, 58));
+          const when = s.updated_at ? new Date(s.updated_at).toLocaleString('vi-VN') : '';
+          const activeLabel = s.status === 'ACTIVE' ? '<span style="color:#16a34a;font-weight:700;">Đang mở</span>' : '<span style="color:#64748b;">Đã lưu</span>';
+          return `
+            <div class="chat-history-item" style="background:#fff;border:1px solid var(--border-light);border-radius:8px;padding:0.55rem 0.65rem;display:flex;justify-content:space-between;align-items:center;gap:0.45rem;">
+              <button type="button" data-open-session="${escape(s.session_code)}" style="flex:1;min-width:0;text-align:left;background:none;border:none;padding:0;cursor:pointer;font:inherit;">
+                <div style="font-weight:700;color:var(--primary-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
+                <div style="font-size:0.7rem;color:#666;margin-top:2px;">${activeLabel} · ${Number(s.message_count || 0)} tin nhắn · ${escape(when)}</div>
+              </button>
+              <button type="button" data-delete-session="${escape(s.session_code)}" title="Xóa khỏi lịch sử" style="background:none;border:none;color:#b91c1c;cursor:pointer;padding:4px 6px;font-size:0.8rem;">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+        historyList.innerHTML = `${itemsHtml}<div class="chat-history-pagination" style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0.25rem;font-size:0.75rem;"></div>`;
+        if (pg && pg.totalPages > 1) {
+          const pagWrap = historyList.querySelector('.chat-history-pagination');
+          pagWrap.innerHTML = `
+            <button type="button" data-hist-page="${pg.page - 1}" ${pg.page <= 1 ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">← Trước</button>
+            <span>Trang ${pg.page}/${pg.totalPages}</span>
+            <button type="button" data-hist-page="${pg.page + 1}" ${pg.page >= pg.totalPages ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">Sau →</button>
+          `;
+          pagWrap.querySelectorAll('button[data-hist-page]').forEach(btn => {
+            btn.addEventListener('click', () => void renderSessionHistoryPanel(Number(btn.dataset.histPage)));
+          });
+        }
+
+        historyList.querySelectorAll('button[data-open-session]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            showMessagesView();
+            await loadChatHistory(btn.dataset.openSession, true);
+          });
+        });
+        historyList.querySelectorAll('button[data-delete-session]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const code = btn.dataset.deleteSession;
+            btn.disabled = true;
+            try {
+              await window.Commerce.request(`/api/v1/ai/chat/history?sessionCode=${encodeURIComponent(code)}&permanent=1`, { method: 'DELETE' });
+              const remaining = getSavedCodes().filter(c => c !== code);
+              localStorage.setItem(CHAT_SESSION_LIST_KEY, JSON.stringify(remaining));
+              if (localStorage.getItem(CHAT_SESSION_KEY) === code) {
+                localStorage.removeItem(CHAT_SESSION_KEY);
+                msgContainer.innerHTML = defaultGreetingHtml;
+              }
+              await renderSessionHistoryPanel();
+            } catch (err) {
+              btn.disabled = false;
+              await window.Commerce?.notify?.(`Không thể xóa cuộc trò chuyện (${err.message}).`);
+            }
+          });
+        });
+      } catch (err) {
+        historyList.innerHTML = `<div style="padding:1rem;text-align:center;color:#b91c1c;">Không tải được lịch sử (${escape(err.message)}).</div>`;
+      }
+    };
 
     toggleBtn.addEventListener('click', () => {
-      chatBox.style.display = chatBox.style.display === 'none' ? 'flex' : 'none';
+      const opening = chatBox.style.display === 'none';
+      chatBox.style.display = opening ? 'flex' : 'none';
+      if (opening) {
+        showMessagesView();
+        void loadChatHistory();
+      }
     });
     closeBtn.addEventListener('click', () => {
       chatBox.style.display = 'none';
     });
+    historyBtn?.addEventListener('click', () => {
+      if (historyPanel && historyPanel.style.display === 'flex') {
+        showMessagesView();
+      } else {
+        void renderSessionHistoryPanel();
+      }
+    });
+    historyBackBtn?.addEventListener('click', showMessagesView);
 
-    clearBtn.addEventListener('click', () => {
+    clearBtn.addEventListener('click', async () => {
+      if (isClearing) return;
+      isClearing = true;
+      showMessagesView();
+      const savedCode = localStorage.getItem(CHAT_SESSION_KEY);
+      localStorage.removeItem(CHAT_SESSION_KEY);
+      hasUserSentMessage = false;
       msgContainer.innerHTML = `
         <div style="background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 88%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;">
-          🧹 <i>Đã làm sạch cuộc trò chuyện.</i><br><br>✨ Xin chào quý khách! Tôi có thể giúp gì cho quý khách ngay lúc này?
+          🧹 <i>Đã lưu cuộc trò chuyện cũ vào Lịch sử và mở phiên mới.</i><br><br>✨ Xin chào quý khách! Tôi có thể giúp gì cho quý khách ngay lúc này?
         </div>
       `;
+      try {
+        if (savedCode) {
+          await window.Commerce?.request?.(`/api/v1/ai/chat/history?sessionCode=${encodeURIComponent(savedCode)}`, { method: 'DELETE' }).catch(() => {});
+        }
+      } finally {
+        isClearing = false;
+      }
     });
 
-    // Image Upload attachment simulation
+    // Image attachment (validated base64 for AI analysis)
     attachBtn.addEventListener('click', () => photoInput.click());
     photoInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        currentAttachment = e.target.files[0];
-        attachName.textContent = currentAttachment.name;
-        attachPreview.style.display = 'flex';
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+        window.Commerce?.notify?.('Vui lòng chọn ảnh PNG, JPEG hoặc WebP có dung lượng không quá 2 MB.');
+        photoInput.value = '';
+        return;
       }
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentAttachment = { name: file.name, dataUrl: reader.result };
+        attachName.textContent = file.name;
+        attachPreview.style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
     });
     removeAttachBtn.addEventListener('click', () => {
       currentAttachment = null;
@@ -3804,13 +3995,13 @@ document.addEventListener('DOMContentLoaded', () => {
       attachPreview.style.display = 'none';
     });
 
-    // Voice recognition (Web Speech API with graceful fallback)
+    // Voice recognition (Web Speech API)
     micBtn.addEventListener('click', () => {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
         recognition.lang = 'vi-VN';
-        
+
         if (!isRecording) {
           recognition.start();
           isRecording = true;
@@ -3845,29 +4036,32 @@ document.addEventListener('DOMContentLoaded', () => {
           inputField.placeholder = 'Nhập tin nhắn hoặc nói...';
         };
       } else {
-        // Fallback for browsers without Web Speech API
-        inputField.value = 'Gợi ý cho tôi túi xách da cao cấp màu đen';
-        alert('🎙️ Đã kích hoạt giả lập micro: Tin nhắn mẫu đã được đưa vào khung chat!');
+        inputField.value = 'Gợi ý cho tôi túi xách da cao cấp';
+        inputField.focus();
       }
     });
 
-    // Handle Send & AI Intelligent Response
-    const handleSend = (text) => {
-      const msg = text || inputField.value.trim();
-      if (!msg && !currentAttachment) return;
+    // Handle Send -> Real Backend AI Chat API
+    const handleSend = async (text) => {
+      if (isSending) return;
+      const msg = (text ?? inputField.value).trim();
+      const attachmentSnapshot = currentAttachment;
+      if (!msg && !attachmentSnapshot) return;
 
-      // User Message Bubble
-      const userMsg = document.createElement('div');
-      userMsg.style.cssText = 'background: var(--primary-dark); color: #fff; padding: 0.65rem 0.9rem; border-radius: 14px 14px 2px 14px; align-self: flex-end; max-width: 82%; box-shadow: 0 2px 6px rgba(0,0,0,0.1); line-height: 1.4;';
-      
-      let userHtml = msg;
-      if (currentAttachment) {
-        userHtml = `<div><i class="fa-solid fa-image"></i> <i>Đã đính kèm: ${currentAttachment.name}</i></div>` + (msg ? `<div style="margin-top:0.3rem;">${msg}</div>` : '');
+      isSending = true;
+      if (sendBtn) sendBtn.disabled = true;
+      showMessagesView();
+      if (historyLoadPromise) {
+        await historyLoadPromise;
       }
-      userMsg.innerHTML = userHtml;
-      msgContainer.appendChild(userMsg);
+      hasUserSentMessage = true;
 
-      // Clear input & attachment
+      appendUserBubble({
+        text: msg,
+        imageUrl: attachmentSnapshot?.dataUrl,
+        imageName: attachmentSnapshot?.name
+      });
+
       if (inputField) inputField.value = '';
       if (currentAttachment) {
         currentAttachment = null;
@@ -3876,10 +4070,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       msgContainer.scrollTop = msgContainer.scrollHeight;
 
-      // Render Typing Indicator Bubble
       const typingBubble = document.createElement('div');
       typingBubble.id = 'chat-typing-indicator';
-      typingBubble.style.cssText = 'background: #fff; padding: 0.6rem 0.8rem; border-radius: 14px 14px 14px 2px; max-width: 85px; border: 1px solid var(--border-light); display: flex; align-items: center; gap: 5px;';
+      typingBubble.style.cssText = 'background: #fff; padding: 0.6rem 0.8rem; border-radius: 14px 14px 14px 2px; max-width: 95px; border: 1px solid var(--border-light); display: flex; align-items: center; gap: 5px;';
       typingBubble.innerHTML = `
         <span style="width: 6px; height: 6px; background: var(--accent-gold); border-radius: 50%; animation: pulse 1s infinite alternate;"></span>
         <span style="width: 6px; height: 6px; background: var(--accent-gold); border-radius: 50%; animation: pulse 1s infinite alternate 0.2s;"></span>
@@ -3889,88 +4082,53 @@ document.addEventListener('DOMContentLoaded', () => {
       msgContainer.appendChild(typingBubble);
       msgContainer.scrollTop = msgContainer.scrollHeight;
 
-      // Simulate AI response delay
-      setTimeout(() => {
-        // Remove typing indicator
-        const typingEl = document.getElementById('chat-typing-indicator');
-        if (typingEl) typingEl.remove();
-
-        const botMsg = document.createElement('div');
-        botMsg.style.cssText = 'background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 88%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;';
-
-        const lowerMsg = msg.toLowerCase();
-
-        if (lowerMsg.includes('tiệc') || lowerMsg.includes('phối đồ') || lowerMsg.includes('mặc gì')) {
-          botMsg.innerHTML = `
-            💃 <strong>Gợi ý Stylist AURALIÈ cho bữa tiệc:</strong><br>
-            Đối với dạ tiệc sang trọng, sự kết hợp giữa <strong>Silk Evening Dress</strong> và <strong>Túi Xách Monogram Gold</strong> sẽ nâng tầm thần thái quyến rũ vượt thời gian.
-            
-            <div style="margin-top: 0.6rem; background: #faf8f5; border: 1px solid var(--accent-gold); border-radius: 8px; padding: 0.6rem; display: flex; gap: 0.6rem; align-items: center;">
-              <img src="assets/card_1.jpg" style="width: 48px; height: 55px; object-fit: cover; border-radius: 4px;">
-              <div style="flex: 1; font-size: 0.75rem;">
-                <strong style="display: block; color: #121212;">Silk Evening Dress</strong>
-                <span style="color: var(--accent-gold); font-weight: bold;">18.900.000 ₫</span>
-              </div>
-              <button onclick="addToCart({id: 'p1', name: 'Silk Evening Dress', price: 18900000, image: 'assets/card_1.jpg'})" style="background: var(--primary-dark); color: var(--accent-gold); border: 1px solid var(--accent-gold); padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.7rem; cursor: pointer; font-weight: 500;">
-                <i class="fa-solid fa-cart-plus"></i> Thêm Giỏ
-              </button>
-            </div>
-          `;
-        } else if (lowerMsg.includes('hot') || lowerMsg.includes('bán chạy') || lowerMsg.includes('túi')) {
-          botMsg.innerHTML = `
-            🔥 <strong>Sản phẩm Best-Seller tháng này:</strong><br>
-            Túi xách da bê <strong>AURALIÈ Royal Leather Tote</strong> - Chế tác thủ công từ Ý.
-
-            <div style="margin-top: 0.6rem; background: #faf8f5; border: 1px solid var(--accent-gold); border-radius: 8px; padding: 0.6rem; display: flex; gap: 0.6rem; align-items: center;">
-              <img src="assets/card_2.jpg" style="width: 48px; height: 55px; object-fit: cover; border-radius: 4px;">
-              <div style="flex: 1; font-size: 0.75rem;">
-                <strong style="display: block; color: #121212;">Royal Leather Tote</strong>
-                <span style="color: var(--accent-gold); font-weight: bold;">24.500.000 ₫</span>
-              </div>
-              <button onclick="addToCart({id: 'p2', name: 'Royal Leather Tote', price: 24500000, image: 'assets/card_2.jpg'})" style="background: var(--primary-dark); color: var(--accent-gold); border: 1px solid var(--accent-gold); padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.7rem; cursor: pointer; font-weight: 500;">
-                <i class="fa-solid fa-cart-plus"></i> Thêm Giỏ
-              </button>
-            </div>
-          `;
-        } else if (lowerMsg.includes('size') || lowerMsg.includes('kích thước')) {
-          botMsg.innerHTML = `
-            📏 <strong>Tư vấn Size Chuẩn Châu Âu AURALIÈ:</strong><br>
-            • <strong>Size S:</strong> 42-50kg | Chiều cao 1m55-1m63<br>
-            • <strong>Size M:</strong> 51-59kg | Chiều cao 1m62-1m70<br>
-            • <strong>Size L:</strong> 60-68kg | Chiều cao 1m68-1m75<br><br>
-            Quý khách chỉ cần cung cấp Chiều cao & Cân nặng, AI sẽ tính toán Size chính xác 99%!
-          `;
-        } else if (lowerMsg.includes('giảm giá') || lowerMsg.includes('mã') || lowerMsg.includes('vip') || lowerMsg.includes('khuyến mãi')) {
-          botMsg.innerHTML = `
-            🎁 <strong>Mã Ưu Đãi VIP Khách Hàng Thân Thiết:</strong>
-
-            <div style="margin-top: 0.5rem; background: linear-gradient(135deg, #121212, #2a2a2a); color: #fff; border: 1px dashed var(--accent-gold); border-radius: 8px; padding: 0.6rem 0.8rem; display: flex; align-items: center; justify-content: space-between;">
-              <div>
-                <strong style="color: var(--accent-gold); font-size: 0.85rem;">Mã: AURALIE2026</strong>
-                <div style="font-size: 0.7rem; opacity: 0.85;">Giảm 20% cho mọi đơn hàng từ 10.000.000 ₫</div>
-              </div>
-              <button onclick="navigator.clipboard.writeText('AURALIE2026'); alert('✨ Đã sao chép mã AURALIE2026! Dùng ngay tại Giỏ Hàng.');" style="background: var(--accent-gold); color: #121212; border: none; font-weight: bold; padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.72rem; cursor: pointer;">
-                Sao chép
-              </button>
-            </div>
-          `;
-        } else {
-          botMsg.innerHTML = `
-            ✨ Cảm ơn thông tin của quý khách!<br>
-            Chuyên viên tư vấn AURALIÈ Haute Couture đã ghi nhận và sẽ kết nối trực tiếp với quý khách qua Hotline <strong>1900 8888</strong> hoặc Email đăng ký.<br><br>
-            Quý khách có cần tư vấn thêm về sản phẩm nào khác không ạ?
-          `;
+      try {
+        const result = await window.Commerce.request('/api/v1/ai/chat', {
+          method: 'POST',
+          body: JSON.stringify({
+            sessionCode: localStorage.getItem(CHAT_SESSION_KEY) || undefined,
+            message: msg,
+            imageData: attachmentSnapshot?.dataUrl || undefined,
+            channel: 'WEB_WIDGET'
+          })
+        });
+        if (result?.sessionCode) {
+          rememberSessionCode(result.sessionCode);
         }
-
-        msgContainer.appendChild(botMsg);
+        appendBotBubble({
+          reply: result?.reply || 'AURALIÈ AI Concierge đã tiếp nhận yêu cầu của Quý khách.',
+          recommendedProducts: result?.recommendedProducts || (result?.recommendedProduct ? [result.recommendedProduct] : []),
+          coupon: result?.coupon || null
+        });
+      } catch (error) {
+        appendBotBubble({
+          reply: `Xin lỗi Quý khách, kết nối trợ lý AI tạm gián đoạn (${error.message}). Quý khách vui lòng thử lại sau ít giây.`
+        });
+      } finally {
+        document.getElementById('chat-typing-indicator')?.remove();
         msgContainer.scrollTop = msgContainer.scrollHeight;
-      }, 700);
+        isSending = false;
+        if (sendBtn) sendBtn.disabled = false;
+      }
     };
 
-    window.sendQuickReply = (text) => handleSend(text);
-    if (sendBtn) sendBtn.addEventListener('click', () => handleSend());
+    window.openAiChatSession = async (sessionCode) => {
+      chatBox.style.display = 'flex';
+      showMessagesView();
+      await loadChatHistory(sessionCode, true);
+    };
+
+    window.sendQuickReply = async (text) => {
+      if (chatBox.style.display === 'none') {
+        chatBox.style.display = 'flex';
+        await loadChatHistory();
+      }
+      showMessagesView();
+      await handleSend(text);
+    };
+    if (sendBtn) sendBtn.addEventListener('click', () => void handleSend());
     if (inputField) inputField.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') handleSend();
+      if (e.key === 'Enter') void handleSend();
     });
   };
 
@@ -4010,7 +4168,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="display: flex; gap: 0.75rem; align-items: center; background: #faf8f5; padding: 0.5rem; border-radius: 6px;">
             <img src="assets/card_1.jpg" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;">
             <div>
-              <strong style="font-size: 0.85rem;">Double-Breasted Tailored Suit</strong>
+              <strong style="font-size: 0.85rem;">Bộ Vest May Đo Hai Hàng Khuy Cổ Điển</strong>
               <div style="font-size: 0.8rem; color: var(--accent-gold); font-weight: bold;">12.500.000 ₫</div>
             </div>
             <a href="index.html#catalog" class="btn-primary-luxury" style="margin-left: auto; padding: 0.4rem 0.7rem; font-size: 0.72rem;">Xem Sản Phẩm</a>

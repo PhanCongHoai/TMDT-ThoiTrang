@@ -5,11 +5,13 @@ class ReviewController {
   static async getProductReviews(req, res, next) {
     try {
       const { id } = req.params;
-      const data = await ReviewRepository.findByProductId(id);
+      const { page, limit, rating, hasImage } = req.query;
+      const data = await ReviewRepository.findByProductId(id, { page, limit, rating, hasImage });
       return res.json({
         status: 'success',
         summary: data.summary,
-        reviews: data.reviews
+        reviews: data.reviews,
+        pagination: data.pagination
       });
     } catch (err) {
       next(err);
@@ -19,15 +21,11 @@ class ReviewController {
   static async checkEligibility(req, res, next) {
     try {
       const { id } = req.params;
-      const { email, phone } = req.query;
-      if (!email && !phone) {
-        return ApiResponse.success(res, { eligible: false, reason: 'Quý khách vui lòng đăng nhập tài khoản để viết đánh giá.' });
-      }
-      const eligible = await ReviewRepository.checkPurchaseEligibility(id, email, phone);
+      const eligible = await ReviewRepository.checkPurchaseEligibility(id, req.user.id);
       return ApiResponse.success(res, {
         eligible,
-        reason: eligible 
-          ? 'Đủ điều kiện đánh giá' 
+        reason: eligible
+          ? 'Đủ điều kiện đánh giá'
           : 'Chỉ khách hàng đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED) mới được quyền đánh giá.'
       });
     } catch (err) {
@@ -37,20 +35,19 @@ class ReviewController {
 
   static async createReview(req, res, next) {
     try {
-      const { productId, userName, userEmail, userPhone, rating, comment, variantInfo } = req.body;
-      if (!userName || !comment) {
-        return ApiResponse.error(res, 'Tên và nội dung đánh giá là bắt buộc', 400);
-      }
-      if (!userEmail && !userPhone) {
-        return ApiResponse.error(res, 'Quý khách vui lòng đăng nhập tài khoản để viết đánh giá.', 401);
+      const { productId, rating, comment, variantInfo } = req.body;
+      if (typeof comment !== 'string' || !comment.trim()) {
+        return ApiResponse.error(res, 'Nội dung đánh giá là bắt buộc', 400);
       }
 
-      const eligible = await ReviewRepository.checkPurchaseEligibility(productId, userEmail, userPhone);
+      const eligible = await ReviewRepository.checkPurchaseEligibility(productId, req.user.id);
       if (!eligible) {
         return ApiResponse.error(res, 'Chỉ khách hàng đã mua sản phẩm này và đơn hàng đã hoàn tất (COMPLETED) mới được quyền đánh giá.', 403);
       }
 
-      await ReviewRepository.create({ productId, userName, userEmail, rating, comment, variantInfo });
+      await ReviewRepository.create({
+        productId, userName: req.user.fullName, userEmail: req.user.email, rating, comment, variantInfo
+      });
       return ApiResponse.success(res, null, 'Cảm ơn bạn! Đánh giá đã được lưu vào Cơ sở dữ liệu và xuất bản thành công!', 201);
     } catch (err) {
       next(err);
@@ -60,7 +57,9 @@ class ReviewController {
   static async likeReview(req, res, next) {
     try {
       const { id } = req.params;
-      await ReviewRepository.like(id);
+      if (!await ReviewRepository.like(id)) {
+        return ApiResponse.error(res, 'Không tìm thấy đánh giá.', 404);
+      }
       return ApiResponse.success(res, null, 'Cảm ơn bạn đã ghi nhận đánh giá hữu ích!', 200);
     } catch (err) {
       next(err);
@@ -69,9 +68,11 @@ class ReviewController {
 
   static async getAdminReviews(req, res, next) {
     try {
-      const reviews = await ReviewRepository.findAllForAdmin();
-      return ApiResponse.success(res, reviews, 'Lấy danh sách đánh giá thành công', 200, {
-        total: reviews.length
+      const { page, limit } = req.query;
+      const result = await ReviewRepository.findAllForAdmin({ page, limit });
+      return ApiResponse.success(res, result.items, 'Lấy danh sách đánh giá thành công', 200, {
+        total: result.pagination.total,
+        pagination: result.pagination
       });
     } catch (err) {
       next(err);

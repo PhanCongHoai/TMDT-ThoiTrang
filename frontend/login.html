@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Đăng Nhập & Đăng Ký Tài Khoản | AURALIÈ Haute Couture</title>
   <!-- Font Awesome Icons CDN -->
@@ -11,6 +11,8 @@
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/commerce.css">
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -47,12 +49,12 @@
     <div class="d-user-actions">
       <a href="wishlist.html" class="d-btn-icon" title="Yêu thích">
         <i class="fa-regular fa-heart"></i>
-        <span class="badge-count" id="wishlist-count" style="display: none;">0</span>
+        <span class="badge-count" id="wishlist-count">0</span>
       </a>
 
       <a href="cart.html" class="d-btn-icon" id="cart-btn" title="Giỏ hàng">
         <i class="fa-solid fa-bag-shopping"></i>
-        <span class="badge-count" id="cart-count" style="display: none;">0</span>
+        <span class="badge-count" id="cart-count">0</span>
       </a>
 
       <a href="login.html" class="d-btn-icon desktop-user-btn active" title="Tài khoản">
@@ -117,24 +119,26 @@
       </form>
 
       <form id="form-password-recovery" hidden style="flex-direction: column; gap: 1.25rem;">
-        <h2 id="recovery-title">Quên mật khẩu</h2>
+        <h2 id="recovery-title" style="font-family: var(--font-serif); font-size: 1.5rem; font-weight: 600; color: var(--primary-dark);">Quên mật khẩu</h2>
         <div id="recovery-email-field" class="form-group-review" style="flex-direction: column; gap:0.4rem;">
-          <label for="recovery-email">Email tài khoản</label>
-          <input id="recovery-email" type="email" autocomplete="email" maxlength="255" required>
+          <label for="recovery-email" style="font-size: 0.85rem; font-weight: 600;">Email tài khoản *</label>
+          <input id="recovery-email" type="email" autocomplete="email" maxlength="255" placeholder="Nhập email đã đăng ký" required style="width:100%; padding:0.75rem;">
         </div>
-        <div id="recovery-password-fields" hidden>
+        <div id="recovery-password-fields" hidden style="flex-direction: column; gap: 1rem;">
           <div class="form-group-review" style="flex-direction: column; gap:0.4rem;">
-            <label for="recovery-password">Mật khẩu mới</label>
-            <input id="recovery-password" type="password" autocomplete="new-password" minlength="6" maxlength="72">
+            <label for="recovery-password" style="font-size: 0.85rem; font-weight: 600;">Mật khẩu mới *</label>
+            <input id="recovery-password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="Ít nhất 6 ký tự" style="width:100%; padding:0.75rem;">
           </div>
           <div class="form-group-review" style="flex-direction: column; gap:0.4rem;">
-            <label for="recovery-confirm-password">Xác nhận mật khẩu mới</label>
-            <input id="recovery-confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="72">
+            <label for="recovery-confirm-password" style="font-size: 0.85rem; font-weight: 600;">Xác nhận mật khẩu mới *</label>
+            <input id="recovery-confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="Nhập lại mật khẩu mới" style="width:100%; padding:0.75rem;">
           </div>
         </div>
-        <p id="recovery-message" role="status" aria-live="polite" hidden></p>
-        <button id="recovery-submit" type="submit" class="btn-primary-luxury">Gửi liên kết đặt lại</button>
-        <a href="login.html">Quay lại đăng nhập</a>
+        <p id="recovery-message" role="status" aria-live="polite" hidden style="padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.85rem; line-height: 1.5; margin: 0;"></p>
+        <button id="recovery-submit" type="submit" class="btn-primary-luxury" style="padding: 0.9rem; justify-content: center; font-size: 0.9rem;">Gửi liên kết đặt lại</button>
+        <a href="login.html" id="back-to-login-link" style="text-align: center; font-size: 0.85rem; color: var(--accent-gold); font-weight: 600; text-decoration: none;">
+          <i class="fa-solid fa-arrow-left"></i> Quay lại đăng nhập
+        </a>
       </form>
 
       <!-- FORM ĐĂNG KÝ (MẶC ĐỊNH ẨN) -->
@@ -169,6 +173,21 @@
         </button>
       </form>
 
+      <!-- ĐĂNG NHẬP NHANH BẰNG GOOGLE -->
+      <div id="google-signin-section" style="margin-top: 1.5rem;">
+        <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1.1rem; color:var(--text-muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:1.2px;">
+          <span style="flex:1; height:1px; background:var(--border-light);"></span>
+          <span>Hoặc tiếp tục với</span>
+          <span style="flex:1; height:1px; background:var(--border-light);"></span>
+        </div>
+        <div id="google-btn-render" style="display:flex; justify-content:center; width:100%;"></div>
+        <button type="button" id="google-fallback-btn"
+          style="width:100%; display:flex; align-items:center; justify-content:center; gap:0.65rem; padding:0.8rem 1rem; border-radius:6px; border:1px solid var(--border-light); background:#ffffff; color:var(--primary-dark); font-size:0.88rem; font-weight:600; cursor:pointer; transition:var(--transition);">
+          <i class="fa-brands fa-google" style="color:#db4437; font-size:1rem;"></i>
+          <span>Tiếp tục với Gmail (Google)</span>
+        </button>
+      </div>
+
     </div>
 
   </main>
@@ -184,14 +203,25 @@
   <script src="js/commerce.js"></script>
   <script src="js/app.js"></script>
   <script>
+    function parseResetTokenFromHash(hash) {
+      if (!hash) return null;
+      const raw = String(hash).replace(/^#/, '');
+      if (typeof URLSearchParams === 'function') {
+        return new URLSearchParams(raw).get('reset');
+      }
+      const match = raw.match(/(?:^|&)reset=([^&]*)/);
+      return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
+    }
+
     function readRecoveryToken() {
-      const token = new URLSearchParams(window.location.hash.slice(1)).get('reset');
-      if (token) {
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      const loc = window.location || {};
+      const token = parseResetTokenFromHash(loc.hash);
+      if (token && window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(window.history.state, '', (loc.pathname || '') + (loc.search || ''));
       }
       return token;
     }
-    const recoveryHash = window.location.hash;
+    const recoveryHash = (window.location && window.location.hash) || '';
     let recoveryToken = readRecoveryToken();
     const opensRecovery = Boolean(recoveryToken) || recoveryHash === '#forgot-password';
 
@@ -202,55 +232,100 @@
       const confirmation = document.getElementById('recovery-confirm-password');
       const submit = document.getElementById('recovery-submit');
       const message = document.getElementById('recovery-message');
-      const showMessage = text => {
+      const backLink = document.getElementById('back-to-login-link');
+      const tabBar = document.getElementById('tab-login-btn')?.parentElement;
+      const emailField = document.getElementById('recovery-email-field');
+      const passwordFields = document.getElementById('recovery-password-fields');
+
+      const showMessage = (text, isError = false) => {
+        if (!message) return;
         message.textContent = text;
+        if (message.style) {
+          message.style.background = isError ? '#fef2f2' : '#f4f7f2';
+          message.style.color = isError ? '#991b1b' : '#1f5132';
+          message.style.border = isError ? '1px solid #fecaca' : '1px solid #c6dfc8';
+        }
         message.hidden = false;
+      };
+
+      const hideRecoveryToLogin = () => {
+        recoveryToken = null;
+        form.hidden = true;
+        form.style.display = 'none';
+        if (tabBar?.style) tabBar.style.display = 'flex';
+        const googleSection = document.getElementById('google-signin-section');
+        if (googleSection?.style) googleSection.style.display = 'block';
+        const formLogin = document.getElementById('form-login');
+        const formRegister = document.getElementById('form-register');
+        if (formLogin) formLogin.style.display = 'flex';
+        if (formRegister) formRegister.style.display = 'none';
+        document.getElementById('tab-login-btn')?.classList?.add('active');
+        document.getElementById('tab-register-btn')?.classList?.remove('active');
+        if (window.location?.hash && window.history?.replaceState) {
+          window.history.replaceState(window.history.state, '', (window.location.pathname || '') + (window.location.search || ''));
+        }
       };
 
       const showRecovery = () => {
         const reset = Boolean(recoveryToken);
         document.getElementById('form-login').style.display = 'none';
         document.getElementById('form-register').style.display = 'none';
-        document.getElementById('tab-login-btn').parentElement.style.display = 'none';
-        document.getElementById('recovery-title').textContent = reset ? 'Đặt lại mật khẩu' : 'Quên mật khẩu';
-        document.getElementById('recovery-email-field').hidden = reset;
-        document.getElementById('recovery-password-fields').hidden = !reset;
+        if (tabBar?.style) tabBar.style.display = 'none';
+        const googleSection = document.getElementById('google-signin-section');
+        if (googleSection?.style) googleSection.style.display = 'none';
+        document.getElementById('recovery-title').textContent = reset ? 'Đặt lại mật khẩu mới' : 'Quên mật khẩu';
+        if (emailField) {
+          emailField.hidden = reset;
+          if (emailField.style) emailField.style.display = reset ? 'none' : 'flex';
+        }
+        if (passwordFields) {
+          passwordFields.hidden = !reset;
+          if (passwordFields.style) passwordFields.style.display = reset ? 'flex' : 'none';
+        }
         email.disabled = reset;
         password.disabled = confirmation.disabled = !reset;
         password.required = confirmation.required = reset;
         submit.textContent = reset ? 'Cập nhật mật khẩu' : 'Gửi liên kết đặt lại';
         submit.hidden = false;
-        message.hidden = true;
+        if (message) message.hidden = true;
         form.hidden = false;
         form.style.display = 'flex';
         if (!reset) email.value = document.getElementById('login-email-input').value;
-        (reset ? password : email).focus();
+        (reset ? password : email).focus?.();
       };
 
-      document.getElementById('forgot-password-link').addEventListener('click', event => {
+      document.getElementById('forgot-password-link')?.addEventListener('click', event => {
         event.preventDefault();
         showRecovery();
       });
-      window.addEventListener('hashchange', () => {
-        const hash = window.location.hash;
-        const token = readRecoveryToken();
-        if (token || hash === '#forgot-password') {
-          recoveryToken = token;
-          password.value = confirmation.value = '';
-          showRecovery();
-        }
+      backLink?.addEventListener('click', event => {
+        event.preventDefault();
+        hideRecoveryToLogin();
       });
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('hashchange', () => {
+          const hash = window.location?.hash || '';
+          const token = readRecoveryToken();
+          if (token || hash === '#forgot-password') {
+            recoveryToken = token;
+            password.value = confirmation.value = '';
+            showRecovery();
+          }
+        });
+      }
       if (opensRecovery) showRecovery();
 
       form.addEventListener('submit', async event => {
         event.preventDefault();
         const reset = Boolean(recoveryToken);
         if (reset && password.value !== confirmation.value) {
-          showMessage('Hai mật khẩu chưa khớp.');
+          showMessage('Hai mật khẩu chưa khớp.', true);
           return;
         }
+        const defaultLabel = reset ? 'Cập nhật mật khẩu' : 'Gửi liên kết đặt lại';
         submit.disabled = true;
-        message.hidden = true;
+        submit.textContent = reset ? 'Đang cập nhật...' : 'Đang gửi yêu cầu...';
+        if (message) message.hidden = true;
         try {
           const response = await fetch(`/api/v1/auth/${reset ? 'reset-password' : 'forgot-password'}`, {
             method: 'POST',
@@ -258,19 +333,24 @@
             body: JSON.stringify(reset ? { token: recoveryToken, password: password.value } : { email: email.value })
           });
           const result = await response.json();
-          showMessage(result.message || 'Vui lòng thử lại.');
+          showMessage(result.message || 'Vui lòng thử lại.', !response.ok);
           if (response.ok && reset) {
-            form.reset();
+            form.reset?.();
             recoveryToken = null;
             sessionStorage.removeItem('auralie_token');
             sessionStorage.removeItem('auralie_user');
             submit.hidden = true;
-            document.getElementById('recovery-password-fields').hidden = true;
+            if (passwordFields) {
+              passwordFields.hidden = true;
+              if (passwordFields.style) passwordFields.style.display = 'none';
+            }
+            if (backLink) backLink.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Đăng nhập bằng mật khẩu mới';
           }
         } catch {
-          showMessage('Không thể kết nối với máy chủ. Vui lòng thử lại.');
+          showMessage('Không thể kết nối với máy chủ. Vui lòng thử lại.', true);
         } finally {
           submit.disabled = false;
+          submit.textContent = defaultLabel;
         }
       });
     }
@@ -360,6 +440,8 @@
       localStorage.setItem('userId', user.id);
       // XÓA password khỏi localStorage (không lưu plaintext)
       localStorage.removeItem('savedUserPassword');
+      // Liên kết ngay phiên ẩn danh & hành trình trước khi đăng nhập với user_id
+      window.AuralieTracking?.onUserAuthenticated?.();
     }
 
     function authDestination(user) {
@@ -371,6 +453,97 @@
 
     function getAuthToken() {
       return sessionStorage.getItem('auralie_token');
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+      if (!response || !response.credential) return;
+      try {
+        const res = await fetch('/api/v1/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential: response.credential })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          saveAuthToken(data.token, data.data);
+          sessionStorage.setItem('cartReminderShownAfterLogin', 'false');
+          const destination = authDestination(data.data);
+          showLuxuryAlert({
+            title: data.isNewUser ? 'Chào Mừng Thành Viên Mới!' : 'Đăng Nhập Google Thành Công',
+            message: `Chào mừng <strong>${data.data.fullName}</strong> đến với AURALIÈ Haute Couture!`,
+            type: data.data.role === 'ADMIN' ? 'admin' : 'customer',
+            btnText: destination.startsWith('cart.html') ? 'Vào giỏ hàng' : 'Tiếp tục',
+            redirectUrl: destination,
+            autoCloseMs: 1800
+          });
+        } else {
+          showLuxuryAlert({ title: 'Đăng Nhập Google Thất Bại', message: data.message || 'Không thể xác thực tài khoản Google.', type: 'warning' });
+        }
+      } catch {
+        showLuxuryAlert({ title: 'Lỗi Kết Nối', message: 'Không thể kết nối máy chủ xác thực Google.', type: 'warning' });
+      }
+    }
+
+    async function initGoogleSignIn() {
+      const renderBox = document.getElementById('google-btn-render');
+      const fallbackBtn = document.getElementById('google-fallback-btn');
+      if (!renderBox || !fallbackBtn) return;
+
+      let googleCfg = { enabled: false, clientId: null };
+      try {
+        const res = await fetch('/api/v1/auth/google/config');
+        const payload = await res.json();
+        if (res.ok && payload.data) googleCfg = payload.data;
+      } catch {
+        return;
+      }
+
+      const tryRenderGoogleButton = () => {
+        if (!googleCfg.enabled || !googleCfg.clientId) return false;
+        const gsi = window.google && window.google.accounts && window.google.accounts.id;
+        if (!gsi) return false;
+        gsi.initialize({
+          client_id: googleCfg.clientId,
+          callback: handleGoogleCredentialResponse
+        });
+        if (fallbackBtn.style) fallbackBtn.style.display = 'none';
+        renderBox.innerHTML = '';
+        gsi.renderButton(renderBox, {
+          theme: 'outline',
+          size: 'large',
+          type: 'standard',
+          shape: 'rectangular',
+          text: 'continue_with',
+          locale: 'vi',
+          width: 420
+        });
+        return true;
+      };
+
+      fallbackBtn.addEventListener('click', () => {
+        if (!googleCfg.enabled) {
+          showLuxuryAlert({
+            title: 'Chưa Cấu Hình Google Client ID',
+            message: 'Vui lòng tạo <strong>GOOGLE_CLIENT_ID</strong> trên Google Cloud Console và thêm vào file <code>backend/.env</code> rồi khởi động lại server.',
+            type: 'warning',
+            autoCloseMs: 0
+          });
+          return;
+        }
+        if (!tryRenderGoogleButton()) {
+          window.google?.accounts?.id?.prompt?.();
+        }
+      });
+
+      if (googleCfg.enabled) {
+        let attempts = 0;
+        const waitForGsi = setInterval(() => {
+          attempts += 1;
+          if (tryRenderGoogleButton() || attempts >= 20) {
+            clearInterval(waitForGsi);
+          }
+        }, 250);
+      }
     }
 
     // Helper gọi API với token
@@ -415,6 +588,7 @@
       }
 
       initPasswordRecovery();
+      initGoogleSignIn();
 
       if (tabLoginBtn && tabRegisterBtn) {
         tabLoginBtn.addEventListener('click', () => {

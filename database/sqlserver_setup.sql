@@ -22,6 +22,13 @@ GO
 -- ===================================================================
 -- 2. DỌN DẸP BẢNG CŨ (NẾU CÓ) ĐỂ TÁI TẠO MỚI CHUẨN XÁC
 -- ===================================================================
+IF OBJECT_ID(N'membership_history', N'U') IS NOT NULL DROP TABLE membership_history;
+IF OBJECT_ID(N'inventory_movements', N'U') IS NOT NULL DROP TABLE inventory_movements;
+IF OBJECT_ID(N'refund_records', N'U') IS NOT NULL DROP TABLE refund_records;
+IF OBJECT_ID(N'sepay_unmatched_transactions', N'U') IS NOT NULL DROP TABLE sepay_unmatched_transactions;
+IF OBJECT_ID(N'order_status_history', N'U') IS NOT NULL DROP TABLE order_status_history;
+IF OBJECT_ID(N'sepay_checkout_transfers', N'U') IS NOT NULL DROP TABLE sepay_checkout_transfers;
+IF OBJECT_ID(N'sepay_checkout_sessions', N'U') IS NOT NULL DROP TABLE sepay_checkout_sessions;
 IF OBJECT_ID(N'payment_transactions', N'U') IS NOT NULL DROP TABLE payment_transactions;
 IF OBJECT_ID(N'inventory_imports', N'U') IS NOT NULL DROP TABLE inventory_imports;
 IF OBJECT_ID(N'abandoned_carts', N'U') IS NOT NULL DROP TABLE abandoned_carts;
@@ -63,6 +70,9 @@ CREATE TABLE users (
     vip_tier NVARCHAR(30) DEFAULT N'SILVER VIP', -- SILVER VIP, GOLD VIP, PLATINUM VIP
     vip_points INT DEFAULT 0,
     total_spent DECIMAL(18, 2) DEFAULT 0,
+    is_active BIT NOT NULL DEFAULT 1,
+    locked_reason NVARCHAR(500) NULL,
+    locked_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_Users_Roles FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
 );
@@ -72,7 +82,8 @@ CREATE TABLE categories (
     id INT IDENTITY(1,1) PRIMARY KEY,
     name NVARCHAR(100) NOT NULL,
     slug NVARCHAR(100) NOT NULL UNIQUE,
-    description NVARCHAR(MAX)
+    description NVARCHAR(MAX),
+    is_active BIT NOT NULL DEFAULT 1
 );
 
 -- 4. Bảng Sản Phẩm Haute Couture (Products)
@@ -82,6 +93,7 @@ CREATE TABLE products (
     slug NVARCHAR(200) NOT NULL UNIQUE,
     description NVARCHAR(MAX),
     base_price DECIMAL(18, 2) NOT NULL,
+    cost_price DECIMAL(18, 2) NULL,
     category_id INT NULL,
     tag NVARCHAR(50) DEFAULT N'NEW ARRIVAL', -- NEW ARRIVAL, BESTSELLER, LIMITED, EXCLUSIVE
     material NVARCHAR(150) DEFAULT N'100% Cashmere Lụa Ý',
@@ -102,6 +114,7 @@ CREATE TABLE product_variants (
     color NVARCHAR(100) NOT NULL,
     stock_quantity INT DEFAULT 0,
     variant_price DECIMAL(18, 2),
+    cost_price DECIMAL(18, 2) NULL,
     sku NVARCHAR(50) UNIQUE,
     CONSTRAINT FK_Variants_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
@@ -129,6 +142,8 @@ CREATE TABLE orders (
     payment_status NVARCHAR(30) DEFAULT N'UNPAID', -- UNPAID, PAID, REFUNDED
     tracking_code NVARCHAR(50),
     status NVARCHAR(30) DEFAULT N'PENDING', -- PENDING, PROCESSING, SHIPPED, COMPLETED, CANCELLED
+    paid_at DATETIME2 NULL,
+    completed_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_Orders_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
@@ -140,6 +155,7 @@ CREATE TABLE order_items (
     variant_id INT NULL,
     quantity INT NOT NULL,
     price DECIMAL(18, 2) NOT NULL,
+    unit_cost DECIMAL(18, 2) NULL,
     CONSTRAINT FK_OrderItems_Orders FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     CONSTRAINT FK_OrderItems_Variants FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
 );
@@ -220,6 +236,7 @@ CREATE TABLE ai_chat_messages (
     attachment_type NVARCHAR(30) DEFAULT N'NONE', -- NONE, PHOTO_STYLING, VOICE_AUDIO
     attachment_url NVARCHAR(MAX),
     intent_detected NVARCHAR(50), -- RECOMMEND_OUTFIT, SIZE_GUIDE, COUPON_REQUEST, ORDER_TRACKING
+    metadata_json NVARCHAR(MAX),
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_ChatMessages_Sessions FOREIGN KEY (session_id) REFERENCES ai_chat_sessions(id) ON DELETE CASCADE
 );
@@ -274,6 +291,77 @@ CREATE TABLE payment_transactions (
     paid_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_PaymentTransactions_Orders FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
+
+-- 19. Bảng Lịch Sử Trạng Thái Đơn Hàng
+CREATE TABLE order_status_history (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    from_status NVARCHAR(30) NULL,
+    to_status NVARCHAR(30) NOT NULL,
+    changed_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    note NVARCHAR(500) NULL,
+    changed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 20. Bảng Giao Dịch SePay Chưa Khớp
+CREATE TABLE sepay_unmatched_transactions (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    transaction_code NVARCHAR(64) NOT NULL UNIQUE,
+    gateway NVARCHAR(64) NULL,
+    transfer_type NVARCHAR(20) NOT NULL DEFAULT N'in',
+    amount DECIMAL(18, 2) NOT NULL,
+    content NVARCHAR(MAX) NULL,
+    matched_status NVARCHAR(30) NOT NULL DEFAULT N'UNMATCHED',
+    matched_order_code NVARCHAR(50) NULL,
+    matched_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    matched_at DATETIME2 NULL,
+    raw_payload NVARCHAR(MAX) NULL,
+    received_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 21. Bảng Nhật Ký Hoàn Tiền
+CREATE TABLE refund_records (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    refund_code NVARCHAR(64) NOT NULL UNIQUE,
+    order_id INT NOT NULL REFERENCES orders(id),
+    order_item_id INT NULL REFERENCES order_items(id),
+    payment_transaction_id INT NULL REFERENCES payment_transactions(id),
+    amount DECIMAL(18, 2) NOT NULL,
+    reason NVARCHAR(500) NOT NULL,
+    status NVARCHAR(30) NOT NULL DEFAULT N'CONFIRMED',
+    processed_by INT NULL REFERENCES users(id) ON DELETE SET NULL,
+    processed_by_name NVARCHAR(100) NULL,
+    refunded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 22. Bảng Sổ Biến Động Tồn Kho
+CREATE TABLE inventory_movements (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    variant_id INT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
+    product_id INT NOT NULL,
+    movement_type NVARCHAR(30) NOT NULL,
+    quantity_delta INT NOT NULL,
+    stock_before INT NULL,
+    stock_after INT NULL,
+    source_type NVARCHAR(50) NOT NULL,
+    source_ref NVARCHAR(100) NULL,
+    note NVARCHAR(500) NULL,
+    actor_id INT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- 23. Bảng Lịch Sử Thay Đổi Hạng Thành Viên
+CREATE TABLE membership_history (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_tier NVARCHAR(30) NULL,
+    to_tier NVARCHAR(30) NOT NULL,
+    reason NVARCHAR(500) NULL,
+    updated_by INT NULL,
+    updated_by_name NVARCHAR(100) NULL,
+    changed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
 GO
 
 PRINT N'>>> Đã khởi tạo hoàn tất 18 bảng CSDL!';
@@ -319,74 +407,74 @@ GO
 SET IDENTITY_INSERT products ON;
 INSERT INTO products (id, name, slug, description, base_price, category_id, tag, material, fit, lining, hardware, origin) VALUES
 -- Danh mục 1: Áo Vest & Blazer
-(1, N'Double-Breasted Tailored Suit', N'double-breasted-tailored-suit', N'Áo Vest may đo độc bản từ len Cashmere nhập khẩu Ý. Thiết kế Double-Breasted quyền lực chuẩn phom Châu Âu.', 12500000.00, 1, N'NEW ARRIVAL', N'100% Cashmere Lụa Ý', N'European Tailored Fit', N'Lụa Cupro Thượng Hạng', N'Khuy Sừng / Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Đồng Khởi'),
-(2, N'Black Blazer & High Boots Set', N'black-blazer-high-boots-set', N'Bộ Blazer đen huyền bí phối cùng boots cổ cao hiện đại. Điểm nhấn chiết eo thon gọn và đường cắt thủ công.', 16800000.00, 1, N'BESTSELLER', N'Len Cừu Merinos & Silk', N'Slim Structured Cut', N'Lụa Tơ Tằm Bảo Lộc', N'Khuy Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
-(3, N'Royal Cashmere Velvet Tuxedo', N'royal-cashmere-velvet-tuxedo', N'Tuxedo nhung cao cấp phối ve áo lụa satin bóng. Trang phục hoàn hảo cho các đêm dạ tiệc Black Tie.', 19500000.00, 1, N'EXCLUSIVE', N'Nhung Velvet Cashmere', N'Tailored Black Tie Fit', N'Lụa Satin Cao Cấp', N'Khuy Bọc Lụa Thủ Công', N'Atelier AURALIÈ'),
-(4, N'Italian Wool Tailored Blazer', N'italian-wool-tailored-blazer', N'Blazer may thủ công từ len cừu Ý cao cấp. Phom dáng quyền lực dành riêng cho quý ông và quý cô công sở thượng lưu.', 14800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Regular Tailored Fit', N'Lụa Cupro Mát Mịn', N'Khuy Gỗ Mun Khắc Logo', N'Atelier AURALIÈ'),
+(1, N'Bộ Vest May Đo Hai Hàng Khuy Cổ Điển', N'double-breasted-tailored-suit', N'Áo Vest may đo độc bản từ len Cashmere nhập khẩu Ý. Thiết kế Double-Breasted quyền lực chuẩn phom Châu Âu.', 12500000.00, 1, N'NEW ARRIVAL', N'100% Cashmere Lụa Ý', N'European Tailored Fit', N'Lụa Cupro Thượng Hạng', N'Khuy Sừng / Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Đồng Khởi'),
+(2, N'Bộ Blazer Đen Phối Boots Cổ Cao', N'black-blazer-high-boots-set', N'Bộ Blazer đen huyền bí phối cùng boots cổ cao hiện đại. Điểm nhấn chiết eo thon gọn và đường cắt thủ công.', 16800000.00, 1, N'BESTSELLER', N'Len Cừu Merinos & Silk', N'Slim Structured Cut', N'Lụa Tơ Tằm Bảo Lộc', N'Khuy Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
+(3, N'Áo Tuxedo Nhung Cashmere Hoàng Gia', N'royal-cashmere-velvet-tuxedo', N'Tuxedo nhung cao cấp phối ve áo lụa satin bóng. Trang phục hoàn hảo cho các đêm dạ tiệc Black Tie.', 19500000.00, 1, N'EXCLUSIVE', N'Nhung Velvet Cashmere', N'Tailored Black Tie Fit', N'Lụa Satin Cao Cấp', N'Khuy Bọc Lụa Thủ Công', N'Atelier AURALIÈ'),
+(4, N'Áo Blazer Len Cừu Ý May Đo Thủ Công', N'italian-wool-tailored-blazer', N'Blazer may thủ công từ len cừu Ý cao cấp. Phom dáng quyền lực dành riêng cho quý ông và quý cô công sở thượng lưu.', 14800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Regular Tailored Fit', N'Lụa Cupro Mát Mịn', N'Khuy Gỗ Mun Khắc Logo', N'Atelier AURALIÈ'),
 
 -- Danh mục 2: Váy & Đầm Dạ Hội
-(5, N'Minimalist Silk Trench Dress', N'minimalist-silk-trench-dress', N'Đầm dạ hội phong cách Trench Dress may từ lụa tơ tằm nguyên chất với gam màu thanh lịch tôn vinh thần thái kiêu sa.', 18900000.00, 2, N'BESTSELLER', N'100% Lụa Tơ Tằm Tự Nhiên', N'Slim Evening Gown Cut', N'Chiffon Silk Thoáng Mát', N'Đai Lưng Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
-(6, N'Auralia Emerald Velvet Gown', N'auralia-emerald-velvet-gown', N'Đầm dạ hội chất liệu nhung ngọc lục bảo quý phái. Đường xẻ tà quyến rũ đính kết đá Swarovsky thủ công.', 21500000.00, 2, N'LIMITED', N'Nhung Lụa Pháp Thượng Hạng', N'Fitted Mermaid Silhouette', N'Lụa Habotai Siêu Mềm', N'Đá Swarovsky Áo', N'Atelier AURALIÈ'),
-(7, N'Midnight Satin Evening Gown', N'midnight-satin-evening-gown', N'Đầm satin xanh đêm dạ tiệc Haute Couture với thiết kế tà váy lộng lẫy và chi tiết hở lưng thanh thoát.', 25000000.00, 2, N'EXCLUSIVE', N'Satin Duchesse Nhập Khẩu', N'Floor-Length Evening Cut', N'Lụa Lót Tơ Tằm', N'Dây Khóa Giọt Nước Vàng', N'Atelier AURALIÈ'),
-(8, N'Chiffon Silk Cocktail Dress', N'chiffon-silk-cocktail-dress', N'Đầm cocktail lụa Chiffon dập ly mềm mại, uyển chuyển theo từng bước chân trong các buổi tiệc gala nhẹ nhàng.', 15500000.00, 2, N'NEW ARRIVAL', N'100% Chiffon Silk Lụa', N'A-Line Pleated Silhouette', N'Lớp Lót Lụa Dệt Tay', N'Khóa Kéo Ẩn Tinh Tế', N'Atelier AURALIÈ'),
+(5, N'Đầm Lụa Tơ Tằm Dáng Trench Tối Giản', N'minimalist-silk-trench-dress', N'Đầm dạ hội phong cách Trench Dress may từ lụa tơ tằm nguyên chất với gam màu thanh lịch tôn vinh thần thái kiêu sa.', 18900000.00, 2, N'BESTSELLER', N'100% Lụa Tơ Tằm Tự Nhiên', N'Slim Evening Gown Cut', N'Chiffon Silk Thoáng Mát', N'Đai Lưng Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
+(6, N'Đầm Dạ Hội Nhung Ngọc Lục Bảo Auralia', N'auralia-emerald-velvet-gown', N'Đầm dạ hội chất liệu nhung ngọc lục bảo quý phái. Đường xẻ tà quyến rũ đính kết đá Swarovsky thủ công.', 21500000.00, 2, N'LIMITED', N'Nhung Lụa Pháp Thượng Hạng', N'Fitted Mermaid Silhouette', N'Lụa Habotai Siêu Mềm', N'Đá Swarovsky Áo', N'Atelier AURALIÈ'),
+(7, N'Đầm Dạ Hội Lụa Satin Xanh Đêm', N'midnight-satin-evening-gown', N'Đầm satin xanh đêm dạ tiệc Haute Couture với thiết kế tà váy lộng lẫy và chi tiết hở lưng thanh thoát.', 25000000.00, 2, N'EXCLUSIVE', N'Satin Duchesse Nhập Khẩu', N'Floor-Length Evening Cut', N'Lụa Lót Tơ Tằm', N'Dây Khóa Giọt Nước Vàng', N'Atelier AURALIÈ'),
+(8, N'Đầm Cocktail Lụa Voan Dập Ly', N'chiffon-silk-cocktail-dress', N'Đầm cocktail lụa Chiffon dập ly mềm mại, uyển chuyển theo từng bước chân trong các buổi tiệc gala nhẹ nhàng.', 15500000.00, 2, N'NEW ARRIVAL', N'100% Chiffon Silk Lụa', N'A-Line Pleated Silhouette', N'Lớp Lót Lụa Dệt Tay', N'Khóa Kéo Ẩn Tinh Tế', N'Atelier AURALIÈ'),
 
 -- Danh mục 3: Áo Khoác Thu Đông
-(9, N'Oversized Cashmere Wool Sweater', N'oversized-cashmere-wool-sweater', N'Áo len dáng rộng dệt từ 100% sợi Cashmere nguyên chất siêu nhẹ, giữ ấm vượt trội trong mùa đông lạnh giá.', 8200000.00, 3, N'NEW ARRIVAL', N'100% Cashmere Sợi Đôi', N'Relaxed Oversized Fit', N'Không Lớp Lót (Dệt Liền)', N'Nhãn Da Bò Dập Chìm', N'Atelier AURALIÈ Winter Craft'),
-(10, N'Midnight Navy Tailored Jacket', N'midnight-navy-tailored-jacket', N'Áo khoác dạ ngắn tông màu Navy hoàng gia chống nhăn và chống gió tuyệt đối cho các chuyến công du quốc tế.', 14200000.00, 3, N'BESTSELLER', N'Dạ Lông Cừu Dày Dặn', N'Modern Cropped Tailored', N'Lụa Cupro Thêu Chữ Ký', N'Khuy Bấm Mạ Vàng', N'Atelier AURALIÈ'),
-(11, N'Alpine Cashmere Trench Coat', N'alpine-cashmere-trench-coat', N'Áo khoác dạ Măng-tô dáng dài hai hàng khuy kinh điển, đai thắt eo da bò thuộc tôn trọn vóc dáng thanh thoát.', 22800000.00, 3, N'LIMITED', N'100% Cashmere Thượng Hải', N'Long Trench Classic Cut', N'Lụa Satin Hai Mặt', N'Đai Khóa Da Bò & Mạ Vàng', N'Atelier AURALIÈ'),
-(12, N'Double-Faced Wool Long Coat', N'double-faced-wool-long-coat', N'Áo khoác dạ hai mặt khâu tay không đường may lộ, tôn vinh kỹ thuật thủ công bậc thầy của thợ may Châu Âu.', 17900000.00, 3, N'EXCLUSIVE', N'Len Lông Cừu Hai Mặt', N'Straight Flowing Fit', N'Khâu Tay Liền Vải', N'Đai Buộc Len Đồng Chất', N'Atelier AURALIÈ'),
+(9, N'Áo Len Cashmere Dáng Rộng Cao Cấp', N'oversized-cashmere-wool-sweater', N'Áo len dáng rộng dệt từ 100% sợi Cashmere nguyên chất siêu nhẹ, giữ ấm vượt trội trong mùa đông lạnh giá.', 8200000.00, 3, N'NEW ARRIVAL', N'100% Cashmere Sợi Đôi', N'Relaxed Oversized Fit', N'Không Lớp Lót (Dệt Liền)', N'Nhãn Da Bò Dập Chìm', N'Atelier AURALIÈ Winter Craft'),
+(10, N'Áo Khoác Dạ Ngắn May Đo Xanh Đêm', N'midnight-navy-tailored-jacket', N'Áo khoác dạ ngắn tông màu Navy hoàng gia chống nhăn và chống gió tuyệt đối cho các chuyến công du quốc tế.', 14200000.00, 3, N'BESTSELLER', N'Dạ Lông Cừu Dày Dặn', N'Modern Cropped Tailored', N'Lụa Cupro Thêu Chữ Ký', N'Khuy Bấm Mạ Vàng', N'Atelier AURALIÈ'),
+(11, N'Áo Măng Tô Cashmere Dáng Dài Alpine', N'alpine-cashmere-trench-coat', N'Áo khoác dạ Măng-tô dáng dài hai hàng khuy kinh điển, đai thắt eo da bò thuộc tôn trọn vóc dáng thanh thoát.', 22800000.00, 3, N'LIMITED', N'100% Cashmere Thượng Hải', N'Long Trench Classic Cut', N'Lụa Satin Hai Mặt', N'Đai Khóa Da Bò & Mạ Vàng', N'Atelier AURALIÈ'),
+(12, N'Áo Khoác Dạ Lông Cừu Hai Mặt Dáng Dài', N'double-faced-wool-long-coat', N'Áo khoác dạ hai mặt khâu tay không đường may lộ, tôn vinh kỹ thuật thủ công bậc thầy của thợ may Châu Âu.', 17900000.00, 3, N'EXCLUSIVE', N'Len Lông Cừu Hai Mặt', N'Straight Flowing Fit', N'Khâu Tay Liền Vải', N'Đai Buộc Len Đồng Chất', N'Atelier AURALIÈ'),
 
 -- Danh mục 4: Túi Xách Da Cao Cấp
-(13, N'Heritage Tan Leather Handbag', N'heritage-tan-leather-handbag', N'Túi xách da thuộc thảo mộc màu nâu di sản. Khóa xoay kim loại mạ vàng 18K khâu tay chỉ sáp tiêu chuẩn Atelier Ý.', 24000000.00, 4, N'BESTSELLER', N'Da Bò Thuộc Thảo Mộc Nappa', N'Structured Luxury Handbag', N'Da Cừu Siêu Mịn', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
-(14, N'Monogram Ostrich Leather Tote', N'monogram-ostrich-leather-tote', N'Túi Tote da đà điểu tự nhiên khắc họa tiết Monogram độc quyền, ngăn chứa rộng rãi bọc da nhung êm ái.', 32500000.00, 4, N'LIMITED', N'Da Đà Điểu Nam Phi', N'Spacious Luxury Tote', N'Vải Nhung Đỏ Rượu Vang', N'Đinh Tán & Khóa Mạ Vàng', N'Atelier AURALIÈ Leathercraft'),
-(15, N'Auralia Mini Flap Crossbody Bag', N'auralia-mini-flap-crossbody-bag', N'Túi đeo chéo nắp gập cỡ nhỏ thanh lịch với dây đeo kim loại phối da mềm, lý tưởng cho dạ tiệc nhẹ nhàng.', 18500000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Mịn Caviar', N'Compact Flap Crossbody', N'Lót Da Bò Nappa', N'Khóa Logo AURALIÈ Mạ Vàng', N'Atelier AURALIÈ'),
-(16, N'Crocodile Embossed Clutch', N'crocodile-embossed-clutch', N'Ví cầm tay Clutch dập vân cá sấu bóng bẩy, phom dáng cứng cáp giữ trọn phong thái quyền lực trên thảm đỏ.', 21000000.00, 4, N'EXCLUSIVE', N'Da Bò Ý Dập Vân Cá Sấu', N'Rigid Evening Clutch', N'Da Cừu Đen Tuyền', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
+(13, N'Túi Xách Da Bò Thuộc Nâu Di Sản', N'heritage-tan-leather-handbag', N'Túi xách da thuộc thảo mộc màu nâu di sản. Khóa xoay kim loại mạ vàng 18K khâu tay chỉ sáp tiêu chuẩn Atelier Ý.', 24000000.00, 4, N'BESTSELLER', N'Da Bò Thuộc Thảo Mộc Nappa', N'Structured Luxury Handbag', N'Da Cừu Siêu Mịn', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
+(14, N'Túi Tote Da Đà Điểu Họa Tiết Monogram', N'monogram-ostrich-leather-tote', N'Túi Tote da đà điểu tự nhiên khắc họa tiết Monogram độc quyền, ngăn chứa rộng rãi bọc da nhung êm ái.', 32500000.00, 4, N'LIMITED', N'Da Đà Điểu Nam Phi', N'Spacious Luxury Tote', N'Vải Nhung Đỏ Rượu Vang', N'Đinh Tán & Khóa Mạ Vàng', N'Atelier AURALIÈ Leathercraft'),
+(15, N'Túi Đeo Chéo Nắp Gập Mini Auralia', N'auralia-mini-flap-crossbody-bag', N'Túi đeo chéo nắp gập cỡ nhỏ thanh lịch với dây đeo kim loại phối da mềm, lý tưởng cho dạ tiệc nhẹ nhàng.', 18500000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Mịn Caviar', N'Compact Flap Crossbody', N'Lót Da Bò Nappa', N'Khóa Logo AURALIÈ Mạ Vàng', N'Atelier AURALIÈ'),
+(16, N'Ví Cầm Tay Dự Tiệc Vân Da Cá Sấu', N'crocodile-embossed-clutch', N'Ví cầm tay Clutch dập vân cá sấu bóng bẩy, phom dáng cứng cáp giữ trọn phong thái quyền lực trên thảm đỏ.', 21000000.00, 4, N'EXCLUSIVE', N'Da Bò Ý Dập Vân Cá Sấu', N'Rigid Evening Clutch', N'Da Cừu Đen Tuyền', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
 
 -- Danh mục 5: Giày & Phụ Kiện
-(17, N'Royale Gold Buckle Boots', N'royale-gold-buckle-boots', N'Boots da bò cao cổ mũi nhọn kiêu hãnh với điểm nhấn khóa kim loại mạ vàng 18K và đế cao su chống trượt.', 15800000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Mềm Mại', N'High Ankle Slim Fit', N'Lót Đệm Da Bò Êm Ái', N'Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Shoes'),
-(18, N'Handcrafted Calfskin Loafers', N'handcrafted-calfskin-loafers', N'Giày Loafer may thủ công từ da bê nguyên tấm màu đen bóng, cấu trúc đế may Goodyear Welted bền bỉ vĩnh cửu.', 11200000.00, 5, N'NEW ARRIVAL', N'Da Bê Ý Nhập Khẩu', N'European Classic Loafer', N'Lót Da Thuộc Khử Mùi', N'Chi Tiết Kim Loại Chống Rỉ', N'Atelier AURALIÈ'),
-(19, N'18K Gold Plated Silk Scarf Ring', N'18k-gold-plated-silk-scarf-ring', N'Nhẫn cài khăn lụa mạ vàng 18K đính đá quý tinh tế, món phụ kiện hoàn hảo nâng tầm trang phục dạ hội.', 5500000.00, 5, N'EXCLUSIVE', N'Đồng Thau Mạ Vàng 18K', N'Universal Ring Fit', N'Hộp Gỗ Bọc Da Lót Nhung', N'Đá CZ Nhân Tạo Cắt Giác', N'Atelier AURALIÈ Accessories'),
-(20, N'Classic Leather Stiletto Heels', N'classic-leather-stiletto-heels', N'Giày cao gót 9cm da thuộc bóng kiêu kỳ, thiết kế đế giày đỏ tạo điểm nhấn quyến rũ trong từng bước sải.', 13500000.00, 5, N'BESTSELLER', N'Da Bóng Patent Leather', N'9cm Stiletto Ergonomic Fit', N'Đệm Lót Bọt Khí Chống Mỏi', N'Gót Kim Loại Gia Cường', N'Atelier AURALIÈ'),
+(17, N'Giày Boots Da Bò Khóa Vàng 18K Hoàng Gia', N'royale-gold-buckle-boots', N'Boots da bò cao cổ mũi nhọn kiêu hãnh với điểm nhấn khóa kim loại mạ vàng 18K và đế cao su chống trượt.', 15800000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Mềm Mại', N'High Ankle Slim Fit', N'Lót Đệm Da Bò Êm Ái', N'Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Shoes'),
+(18, N'Giày Lười Loafer Da Bê Ý Thủ Công', N'handcrafted-calfskin-loafers', N'Giày Loafer may thủ công từ da bê nguyên tấm màu đen bóng, cấu trúc đế may Goodyear Welted bền bỉ vĩnh cửu.', 11200000.00, 5, N'NEW ARRIVAL', N'Da Bê Ý Nhập Khẩu', N'European Classic Loafer', N'Lót Da Thuộc Khử Mùi', N'Chi Tiết Kim Loại Chống Rỉ', N'Atelier AURALIÈ'),
+(19, N'Nhẫn Cài Khăn Lụa Mạ Vàng 18K', N'18k-gold-plated-silk-scarf-ring', N'Nhẫn cài khăn lụa mạ vàng 18K đính đá quý tinh tế, món phụ kiện hoàn hảo nâng tầm trang phục dạ hội.', 5500000.00, 5, N'EXCLUSIVE', N'Đồng Thau Mạ Vàng 18K', N'Universal Ring Fit', N'Hộp Gỗ Bọc Da Lót Nhung', N'Đá CZ Nhân Tạo Cắt Giác', N'Atelier AURALIÈ Accessories'),
+(20, N'Giày Cao Gót Mũi Nhọn Da Bê Cổ Điển', N'classic-leather-stiletto-heels', N'Giày cao gót 9cm da thuộc bóng kiêu kỳ, thiết kế đế giày đỏ tạo điểm nhấn quyến rũ trong từng bước sải.', 13500000.00, 5, N'BESTSELLER', N'Da Bóng Patent Leather', N'9cm Stiletto Ergonomic Fit', N'Đệm Lót Bọt Khí Chống Mỏi', N'Gót Kim Loại Gia Cường', N'Atelier AURALIÈ'),
 
 -- Danh mục 1 bổ sung (IDs 21-26)
-(21, N'Ivory Satin Peak-Lapel Blazer', N'ivory-satin-peak-lapel-blazer', N'Áo Blazer lụa satin màu ngà với thiết kế ve nhọn Peak-Lapel hoàng gia, mang lại vẻ thanh lịch và quyền quý tuyệt đối.', 15500000.00, 1, N'NEW ARRIVAL', N'Lụa Satin Cao Cấp & Cashmere', N'Structured Slim Fit', N'Lụa Cupro Mát Lạnh', N'Khuy Ngọc Trai Khắc Thủ Công', N'Atelier AURALIÈ Đồng Khởi'),
-(22, N'Midnight Navy Pinstripe Suit', N'midnight-navy-pinstripe-suit', N'Bộ Suit kẻ sọc Pinstripe xanh navy cổ điển, may từ sợi lông cừu Merino Super 150s mềm mượt cho quý ông thành đạt.', 18200000.00, 1, N'EXCLUSIVE', N'100% Merino Super 150s Wool', N'Savile Row Tailored Fit', N'Lụa Habotai Chống Nhăn', N'Khuy Sừng Tự Nhiên', N'Atelier AURALIÈ Đồng Khởi'),
-(23, N'Burgundy Velvet Evening Tuxedo', N'burgundy-velvet-evening-tuxedo', N'Tuxedo nhung đỏ rượu vang Burgundy quý phái, phối ve sam cổ điển bọc lụa đen huyền thoại cho đêm dạ tiệc gala.', 21000000.00, 1, N'LIMITED', N'Nhung Lụa Ý & Satin Silk', N'Slim Evening Tuxedo Cut', N'Lụa Satin Đỏ Rượu', N'Khuy Bọc Nhung Thủ Công', N'Atelier AURALIÈ'),
-(24, N'Double-Breasted Houndstooth Blazer', N'double-breasted-houndstooth-blazer', N'Áo Blazer họa tiết nanh sói Houndstooth đen trắng kinh điển, thiết kế 6 khuy đôi tôn dáng chuẩn phom Châu Âu.', 16500000.00, 1, N'BESTSELLER', N'Len Cashmere & Wool Blend', N'European Double-Breasted', N'Lụa Cupro Thêu Họa Tiết', N'Khuy Kim Loại Mạ Vàng Cổ', N'Atelier AURALIÈ'),
-(25, N'Charcoal Grey Virgin Wool Suit', N'charcoal-grey-virgin-wool-suit', N'Bộ Suit màu xám than lịch lãm dệt từ 100% Virgin Wool nhập khẩu vùng Biella nước Ý, chống nhăn và thoáng khí tối ưu.', 17800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Modern Regular Tailored', N'Lụa Bemberg Thoáng Khí', N'Khuy Gỗ Mun Đánh Bóng Tay', N'Atelier AURALIÈ'),
-(26, N'Emerald Silk Jacquard Tuxedo', N'emerald-silk-jacquard-tuxedo', N'Áo Tuxedo gấm lụa Jacquard màu ngọc lục bảo dệt nổi hoa văn hoàng gia, khẳng định đẳng cấp xa xỉ tại các sự kiện thượng lưu.', 23500000.00, 1, N'EXCLUSIVE', N'Lụa Tơ Tằm Jacquard Ý', N'Tailored Black Tie Cut', N'Lụa Tơ Tằm Tự Nhiên', N'Khuy Bọc Gấm Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
+(21, N'Áo Blazer Lụa Satin Trắng Ngà Ve Nhọn', N'ivory-satin-peak-lapel-blazer', N'Áo Blazer lụa satin màu ngà với thiết kế ve nhọn Peak-Lapel hoàng gia, mang lại vẻ thanh lịch và quyền quý tuyệt đối.', 15500000.00, 1, N'NEW ARRIVAL', N'Lụa Satin Cao Cấp & Cashmere', N'Structured Slim Fit', N'Lụa Cupro Mát Lạnh', N'Khuy Ngọc Trai Khắc Thủ Công', N'Atelier AURALIÈ Đồng Khởi'),
+(22, N'Bộ Suit Xanh Đêm Kẻ Sọc Mảnh', N'midnight-navy-pinstripe-suit', N'Bộ Suit kẻ sọc Pinstripe xanh navy cổ điển, may từ sợi lông cừu Merino Super 150s mềm mượt cho quý ông thành đạt.', 18200000.00, 1, N'EXCLUSIVE', N'100% Merino Super 150s Wool', N'Savile Row Tailored Fit', N'Lụa Habotai Chống Nhăn', N'Khuy Sừng Tự Nhiên', N'Atelier AURALIÈ Đồng Khởi'),
+(23, N'Áo Tuxedo Dạ Tiệc Nhung Đỏ Rượu Vang', N'burgundy-velvet-evening-tuxedo', N'Tuxedo nhung đỏ rượu vang Burgundy quý phái, phối ve sam cổ điển bọc lụa đen huyền thoại cho đêm dạ tiệc gala.', 21000000.00, 1, N'LIMITED', N'Nhung Lụa Ý & Satin Silk', N'Slim Evening Tuxedo Cut', N'Lụa Satin Đỏ Rượu', N'Khuy Bọc Nhung Thủ Công', N'Atelier AURALIÈ'),
+(24, N'Áo Blazer Hai Hàng Khuy Họa Tiết Răng Sói', N'double-breasted-houndstooth-blazer', N'Áo Blazer họa tiết nanh sói Houndstooth đen trắng kinh điển, thiết kế 6 khuy đôi tôn dáng chuẩn phom Châu Âu.', 16500000.00, 1, N'BESTSELLER', N'Len Cashmere & Wool Blend', N'European Double-Breasted', N'Lụa Cupro Thêu Họa Tiết', N'Khuy Kim Loại Mạ Vàng Cổ', N'Atelier AURALIÈ'),
+(25, N'Bộ Suit Len Nguyên Chất Xám Than', N'charcoal-grey-virgin-wool-suit', N'Bộ Suit màu xám than lịch lãm dệt từ 100% Virgin Wool nhập khẩu vùng Biella nước Ý, chống nhăn và thoáng khí tối ưu.', 17800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Modern Regular Tailored', N'Lụa Bemberg Thoáng Khí', N'Khuy Gỗ Mun Đánh Bóng Tay', N'Atelier AURALIÈ'),
+(26, N'Áo Tuxedo Lụa Gấm Ngọc Lục Bảo', N'emerald-silk-jacquard-tuxedo', N'Áo Tuxedo gấm lụa Jacquard màu ngọc lục bảo dệt nổi hoa văn hoàng gia, khẳng định đẳng cấp xa xỉ tại các sự kiện thượng lưu.', 23500000.00, 1, N'EXCLUSIVE', N'Lụa Tơ Tằm Jacquard Ý', N'Tailored Black Tie Cut', N'Lụa Tơ Tằm Tự Nhiên', N'Khuy Bọc Gấm Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
 
 -- Danh mục 2 bổ sung (IDs 27-32)
-(27, N'Royal Scarlet Silk Mermaid Gown', N'royal-scarlet-silk-mermaid-gown', N'Đầm dạ hội đuôi cá màu đỏ Scarlet lộng lẫy bằng lụa Satin Duchesse, tà váy xòe tự nhiên tôn trọn đường cong quyến rũ.', 26800000.00, 2, N'LIMITED', N'100% Satin Duchesse Silk', N'Mermaid Silhouette', N'Lụa Tơ Tằm Habotai', N'Khóa Kéo Ẩn YKK Mạ Vàng', N'Atelier AURALIÈ Haute Couture'),
-(28, N'Champagne Crystal Plissé Dress', N'champagne-crystal-plisse-dress', N'Đầm dạ tiệc màu Champagne dập ly Plissé đính kết pha lê Swarovski thủ công quanh cổ áo và eo, tỏa sáng kiêu sa.', 22500000.00, 2, N'BESTSELLER', N'Lụa Chiffon Dập Ly & Pha Lê Swarovski', N'Flowing Empire Waist', N'Lụa Dệt Tay Thoáng Mát', N'Khóa Cài Pha Lê Swarovski', N'Atelier AURALIÈ'),
-(29, N'Noir One-Shoulder Crepe Gown', N'noir-one-shoulder-crepe-gown', N'Đầm dạ hội lệch vai màu đen tuyền Noir may từ lụa Crepe cao cấp của Pháp, điểm nhấn xẻ tà cao kiêu kỳ và bí ẩn.', 19800000.00, 2, N'NEW ARRIVAL', N'Lụa Silk Crepe de Chine Pháp', N'One-Shoulder High Slit Cut', N'Lụa Lót Siêu Mịn', N'Khuy Bấm Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
-(30, N'Sapphire Blue Off-Shoulder Gown', N'sapphire-blue-off-shoulder-gown', N'Đầm dạ tiệc trễ vai xanh ngọc Sapphire lộng lẫy, chất liệu lụa Mikado dày dặn đứng phom tạo vẻ uy quyền quý phái.', 24000000.00, 2, N'EXCLUSIVE', N'Lụa Mikado Tơ Tằm Thượng Hạng', N'Off-Shoulder Ballgown Silhouette', N'Lớp Lót Lụa Đôi', N'Khóa Giọt Nước Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
-(31, N'Pearl White Backless Silk Dress', N'pearl-white-backless-silk-dress', N'Đầm lụa trắng ngọc trai hở lưng chữ V quyến rũ, thiết kế tối giản thanh lịch vượt thời gian cho những buổi tiệc tối sang trọng.', 21200000.00, 2, N'BESTSELLER', N'100% Mulberry Silk (Lụa Dâu Tằm)', N'Bias Cut Flowing Fit', N'Lụa Tơ Tằm Bảo Lộc', N'Dây Xích Vàng Đeo Lưng 18K', N'Atelier AURALIÈ'),
-(32, N'Rose Gold Metallic Pleated Gown', N'rose-gold-metallic-pleated-gown', N'Đầm dạ hội ánh kim vàng hồng Rose Gold dập ly toàn thân lấp lánh dưới ánh đèn vũ hội, tôn vinh thần thái nữ vương.', 27500000.00, 2, N'LIMITED', N'Lụa Metallic Pleated Cao Cấp', N'A-Line Floor-Length Fit', N'Lụa Satin Mềm Mại', N'Thắt Lưng Kim Loại Mạ Vàng Hồng', N'Atelier AURALIÈ Haute Couture'),
+(27, N'Đầm Đuôi Cá Lụa Đỏ Son Hoàng Gia', N'royal-scarlet-silk-mermaid-gown', N'Đầm dạ hội đuôi cá màu đỏ Scarlet lộng lẫy bằng lụa Satin Duchesse, tà váy xòe tự nhiên tôn trọn đường cong quyến rũ.', 26800000.00, 2, N'LIMITED', N'100% Satin Duchesse Silk', N'Mermaid Silhouette', N'Lụa Tơ Tằm Habotai', N'Khóa Kéo Ẩn YKK Mạ Vàng', N'Atelier AURALIÈ Haute Couture'),
+(28, N'Đầm Dập Ly Đính Pha Lê Màu Champagne', N'champagne-crystal-plisse-dress', N'Đầm dạ tiệc màu Champagne dập ly Plissé đính kết pha lê Swarovski thủ công quanh cổ áo và eo, tỏa sáng kiêu sa.', 22500000.00, 2, N'BESTSELLER', N'Lụa Chiffon Dập Ly & Pha Lê Swarovski', N'Flowing Empire Waist', N'Lụa Dệt Tay Thoáng Mát', N'Khóa Cài Pha Lê Swarovski', N'Atelier AURALIÈ'),
+(29, N'Đầm Lệch Vai Lụa Crepe Đen Huyền Bí', N'noir-one-shoulder-crepe-gown', N'Đầm dạ hội lệch vai màu đen tuyền Noir may từ lụa Crepe cao cấp của Pháp, điểm nhấn xẻ tà cao kiêu kỳ và bí ẩn.', 19800000.00, 2, N'NEW ARRIVAL', N'Lụa Silk Crepe de Chine Pháp', N'One-Shoulder High Slit Cut', N'Lụa Lót Siêu Mịn', N'Khuy Bấm Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
+(30, N'Đầm Trễ Vai Dạ Hội Xanh Sapphire', N'sapphire-blue-off-shoulder-gown', N'Đầm dạ tiệc trễ vai xanh ngọc Sapphire lộng lẫy, chất liệu lụa Mikado dày dặn đứng phom tạo vẻ uy quyền quý phái.', 24000000.00, 2, N'EXCLUSIVE', N'Lụa Mikado Tơ Tằm Thượng Hạng', N'Off-Shoulder Ballgown Silhouette', N'Lớp Lót Lụa Đôi', N'Khóa Giọt Nước Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
+(31, N'Đầm Lụa Hở Lưng Trắng Ngọc Trai', N'pearl-white-backless-silk-dress', N'Đầm lụa trắng ngọc trai hở lưng chữ V quyến rũ, thiết kế tối giản thanh lịch vượt thời gian cho những buổi tiệc tối sang trọng.', 21200000.00, 2, N'BESTSELLER', N'100% Mulberry Silk (Lụa Dâu Tằm)', N'Bias Cut Flowing Fit', N'Lụa Tơ Tằm Bảo Lộc', N'Dây Xích Vàng Đeo Lưng 18K', N'Atelier AURALIÈ'),
+(32, N'Đầm Xếp Ly Ánh Kim Vàng Hồng', N'rose-gold-metallic-pleated-gown', N'Đầm dạ hội ánh kim vàng hồng Rose Gold dập ly toàn thân lấp lánh dưới ánh đèn vũ hội, tôn vinh thần thái nữ vương.', 27500000.00, 2, N'LIMITED', N'Lụa Metallic Pleated Cao Cấp', N'A-Line Floor-Length Fit', N'Lụa Satin Mềm Mại', N'Thắt Lưng Kim Loại Mạ Vàng Hồng', N'Atelier AURALIÈ Haute Couture'),
 
 -- Danh mục 3 bổ sung (IDs 33-38)
-(33, N'Camel Belted Wool Wrap Coat', N'camel-belted-wool-wrap-coat', N'Áo khoác dạ thắt đai màu nâu Camel kinh điển, dệt từ len lông cừu nguyên chất giữ ấm hoàn hảo với phom dáng mềm mại quý phái.', 23500000.00, 3, N'BESTSELLER', N'100% Pure Virgin Wool', N'Wrap Coat with Tie Belt', N'Lụa Cupro Cao Cấp', N'Khuy Ẩn & Đai Len Cùng Màu', N'Atelier AURALIÈ Winter Craft'),
-(34, N'Oatmeal Cashmere Turtleneck Poncho', N'oatmeal-cashmere-turtleneck-poncho', N'Áo choàng Poncho cổ lọ màu yến mạch Oatmeal đan từ 100% Cashmere Mông Cổ siêu nhẹ, tạo nét phóng khoáng đầy thượng lưu.', 16800000.00, 3, N'NEW ARRIVAL', N'100% Mongolian Cashmere', N'Relaxed Flowing Poncho Fit', N'Không Lớp Lót (Dệt Liền Khối)', N'Viền Da Bò Khâu Tay', N'Atelier AURALIÈ'),
-(35, N'Black Shearling Leather Biker Jacket', N'black-shearling-leather-biker-jacket', N'Áo khoác da cừu lót lông Shearling cao cấp màu đen bóng, thiết kế Biker cá tính giữ ấm tuyệt đối trong mùa băng giá.', 29000000.00, 3, N'EXCLUSIVE', N'Da Cừu Nappa & Lông Cừu Tự Nhiên', N'Structured Biker Fit', N'Lông Cừu Shearling 100%', N'Khóa Kéo Kim Loại Răng Đồng Mạ Bạc', N'Atelier AURALIÈ Leathercraft'),
-(36, N'Houndstooth Wool Trench Coat', N'houndstooth-wool-trench-coat', N'Áo măng tô dạ họa tiết nanh sói Houndstooth dáng dài hai hàng khuy, ve áo bản to sang trọng chuẩn phong cách quý tộc Anh Quốc.', 25500000.00, 3, N'NEW ARRIVAL', N'Len Lông Cừu Dày Dặn Scotland', N'Long Double-Breasted Trench', N'Lụa Satin Chống Thấm Nhẹ', N'Khuy Sừng Đen Khắc Chìm Logo', N'Atelier AURALIÈ'),
-(37, N'Monochrome Quilted Down Parka', N'monochrome-quilted-down-parka', N'Áo phao lông vũ ngỗng trắng dáng dài phong cách Monochrome siêu nhẹ, chống gió và chống nước tối ưu cho các chuyến du lịch tuyết.', 19500000.00, 3, N'BESTSELLER', N'Vải Kỹ Thuật Chống Thấm & 90% Lông Vũ Ngỗng', N'Slim Longline Puffer Fit', N'Lớp Chống Tĩnh Điện Cao Cấp', N'Khóa Kéo Chống Nước YKK Aquaguard', N'Atelier AURALIÈ Performance'),
-(38, N'Ivory Double-Breasted Peacoat', N'ivory-double-breasted-peacoat', N'Áo khoác Peacoat dạ ngắn màu ngà Ivory hai hàng khuy mạ vàng, mang lại vẻ trẻ trung, năng động nhưng không kém phần đẳng cấp.', 17500000.00, 3, N'LIMITED', N'Len Lông Cừu Merinos & Silk', N'Tailored Short Peacoat', N'Lụa Cupro Thêu Logo', N'Khuy Kim Loại Mạ Vàng 18K', N'Atelier AURALIÈ'),
+(33, N'Áo Khoác Dạ Đai Eo Màu Nâu Camel', N'camel-belted-wool-wrap-coat', N'Áo khoác dạ thắt đai màu nâu Camel kinh điển, dệt từ len lông cừu nguyên chất giữ ấm hoàn hảo với phom dáng mềm mại quý phái.', 23500000.00, 3, N'BESTSELLER', N'100% Pure Virgin Wool', N'Wrap Coat with Tie Belt', N'Lụa Cupro Cao Cấp', N'Khuy Ẩn & Đai Len Cùng Màu', N'Atelier AURALIÈ Winter Craft'),
+(34, N'Áo Choàng Len Cashmere Cổ Lọ Màu Yến Mạch', N'oatmeal-cashmere-turtleneck-poncho', N'Áo choàng Poncho cổ lọ màu yến mạch Oatmeal đan từ 100% Cashmere Mông Cổ siêu nhẹ, tạo nét phóng khoáng đầy thượng lưu.', 16800000.00, 3, N'NEW ARRIVAL', N'100% Mongolian Cashmere', N'Relaxed Flowing Poncho Fit', N'Không Lớp Lót (Dệt Liền Khối)', N'Viền Da Bò Khâu Tay', N'Atelier AURALIÈ'),
+(35, N'Áo Khoác Da Lót Lông Cừu Đen Biker', N'black-shearling-leather-biker-jacket', N'Áo khoác da cừu lót lông Shearling cao cấp màu đen bóng, thiết kế Biker cá tính giữ ấm tuyệt đối trong mùa băng giá.', 29000000.00, 3, N'EXCLUSIVE', N'Da Cừu Nappa & Lông Cừu Tự Nhiên', N'Structured Biker Fit', N'Lông Cừu Shearling 100%', N'Khóa Kéo Kim Loại Răng Đồng Mạ Bạc', N'Atelier AURALIÈ Leathercraft'),
+(36, N'Áo Măng Tô Dạ Họa Tiết Răng Sói', N'houndstooth-wool-trench-coat', N'Áo măng tô dạ họa tiết nanh sói Houndstooth dáng dài hai hàng khuy, ve áo bản to sang trọng chuẩn phong cách quý tộc Anh Quốc.', 25500000.00, 3, N'NEW ARRIVAL', N'Len Lông Cừu Dày Dặn Scotland', N'Long Double-Breasted Trench', N'Lụa Satin Chống Thấm Nhẹ', N'Khuy Sừng Đen Khắc Chìm Logo', N'Atelier AURALIÈ'),
+(37, N'Áo Khoác Phao Lông Vũ Chần Bông Đơn Sắc', N'monochrome-quilted-down-parka', N'Áo phao lông vũ ngỗng trắng dáng dài phong cách Monochrome siêu nhẹ, chống gió và chống nước tối ưu cho các chuyến du lịch tuyết.', 19500000.00, 3, N'BESTSELLER', N'Vải Kỹ Thuật Chống Thấm & 90% Lông Vũ Ngỗng', N'Slim Longline Puffer Fit', N'Lớp Chống Tĩnh Điện Cao Cấp', N'Khóa Kéo Chống Nước YKK Aquaguard', N'Atelier AURALIÈ Performance'),
+(38, N'Áo Khoác Dạ Ngắn Hai Hàng Khuy Trắng Ngà', N'ivory-double-breasted-peacoat', N'Áo khoác Peacoat dạ ngắn màu ngà Ivory hai hàng khuy mạ vàng, mang lại vẻ trẻ trung, năng động nhưng không kém phần đẳng cấp.', 17500000.00, 3, N'LIMITED', N'Len Lông Cừu Merinos & Silk', N'Tailored Short Peacoat', N'Lụa Cupro Thêu Logo', N'Khuy Kim Loại Mạ Vàng 18K', N'Atelier AURALIÈ'),
 
 -- Danh mục 4 bổ sung (IDs 39-44)
-(39, N'Burgundy Croc-Effect Kelly Bag', N'burgundy-croc-effect-kelly-bag', N'Túi xách phom dáng Kelly màu đỏ rượu vang dập vân cá sấu bóng mờ, quai xách tay cứng cáp cùng khóa xoay kim loại mạ vàng 18K.', 28500000.00, 4, N'LIMITED', N'Da Bò Ý Dập Vân Cá Sấu Nappa', N'Structured Kelly Silhouette', N'Da Dê Mềm Mại', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
-(40, N'Noir Quilted Lambskin Flap Bag', N'noir-quilted-lambskin-flap-bag', N'Túi đeo chéo nắp gập chần bông quả trám da cừu non Lambskin siêu mềm, dây xích luồn da kim loại vàng sang trọng vượt thời gian.', 26000000.00, 4, N'BESTSELLER', N'100% Da Cừu Non Lambskin', N'Medium Flap Crossbody', N'Da Đỏ Burgundy Sang Trọng', N'Khóa Logo AURALIÈ Xoay Vàng', N'Atelier AURALIÈ Leathercraft'),
-(41, N'Taupe Grained Calfskin Tote', N'taupe-grained-calfskin-tote', N'Túi Tote da bê hạt màu xám Taupe thanh lịch, ngăn chứa rộng đựng vừa laptop 14 inch, hoàn hảo cho quý cô công sở bận rộn.', 23000000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Grained Calfskin', N'Everyday Spacious Tote', N'Vải Microfiber Da Lộn Êm Ái', N'Đinh Tán Đáy Túi Bảo Vệ Da', N'Atelier AURALIÈ'),
-(42, N'Emerald Velvet Evening Minaudière', N'emerald-velvet-evening-minaudiere', N'Ví dạ tiệc Minaudière hình hộp bọc nhung ngọc lục bảo viền kim loại mạ vàng đính đá, phụ kiện thảm đỏ hoàn mỹ cho quý bà.', 19500000.00, 4, N'EXCLUSIVE', N'Nhung Lụa Pháp & Khung Đồng Thau', N'Rigid Box Evening Clutch', N'Da Nappa Mạ Ánh Kim', N'Khóa Bấm Đính Đá Quý Tự Nhiên', N'Atelier AURALIÈ'),
-(43, N'Caramel Saddle Leather Shoulder Bag', N'caramel-saddle-leather-shoulder-bag', N'Túi đeo vai phom yên ngựa Saddle màu nâu Caramel cổ điển, đường chỉ viền khâu tay thủ công bằng sáp ong bền bỉ trọn đời.', 21500000.00, 4, N'NEW ARRIVAL', N'Da Bò Thuộc Thảo Mộc Box Calf', N'Curved Saddle Shoulder Bag', N'Lót Da Cừu Tự Nhiên', N'Khóa Móng Ngựa Mạ Vàng Cổ', N'Atelier AURALIÈ'),
-(44, N'Ivory Lizard-Embossed Baguette', N'ivory-lizard-embossed-baguette', N'Túi kẹp nách Baguette da dập vân kỳ đà màu trắng ngà Ivory tinh tế, phong cách Y2K thời thượng kết hợp nét cổ điển Haute Couture.', 20000000.00, 4, N'BESTSELLER', N'Da Bò Ý Dập Vân Thằn Lằn (Lizard)', N'Slim Shoulder Baguette', N'Da Lộn Mềm Mại', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
+(39, N'Túi Xách Kelly Vân Cá Sấu Đỏ Rượu Vang', N'burgundy-croc-effect-kelly-bag', N'Túi xách phom dáng Kelly màu đỏ rượu vang dập vân cá sấu bóng mờ, quai xách tay cứng cáp cùng khóa xoay kim loại mạ vàng 18K.', 28500000.00, 4, N'LIMITED', N'Da Bò Ý Dập Vân Cá Sấu Nappa', N'Structured Kelly Silhouette', N'Da Dê Mềm Mại', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
+(40, N'Túi Nắp Gập Da Cừu Chần Bông Đen Tuyền', N'noir-quilted-lambskin-flap-bag', N'Túi đeo chéo nắp gập chần bông quả trám da cừu non Lambskin siêu mềm, dây xích luồn da kim loại vàng sang trọng vượt thời gian.', 26000000.00, 4, N'BESTSELLER', N'100% Da Cừu Non Lambskin', N'Medium Flap Crossbody', N'Da Đỏ Burgundy Sang Trọng', N'Khóa Logo AURALIÈ Xoay Vàng', N'Atelier AURALIÈ Leathercraft'),
+(41, N'Túi Tote Da Bê Hạt Mịn Màu Xám Nâu', N'taupe-grained-calfskin-tote', N'Túi Tote da bê hạt màu xám Taupe thanh lịch, ngăn chứa rộng đựng vừa laptop 14 inch, hoàn hảo cho quý cô công sở bận rộn.', 23000000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Grained Calfskin', N'Everyday Spacious Tote', N'Vải Microfiber Da Lộn Êm Ái', N'Đinh Tán Đáy Túi Bảo Vệ Da', N'Atelier AURALIÈ'),
+(42, N'Ví Dự Tiệc Nhung Ngọc Lục Bảo Đính Đá', N'emerald-velvet-evening-minaudiere', N'Ví dạ tiệc Minaudière hình hộp bọc nhung ngọc lục bảo viền kim loại mạ vàng đính đá, phụ kiện thảm đỏ hoàn mỹ cho quý bà.', 19500000.00, 4, N'EXCLUSIVE', N'Nhung Lụa Pháp & Khung Đồng Thau', N'Rigid Box Evening Clutch', N'Da Nappa Mạ Ánh Kim', N'Khóa Bấm Đính Đá Quý Tự Nhiên', N'Atelier AURALIÈ'),
+(43, N'Túi Đeo Vai Dáng Yên Ngựa Da Nâu Caramel', N'caramel-saddle-leather-shoulder-bag', N'Túi đeo vai phom yên ngựa Saddle màu nâu Caramel cổ điển, đường chỉ viền khâu tay thủ công bằng sáp ong bền bỉ trọn đời.', 21500000.00, 4, N'NEW ARRIVAL', N'Da Bò Thuộc Thảo Mộc Box Calf', N'Curved Saddle Shoulder Bag', N'Lót Da Cừu Tự Nhiên', N'Khóa Móng Ngựa Mạ Vàng Cổ', N'Atelier AURALIÈ'),
+(44, N'Túi Kẹp Nách Vân Thằn Lằn Trắng Ngà', N'ivory-lizard-embossed-baguette', N'Túi kẹp nách Baguette da dập vân kỳ đà màu trắng ngà Ivory tinh tế, phong cách Y2K thời thượng kết hợp nét cổ điển Haute Couture.', 20000000.00, 4, N'BESTSELLER', N'Da Bò Ý Dập Vân Thằn Lằn (Lizard)', N'Slim Shoulder Baguette', N'Da Lộn Mềm Mại', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
 
 -- Danh mục 5 bổ sung (IDs 45-50)
-(45, N'Crystal Embellished Satin Pumps', N'crystal-embellished-satin-pumps', N'Giày cao gót 8cm lụa satin đính cài bông hoa pha lê lấp lánh ở mũi giày, kiệt tác giày cưới và dạ tiệc hoàng gia.', 16500000.00, 5, N'LIMITED', N'Lụa Satin Láng Mịn & Pha Lê', N'8cm Pointed-Toe Ergonomic Fit', N'Da Dê Lót Đệm Chống Đau Chân', N'Cài Hoa Pha Lê Swarovski Mạ Bạc', N'Atelier AURALIÈ Shoes'),
-(46, N'Cognac Chelsea Boots Calfskin', N'cognac-chelsea-boots-calfskin', N'Giày bốt Chelsea da bê màu nâu Cognac may thủ công, thun co giãn hai bên tiện lợi cùng đế cao su đúc nguyên khối chống trượt.', 14800000.00, 5, N'BESTSELLER', N'Da Bê Ý Nguyên Tấm Aniline', N'Ankle Chelsea Classic Fit', N'Da Thuộc Thoáng Khí Khử Mùi', N'Chun Co Giãn Cao Cấp Chống Dão', N'Atelier AURALIÈ'),
-(47, N'24K Gold Monogram Silk Scarf', N'24k-gold-monogram-silk-scarf', N'Khăn choàng lụa tơ tằm dệt tay 90x90cm in họa tiết Monogram dát ánh kim vàng 24K, viền khăn cuộn mép thủ công tinh tế.', 6800000.00, 5, N'NEW ARRIVAL', N'100% Lụa Tơ Tằm Tự Nhiên Twill', N'Kích Thước Vuông 90cm x 90cm', N'Viền Cuộn Tay Hand-Rolled', N'Hộp Quà Gỗ Sơn Mài Thượng Hạng', N'Atelier AURALIÈ Accessories'),
-(48, N'Black Suede Knee-High Boots', N'black-suede-knee-high-boots', N'Giày bốt da lộn cổ cao dưới đầu gối màu đen tuyền, gót trụ 7cm vững chãi tôn đôi chân thon dài quyến rũ trong mùa lễ hội.', 18500000.00, 5, N'EXCLUSIVE', N'Da Lộn Suede Ý Cao Cấp', N'Knee-High Slim Leg Fit', N'Da Bò Mềm Lót Toàn Thân Bốt', N'Khóa Kéo Dọc Bắp Chân Mạ Vàng', N'Atelier AURALIÈ'),
-(49, N'Bespoke 18K Gold Cufflinks Pair', N'bespoke-18k-gold-cufflinks-pair', N'Cặp khuy măng sét mạ vàng 18K khảm xà cừ tự nhiên chạm khắc logo AURALIÈ độc bản, mảnh ghép hoàn hảo cho áo sơ mi may đo.', 7200000.00, 5, N'NEW ARRIVAL', N'Đồng Thau Mạ Vàng 18K & Xà Cừ Biển', N'Universal Cufflink Fit', N'Hộp Nhung Đỏ Nhập Khẩu Pháp', N'Chốt Xoay Khóa Chắc Chắn', N'Atelier AURALIÈ Jewelry'),
-(50, N'Burgundy Patent Strappy Sandals', N'burgundy-patent-strappy-sandals', N'Sandal cao gót 9cm quai mảnh da bóng màu đỏ mận Burgundy, tôn vinh đôi bàn chân ngọc ngà trong các đêm tiệc mùa hè và thu đông.', 13900000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Bóng Patent', N'9cm Ankle-Strap Evening Sandal', N'Lót Da Dê Êm Ái', N'Khóa Cài Mạ Vàng 18K', N'Atelier AURALIÈ Shoes');
+(45, N'Giày Cao Gót Lụa Satin Đính Pha Lê', N'crystal-embellished-satin-pumps', N'Giày cao gót 8cm lụa satin đính cài bông hoa pha lê lấp lánh ở mũi giày, kiệt tác giày cưới và dạ tiệc hoàng gia.', 16500000.00, 5, N'LIMITED', N'Lụa Satin Láng Mịn & Pha Lê', N'8cm Pointed-Toe Ergonomic Fit', N'Da Dê Lót Đệm Chống Đau Chân', N'Cài Hoa Pha Lê Swarovski Mạ Bạc', N'Atelier AURALIÈ Shoes'),
+(46, N'Giày Chelsea Boots Da Bê Nâu Cognac', N'cognac-chelsea-boots-calfskin', N'Giày bốt Chelsea da bê màu nâu Cognac may thủ công, thun co giãn hai bên tiện lợi cùng đế cao su đúc nguyên khối chống trượt.', 14800000.00, 5, N'BESTSELLER', N'Da Bê Ý Nguyên Tấm Aniline', N'Ankle Chelsea Classic Fit', N'Da Thuộc Thoáng Khí Khử Mùi', N'Chun Co Giãn Cao Cấp Chống Dão', N'Atelier AURALIÈ'),
+(47, N'Khăn Choàng Lụa Tơ Tằm Monogram Vàng 24K', N'24k-gold-monogram-silk-scarf', N'Khăn choàng lụa tơ tằm dệt tay 90x90cm in họa tiết Monogram dát ánh kim vàng 24K, viền khăn cuộn mép thủ công tinh tế.', 6800000.00, 5, N'NEW ARRIVAL', N'100% Lụa Tơ Tằm Tự Nhiên Twill', N'Kích Thước Vuông 90cm x 90cm', N'Viền Cuộn Tay Hand-Rolled', N'Hộp Quà Gỗ Sơn Mài Thượng Hạng', N'Atelier AURALIÈ Accessories'),
+(48, N'Giày Boots Da Lộn Cổ Cao Đen Tuyền', N'black-suede-knee-high-boots', N'Giày bốt da lộn cổ cao dưới đầu gối màu đen tuyền, gót trụ 7cm vững chãi tôn đôi chân thon dài quyến rũ trong mùa lễ hội.', 18500000.00, 5, N'EXCLUSIVE', N'Da Lộn Suede Ý Cao Cấp', N'Knee-High Slim Leg Fit', N'Da Bò Mềm Lót Toàn Thân Bốt', N'Khóa Kéo Dọc Bắp Chân Mạ Vàng', N'Atelier AURALIÈ'),
+(49, N'Cặp Khuy Măng Sét Chế Tác Mạ Vàng 18K', N'bespoke-18k-gold-cufflinks-pair', N'Cặp khuy măng sét mạ vàng 18K khảm xà cừ tự nhiên chạm khắc logo AURALIÈ độc bản, mảnh ghép hoàn hảo cho áo sơ mi may đo.', 7200000.00, 5, N'NEW ARRIVAL', N'Đồng Thau Mạ Vàng 18K & Xà Cừ Biển', N'Universal Cufflink Fit', N'Hộp Nhung Đỏ Nhập Khẩu Pháp', N'Chốt Xoay Khóa Chắc Chắn', N'Atelier AURALIÈ Jewelry'),
+(50, N'Giày Sandal Quai Mảnh Da Bóng Đỏ Đô', N'burgundy-patent-strappy-sandals', N'Sandal cao gót 9cm quai mảnh da bóng màu đỏ mận Burgundy, tôn vinh đôi bàn chân ngọc ngà trong các đêm tiệc mùa hè và thu đông.', 13900000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Bóng Patent', N'9cm Ankle-Strap Evening Sandal', N'Lót Da Dê Êm Ái', N'Khóa Cài Mạ Vàng 18K', N'Atelier AURALIÈ Shoes');
 SET IDENTITY_INSERT products OFF;
 GO
 

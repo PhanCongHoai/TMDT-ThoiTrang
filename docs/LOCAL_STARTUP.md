@@ -1,6 +1,6 @@
 # Chạy dự án trên Windows
 
-Chạy PowerShell tại thư mục gốc dự án. SQL Server phải đang chạy; cấu hình kết nối trong `backend/.env` và `ai-service/.env` phải trỏ cùng CSDL. `AI_INTERNAL_API_KEY` phải giống nhau ở hai file.
+Chạy PowerShell tại thư mục gốc dự án. Khởi động SQL Server và đặt `DB_NAME=AURALIE_FashionDB` trong cả `backend/.env` lẫn `ai-service/.env`. `AI_INTERNAL_API_KEY` phải giống nhau ở hai file.
 
 ## Cài đặt lần đầu
 
@@ -11,7 +11,7 @@ python -m venv ai-service/.venv
 npm.cmd run db:migrate
 ```
 
-Lệnh migration chỉ áp dụng các migration bổ sung, không chạy script reset CSDL `sqlserver_setup.sql`. Cần có CSDL gốc trước khi áp dụng migration.
+Lệnh migration áp dụng các script bổ sung vào database của kết nối backend. Cần có sẵn `AURALIE_FashionDB` trước khi chạy. Script `sqlserver_setup.sql` dùng để khởi tạo hoặc reset dữ liệu trong database mẫu riêng `AURALIE_FashionDB_LegacySample`.
 
 ## Khởi chạy
 

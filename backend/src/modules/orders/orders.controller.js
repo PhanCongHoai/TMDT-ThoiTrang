@@ -7,7 +7,7 @@ const ApiResponse = require('../../utils/response');
 class OrderController {
   static async createOrder(req, res, next) {
     try {
-      const { fullName, phone, address, cartItems, items, paymentMethod, couponCode } = req.body;
+      const { fullName, phone, address, cartItems, items, paymentMethod, couponCode, trackingSessionId, trackingAnonymousId } = req.body;
       const user = req.user || null;
 
       const orderData = await OrderService.createOrder({
@@ -18,10 +18,13 @@ class OrderController {
         items,
         paymentMethod,
         couponCode,
+        trackingSessionId,
+        trackingAnonymousId,
+        checkoutRequestKey: req.get('Idempotency-Key'),
         user
       });
 
-      return ApiResponse.success(res, orderData, 'Tạo đơn hàng thành công và đã lưu vào CSDL!', 201);
+      return ApiResponse.success(res, orderData, orderData.orderId ? 'Đã ghi nhận đơn hàng.' : 'Đã tạo phiên thanh toán.', 201);
     } catch (err) {
       next(err);
     }
@@ -30,7 +33,7 @@ class OrderController {
   static async getPaymentStatus(req, res, next) {
     try {
       const { orderCode } = req.params;
-      const statusData = await OrderService.getPaymentStatus(orderCode);
+      const statusData = await OrderService.getPaymentStatus(orderCode, req.user);
       return ApiResponse.success(res, statusData, 'Lấy trạng thái thanh toán thành công');
     } catch (err) {
       next(err);
@@ -132,18 +135,20 @@ class OrderController {
 
   static async getAllOrders(req, res, next) {
     try {
-      const { page, limit, search, status, paymentStatus, startDate, endDate } = req.query;
+      const { page, limit, search, status, paymentStatus, paymentMethod, startDate, endDate } = req.query;
       const result = await OrderService.getAdminOrders({
         page,
         limit,
         search,
         status,
         paymentStatus,
+        paymentMethod,
         startDate,
         endDate
       });
       return ApiResponse.success(res, result.items, 'Lấy danh sách đơn hàng thành công', 200, {
-        pagination: result.pagination
+        pagination: result.pagination,
+        statusCounts: result.statusCounts
       });
     } catch (err) {
       next(err);
@@ -166,8 +171,8 @@ class OrderController {
     try {
       const { id } = req.params;
       const { status } = req.body;
-      await OrderService.updateOrderStatus(id, status);
-      return ApiResponse.success(res, null, `Đã cập nhật trạng thái đơn #${id} sang ${status} thành công!`);
+      const result = await OrderService.updateOrderStatus(id, status, req.user || null);
+      return ApiResponse.success(res, typeof result === 'object' ? result : null, `Đã cập nhật trạng thái đơn #${id} sang ${status} thành công!`);
     } catch (err) {
       next(err);
     }

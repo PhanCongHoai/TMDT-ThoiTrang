@@ -1,4 +1,4 @@
-const OrderRepository = require('../modules/orders/orders.repository');
+const OrderService = require('../modules/orders/orders.service');
 const logger = require('../utils/logger');
 
 let timer = null;
@@ -11,7 +11,7 @@ async function runCleanupTask() {
   if (isRunning) return; // Tránh overlapping nếu một vòng quét chạy quá 60s
   isRunning = true;
   try {
-    const releasedOrders = await OrderRepository.releaseExpiredOrders(15);
+    const releasedOrders = await OrderService.releaseExpiredReservations();
     if (releasedOrders && releasedOrders.length > 0) {
       logger.info(`[ExpiredOrdersJob] Đã tự động hủy và hoàn kho cho ${releasedOrders.length} đơn hàng hết hạn 15 phút:`, {
         orders: releasedOrders.map(o => o.orderCode)

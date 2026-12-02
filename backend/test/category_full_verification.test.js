@@ -43,6 +43,14 @@ async function runCategoryTests() {
   console.log('================================================================\n');
 
   const pool = await poolPromise;
+  const custDb = await pool.request().query(`
+    SELECT TOP 1 u.id, u.email, u.full_name
+    FROM users u JOIN roles r ON u.role_id = r.id
+    WHERE r.role_name = 'CUSTOMER' ORDER BY u.id ASC
+  `);
+  const activeCustomerToken = custDb.recordset.length
+    ? jwt.sign({ id: custDb.recordset[0].id, email: custDb.recordset[0].email, role: 'CUSTOMER', fullName: custDb.recordset[0].full_name }, JWT_SECRET, { expiresIn: '1h' })
+    : customerToken;
   const testSuffix = randomUUID().substring(0, 6);
   const testCatName = `Thời Trang Dạ Tiệc_${testSuffix}`;
   const testCatSlug = `da-tiec-${testSuffix}`;
@@ -83,7 +91,7 @@ async function runCategoryTests() {
 
     // TC_CAT_04: Chặn thêm danh mục khi tài khoản là CUSTOMER (không có quyền ADMIN)
     {
-      const res = await req('POST', '', { name: 'Danh mục Test', slug: 'danh-muc-test' }, customerToken);
+      const res = await req('POST', '', { name: 'Danh mục Test', slug: 'danh-muc-test' }, activeCustomerToken);
       const pass = res.status === 403 && res.data?.status === 'error';
       record('TC_CAT_04', 'Chặn thêm danh mục khi người dùng không phải ADMIN (403 Forbidden)', pass,
         `Status: ${res.status}, Phản hồi: "${res.data?.message}"`);
@@ -132,29 +140,42 @@ async function runCategoryTests() {
         `Status: ${res.status}, Tên mới: "${res.data?.data?.name}"`);
     }
 
-    // TC_CAT_09: Chặn xóa danh mục khi vẫn còn sản phẩm liên kết (Foreign Key Integrity)
+    // TC_CAT_09: Cấm xóa danh mục (DELETE /:id trả 403 bất kể còn hay không còn sản phẩm)
     {
-      // Danh mục 1 (Áo Vest & Blazer) đang có nhiều sản phẩm liên kết trong DB
-      const res = await req('DELETE', '/1', null, adminToken);
-      const pass = res.status === 400 && res.data?.status === 'error' && res.data?.message.includes('sản phẩm liên kết');
-      record('TC_CAT_09', 'Chặn xóa danh mục khi có sản phẩm liên kết (Toàn vẹn CSDL)', pass,
-        `Status: ${res.status}, Chặn an toàn: "${res.data?.message}"`);
+      const resLinked = await req('DELETE', '/1', null, adminToken);
+      const resEmpty = await req('DELETE', `/${createdCatId}`, null, adminToken);
+      const pass = resLinked.status === 403 && resEmpty.status === 403 && resEmpty.data?.status === 'error';
+      record('TC_CAT_09', 'Cấm xóa danh mục vĩnh viễn ở mọi trạng thái (403 Forbidden)', pass,
+        `Status #1: ${resLinked.status}, Status #${createdCatId}: ${resEmpty.status}, Thông báo: "${resEmpty.data?.message}"`);
     }
 
-    // TC_CAT_10: Xóa danh mục thành công khi không có sản phẩm liên kết
+    // TC_CAT_10: Ẩn danh mục bằng nút Ẩn/Hiện (PATCH /:id/status) và xác nhận chỉ ẩn khỏi storefront
     {
-      const res = await req('DELETE', `/${createdCatId}`, null, adminToken);
-      const pass = res.status === 200 && res.data?.status === 'success';
-      record('TC_CAT_10', 'Xóa danh mục rỗng thành công khi không có sản phẩm (DELETE 200 OK)', pass,
-        `Status: ${res.status}, Thông báo: "${res.data?.message}"`);
+      const toggleHide = await req('PATCH', `/${createdCatId}/status`, { isActive: false }, adminToken);
+      const adminList = await req('GET', '/admin', null, adminToken);
+      const inAdmin = (adminList.data?.data || []).find(c => c.id === createdCatId);
+      const publicList = await req('GET', '');
+      const inPublic = (publicList.data?.data || []).some(c => c.id === createdCatId);
+      const pass = toggleHide.status === 200 && toggleHide.data?.data?.is_active === false && Boolean(inAdmin) && inAdmin.is_active === false && !inPublic;
+      record('TC_CAT_10', 'Ẩn danh mục thành công (PATCH /:id/status) -> ẩn khỏi công khai nhưng Admin vẫn quản lý được', pass,
+        `Status: ${toggleHide.status}, Admin is_active=${inAdmin?.is_active}, Public visible=${inPublic}`);
     }
 
-    // TC_CAT_11: Xác nhận danh mục đã xóa hoàn toàn khỏi DB (404 Not Found)
+    // TC_CAT_11: Bật hiển thị lại danh mục và kiểm tra GET /:id trả về is_active = true
     {
-      const res = await req('GET', `/${createdCatId}`);
-      const pass = res.status === 404;
-      record('TC_CAT_11', 'Truy vấn lại danh mục đã xóa trả về mã lỗi 404 (Xác nhận tính nhất quán)', pass,
-        `Status: ${res.status}, Danh mục #${createdCatId} không còn tồn tại trong hệ thống`);
+      const toggleShow = await req('PATCH', `/${createdCatId}/status`, { isActive: true }, adminToken);
+      const detail = await req('GET', `/${createdCatId}`);
+      const pass = toggleShow.status === 200 && toggleShow.data?.data?.is_active === true && detail.status === 200 && detail.data?.data?.is_active === true;
+      record('TC_CAT_11', 'Hiển thị lại danh mục thành công và đồng bộ trạng thái is_active = true', pass,
+        `Status: ${toggleShow.status}, GET /${createdCatId} is_active=${detail.data?.data?.is_active}`);
+    }
+
+    // TC_CAT_12: Chặn thao tác Ẩn/Hiện nếu không phải ADMIN (403 Forbidden)
+    {
+      const res = await req('PATCH', `/${createdCatId}/status`, { isActive: false }, activeCustomerToken);
+      const pass = res.status === 403 && res.data?.status === 'error';
+      record('TC_CAT_12', 'Chặn tài khoản CUSTOMER tự ý ẩn/hiện danh mục (403 Forbidden)', pass,
+        `Status: ${res.status}, Phản hồi: "${res.data?.message}"`);
     }
 
     console.log('\n================================================================');

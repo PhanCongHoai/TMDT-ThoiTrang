@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <defs>
+    <marker id="uml-open-arrow" viewBox="0 0 12 10" refX="10.5" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1.5 1.5 L 10.5 5 L 1.5 8.5" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="794" height="1123" fill="#ffffff"/>
+  <text x="397" y="44" text-anchor="middle" font-family="Times New Roman, Arial, serif" font-size="18" font-weight="bold" fill="#000000">SƠ ĐỒ MÁY TRẠNG THÁI HẠNG THÀNH VIÊN VIP</text>
+  <text x="397" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" fill="#000000">Đối tượng: users.vip_tier &amp; membership_history | Chuẩn OMG UML 2.5.1 — AURALIÈ</text>
+  <rect x="34" y="86" width="726" height="1001" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="34,86 366.0,86 366.0,104 358.0,112 34,112" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text x="44" y="103" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">stm Hạng Thành viên VIP (users.vip_tier)</text>
+  <rect x="48" y="180" width="698" height="670" rx="12" ry="12" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <text x="144" y="200" text-anchor="start" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">ActiveMember (Hội viên Đang Hoạt động)</text>
+  <text x="144" y="216" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">internal: adminAdjustFloor [targetTier in tiers] / set vip_tier_floor; insert membership_history</text>
+  <line x1="48" y1="224" x2="746" y2="224" stroke="#000000" stroke-width="1.1"/>
+  <circle cx="112" cy="130" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <polyline points="112,139 112,240" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="119.0" y="145.0" width="136.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="122" y="156" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">register / createUser()</text>
+  <polygon points="112,240 127,255 112,270 97,255" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <rect x="80" y="326" width="206" height="68" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="183.0" y="356.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Thành viên Chuẩn</text>
+  <text x="183.0" y="373.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(STANDARD: &lt; 20M)</text>
+  <rect x="468" y="326" width="210" height="68" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="573.0" y="356.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Hạng Bạc</text>
+  <text x="573.0" y="373.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(SILVER: &gt;= 20M)</text>
+  <rect x="468" y="498" width="210" height="68" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="573.0" y="528.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Hạng Vàng</text>
+  <text x="573.0" y="545.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(GOLD: &gt;= 50M)</text>
+  <rect x="80" y="498" width="206" height="68" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="183.0" y="528.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Bạch Kim</text>
+  <text x="183.0" y="545.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PLATINUM: &gt;= 80M)</text>
+  <rect x="80" y="682" width="214" height="74" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="187.0" y="703" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Thượng Lưu VIP</text>
+  <text x="187.0" y="718" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(VIP: &gt;= 110M)</text>
+  <line x1="80" y1="725" x2="294" y2="725" stroke="#000000" stroke-width="1.1"/>
+  <text x="90" y="741" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / unlockVipPrivileges()</text>
+  <polyline points="112,270 112,326" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="67.2" y="287.0" width="209.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="172" y="298" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[floor == null || floor == STANDARD]</text>
+  <polyline points="127,255 573,255 573,326" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="307.6" y="237.0" width="220.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="418" y="248" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[floor == SILVER] / setFloor(&#x27;SILVER&#x27;)</text>
+  <polyline points="286,360 468,360" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="317.0" y="329.0" width="120.0" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="377" y="340" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">orderCompleted</text>
+  <text x="377" y="354" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[total_spent &gt;= 20M]</text>
+  <polyline points="573,394 573,498" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="579.0" y="429.0" width="120.0" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="582" y="440" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">orderCompleted</text>
+  <text x="582" y="454" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[total_spent &gt;= 50M]</text>
+  <polyline points="468,532 286,532" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="317.0" y="501.0" width="120.0" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="377" y="512" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">orderCompleted</text>
+  <text x="377" y="526" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[total_spent &gt;= 80M]</text>
+  <polyline points="183,566 183,682" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="191.0" y="609.0" width="125.6" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="194" y="620" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">orderCompleted</text>
+  <text x="194" y="634" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[total_spent &gt;= 110M]</text>
+  <polygon points="368,660 708,660 720,672 720,778 368,778" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="708,660 708,672 720,672" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <line x1="368" y1="718" x2="294" y2="718" stroke="#000000" stroke-width="1.1" stroke-dasharray="4,4"/>
+  <text x="378" y="678" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Quy tắc tính hạng hiệu lực (membership.js):</text>
+  <text x="378" y="693" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">vip_tier = max(tier(spent.total_spent), vip_tier_floor)</text>
+  <text x="378" y="708" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Khách có thể được Admin nâng thẳng lên bất kỳ</text>
+  <text x="378" y="723" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">  hạng cao hơn (SILVER..VIP) thông qua PUT /users/:id.</text>
+  <text x="378" y="738" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Mọi lần đổi hạng đều ghi log vào membership_history</text>
+  <text x="378" y="753" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">  (from_tier, to_tier, reason, updated_by, changed_at).</text>
+  <circle cx="397" cy="938" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="397" cy="938" r="7" fill="#000000"/>
+  <polyline points="397,850 397,926" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="405.0" y="881.0" width="327.2" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="408" y="892" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">deleteUser [admin &amp;&amp; total_orders == 0] / removeAccount()</text>
+  <polygon points="60,966 722,966 734,978 734,1024 60,1024" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="722,966 722,978 734,978" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <text x="70" y="984" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Ràng buộc toàn vẹn kế toán (users.routes.js):</text>
+  <text x="70" y="999" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Chỉ đơn hàng ở trạng thái COMPLETED và (PAID hoặc COD) mới được cộng vào spent.total_spent.</text>
+  <text x="70" y="1014" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">- Tài khoản đã phát sinh đơn hàng (total_orders &gt; 0) bị chặn xóa nhằm bảo toàn dữ liệu hóa đơn.</text>
+  <text x="42" y="1062" font-family="Arial, sans-serif" font-size="9.8" fill="#000000">Chú giải UML 2.5.1: ● Initial  |  ◉ Final  |  ◇ Choice  |  Hộp bo góc: State  |  Nhãn chuyển: event [guard] / effect</text>
+</svg>

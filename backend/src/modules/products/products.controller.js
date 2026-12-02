@@ -1,4 +1,5 @@
 const ProductService = require('./products.service');
+const ProductRepository = require('./products.repository');
 const ApiResponse = require('../../utils/response');
 
 class ProductController {
@@ -13,17 +14,25 @@ class ProductController {
 
   static async getProducts(req, res, next) {
     try {
-      const { category, search, tag, limit, size, color, material, fit, minPrice, maxPrice, sort } = req.query;
+      const { category, search, tag, page, limit, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort } = req.query;
       if ([size, color, material, fit].some(value => value !== undefined && typeof value !== 'string')
           || size?.length > 50 || color?.length > 100 || material?.length > 100 || fit?.length > 100) {
         return ApiResponse.error(res, 'Thông số bộ lọc không hợp lệ.', 400);
       }
-      const products = await ProductService.getProducts({
+      const invalidPrice = value => value !== undefined && (typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0);
+      if ((sizeGroup !== undefined && !['shoe', 'apparel', 'other'].includes(sizeGroup))
+          || [minPrice, maxPrice].some(invalidPrice)
+          || (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
+        return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
+      }
+      const result = await ProductService.getProducts({
         category,
         search,
         tag,
+        page,
         limit,
         size: size?.trim(),
+        sizeGroup,
         color: color?.trim(),
         material: material?.trim(),
         fit: fit?.trim(),
@@ -31,8 +40,9 @@ class ProductController {
         maxPrice,
         sort
       });
-      return ApiResponse.success(res, products, 'Lấy danh sách sản phẩm thành công', 200, {
-        total: products.length
+      return ApiResponse.success(res, result.items, 'Lấy danh sách sản phẩm thành công', 200, {
+        total: result.pagination.total,
+        pagination: result.pagination
       });
     } catch (err) {
       next(err);
@@ -52,22 +62,83 @@ class ProductController {
   static async createProduct(req, res, next) {
     try {
       const {
-        name, categoryId, basePrice, price, description,
+        name, categoryId, basePrice, price, costPrice, tag, description,
         material, fit, lining, hardware, origin,
-        variants, color, size, stockQuantity, imageData, imageUrl
+        variants, color, size, stockQuantity, imageData, imageUrl, images
       } = req.body;
-      const resolvedPrice = basePrice !== undefined ? basePrice : price;
-      if (!name || resolvedPrice === undefined) {
-        return ApiResponse.error(res, 'Tên và giá sản phẩm là bắt buộc', 400);
+      const trimmedName = typeof name === 'string' ? name.trim() : '';
+      const resolvedPrice = basePrice !== undefined && basePrice !== '' ? basePrice : price;
+      if (!trimmedName || resolvedPrice === undefined || resolvedPrice === '') {
+        return ApiResponse.error(res, 'Tên và giá bán sản phẩm là bắt buộc.', 400);
+      }
+      if (trimmedName.length > 200) {
+        return ApiResponse.error(res, 'Tên sản phẩm không được vượt quá 200 ký tự.', 400);
+      }
+
+      const numericBasePrice = Number(resolvedPrice);
+      if (!Number.isFinite(numericBasePrice) || numericBasePrice <= 0) {
+        return ApiResponse.error(res, 'Giá bán niêm yết phải là số dương hợp lệ.', 400);
+      }
+
+      let numericCostPrice = null;
+      if (costPrice !== undefined && costPrice !== null && String(costPrice).trim() !== '') {
+        numericCostPrice = Number(costPrice);
+        if (!Number.isFinite(numericCostPrice) || numericCostPrice < 0) {
+          return ApiResponse.error(res, 'Giá vốn phải là số không âm hợp lệ.', 400);
+        }
+      }
+
+      const numericCategoryId = Number(categoryId);
+      if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
+        return ApiResponse.error(res, 'Danh mục sản phẩm không hợp lệ.', 400);
+      }
+      const category = await ProductRepository.findCategoryById(numericCategoryId);
+      if (!category) {
+        return ApiResponse.error(res, 'Danh mục sản phẩm không tồn tại trong cơ sở dữ liệu.', 400);
+      }
+
+      if (Array.isArray(variants)) {
+        for (const variant of variants) {
+          if (!variant || typeof variant !== 'object') {
+            return ApiResponse.error(res, 'Danh sách biến thể sản phẩm không hợp lệ.', 400);
+          }
+          const rawStock = variant.stock ?? variant.stock_quantity;
+          if (rawStock !== undefined && (!Number.isInteger(Number(rawStock)) || Number(rawStock) < 0)) {
+            return ApiResponse.error(res, 'Số lượng tồn kho của từng biến thể phải là số nguyên không âm.', 400);
+          }
+          const rawVariantPrice = variant.variantPrice ?? variant.variant_price ?? variant.price;
+          if (rawVariantPrice !== undefined && rawVariantPrice !== null && String(rawVariantPrice).trim() !== '') {
+            const numericVariantPrice = Number(rawVariantPrice);
+            if (!Number.isFinite(numericVariantPrice) || numericVariantPrice <= 0) {
+              return ApiResponse.error(res, 'Giá riêng của biến thể phải lớn hơn 0.', 400);
+            }
+          }
+        }
       }
 
       const result = await ProductService.createProduct({
-        name, categoryId, basePrice: resolvedPrice, description,
-        material, fit, lining, hardware, origin,
-        variants, color, size, stockQuantity, imageData, imageUrl
+        name: trimmedName,
+        categoryId: numericCategoryId,
+        categorySlug: category.slug,
+        basePrice: numericBasePrice,
+        costPrice: numericCostPrice,
+        tag,
+        description,
+        material,
+        fit,
+        lining,
+        hardware,
+        origin,
+        variants,
+        color,
+        size,
+        stockQuantity,
+        imageData,
+        imageUrl,
+        images
       });
 
-      return ApiResponse.success(res, result, `Đã thêm sản phẩm "${name}" thành công vào Cơ Sở Dữ Liệu!`, 201);
+      return ApiResponse.success(res, result, `Đã thêm sản phẩm "${trimmedName}" thành công vào Cơ Sở Dữ Liệu!`, 201);
     } catch (err) {
       next(err);
     }

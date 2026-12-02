@@ -1,13 +1,11 @@
 const sql = require('mssql');
-const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+const { DB } = require('./env');
 
 const config = {
-  user: process.env.DB_USER || 'auralie_user',
-  password: process.env.DB_PASSWORD || 'AuraliePassword2026@',
-  server: (process.env.DB_SERVER === 'localhost' ? '127.0.0.1' : process.env.DB_SERVER) || '127.0.0.1',
-  port: parseInt(process.env.DB_PORT, 10) || 1433,
-  database: process.env.DB_NAME || 'AURALIE_FashionDB',
+  ...DB,
+  server: DB.server === 'localhost' ? '127.0.0.1' : DB.server,
+  connectionTimeout: 30000,
+  requestTimeout: 30000,
   options: {
     encrypt: false, // For local dev
     trustServerCertificate: true, // Self-signed certs
@@ -23,7 +21,10 @@ const config = {
 const poolPromise = new sql.ConnectionPool(config)
   .connect()
   .then(pool => {
-    console.log('[Database] Kết nối thành công tới Microsoft SQL Server (AURALIE_FashionDB)');
+    pool.on('error', err => {
+      console.error('[Database Pool Error]', err.message);
+    });
+    console.log(`[Database] Kết nối thành công tới Microsoft SQL Server (${pool.config.database})`);
     return pool;
   })
   .catch(err => {

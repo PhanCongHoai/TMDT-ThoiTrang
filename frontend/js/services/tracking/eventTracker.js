@@ -3,6 +3,21 @@ import { IdentityManager } from './identityManager.js';
 import { SessionManager } from './sessionManager.js';
 import { EventQueue } from './eventQueue.js';
 
+const IMMEDIATE_EVENTS = new Set([
+  'product_view',
+  'product_variant_select',
+  'add_to_cart',
+  'remove_from_cart',
+  'wishlist_add',
+  'search',
+  'search_no_result',
+  'search_result_click',
+  'checkout_start',
+  'checkout_information_submit',
+  'coupon_apply',
+  'login'
+]);
+
 function makeEventId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return 'evt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -40,7 +55,7 @@ export const EventTracker = {
       referrer_url: document.referrer || null,
       ...dev,
       event_properties: properties
-    });
+    }, IMMEDIATE_EVENTS.has(eventName));
   }
 };
 

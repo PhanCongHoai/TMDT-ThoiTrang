@@ -205,7 +205,7 @@
               </a>
               <a href="collections.html" class="btn-primary-luxury"
                 style="background: transparent; border: 1px solid #fff; box-shadow: none; margin-left: 0.75rem;">
-                Xem Lookbook
+                Xem Bộ Sưu Tập
               </a>
             </div>
           </div>
@@ -251,6 +251,24 @@
         </div>
       </section>
 
+      <!-- SECTION GỢI Ý CÁ NHÂN HÓA (HYBRID RECOMMENDATION ENGINE - 4 SẢN PHẨM / HÀNG) -->
+      <section class="recommendation-section" id="recommendation-section">
+        <div class="recommendation-header">
+          <div>
+            <span id="recommendation-badge" style="color: var(--accent-gold); font-size: 0.8rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Gợi Ý Phong Cách Riêng Cho Bạn
+            </span>
+            <h2 class="section-title" style="margin-top: 0.4rem; margin-bottom: 0.35rem;">Thiết Kế Được Đề Xuất</h2>
+            <p id="recommendation-desc" style="font-size: 0.9rem; color: var(--text-muted); margin: 0;">Tuyển chọn 4 trang phục may đo cao cấp đồng điệu nhất với phong cách của bạn.</p>
+          </div>
+          <button type="button" id="btn-refresh-recommendations" class="btn-primary-luxury" style="padding: 0.6rem 1.4rem; font-size: 0.8rem;">
+            <i class="fa-solid fa-arrows-rotate"></i> Làm Mới Gợi Ý
+          </button>
+        </div>
+
+        <div id="recommended-products-grid"></div>
+      </section>
+
       <!-- MAIN BODY LAYOUT: SIDEBAR + PRODUCT CATALOG -->
       <div class="d-body-layout" id="catalog">
 
@@ -281,20 +299,6 @@
           </div>
 
           <div class="sidebar-widget compact-widget" id="dynamic-filter-container"></div>
-
-          <div class="promo-widget-mini">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-              <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span class="vip-mini-icon"><i class="fa-solid fa-crown"></i></span>
-                <div>
-                  <p class="vip-mini-code">VIP: <strong>AURALIE2026</strong></p>
-                  <span class="vip-mini-sub">Giảm 20% đơn đầu tiên</span>
-                </div>
-              </div>
-              <a href="contact.html" class="vip-mini-link" title="Nhận đặc quyền VIP">Nhận <i
-                  class="fa-solid fa-arrow-right"></i></a>
-            </div>
-          </div>
         </aside>
 
         <section class="d-main-content">
@@ -321,405 +325,356 @@
           <div class="product-grid-3col" id="product-grid-container">
 
             <!-- ================= 1. ÁO VEST & BLAZER (4 SẢN PHẨM) ================= -->
-            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Double-Breasted Tailored Suit" data-category="Áo Vest & Blazer" data-price="12.500.000 ₫" data-rating="4.9" data-img="assets/products/vest_1_double_breasted.jpg" data-desc="Áo Vest may đo độc bản từ len Cashmere nhập khẩu Ý. Thiết kế Double-Breasted mang đến diện mạo quyền lực, chuẩn phom dáng Châu Âu.">
+            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Bộ Vest May Đo Hai Hàng Khuy Cổ Điển" data-category="Áo Vest & Blazer" data-price="12.500.000 ₫" data-rating="4.9" data-img="assets/products/vest_1_double_breasted.jpg" data-desc="Áo Vest may đo độc bản từ len Cashmere nhập khẩu Ý. Thiết kế Double-Breasted mang đến diện mạo quyền lực, chuẩn phom dáng Châu Âu.">
               <div class="card-img-wrap">
-                <img src="assets/products/vest_1_double_breasted.jpg" alt="Áo Vest Tailored Double-Breasted">                <div class="card-quick-actions">
+                <img src="assets/products/vest_1_double_breasted.jpg" alt="Bộ Vest May Đo Hai Hàng Khuy Cổ Điển">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Vest & Blazer</span>
-                  <h3 class="card-title">Double-Breasted Tailored Suit</h3>
+                  <h3 class="card-title">Bộ Vest May Đo Hai Hàng Khuy Cổ Điển</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">12.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem 128 Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Black Blazer & High Boots Set" data-category="Áo Vest & Blazer" data-price="16.800.000 ₫" data-rating="4.9" data-img="assets/products/vest_2_black_blazer.jpg" data-desc="Bộ Blazer đen huyền bí phối cùng boots cổ cao hiện đại. Điểm nhấn đường chiết eo thon gọn, tôn vinh vóc dáng người phụ nữ thành đạt.">
+            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Bộ Blazer Đen Phối Boots Cổ Cao" data-category="Áo Vest & Blazer" data-price="16.800.000 ₫" data-rating="4.9" data-img="assets/products/vest_2_black_blazer.jpg" data-desc="Bộ Blazer đen huyền bí phối cùng boots cổ cao hiện đại. Điểm nhấn đường chiết eo thon gọn, tôn vinh vóc dáng người phụ nữ thành đạt.">
               <div class="card-img-wrap">
-                <img src="assets/products/vest_2_black_blazer.jpg" alt="Bộ Vest Nữ Blazer & Boots">                <div class="card-quick-actions">
+                <img src="assets/products/vest_2_black_blazer.jpg" alt="Bộ Blazer Đen Phối Boots Cổ Cao">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Vest & Blazer</span>
-                  <h3 class="card-title">Black Blazer & High Boots Set</h3>
+                  <h3 class="card-title">Bộ Blazer Đen Phối Boots Cổ Cao</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">16.800.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Royal Cashmere Velvet Tuxedo" data-category="Áo Vest & Blazer" data-price="19.500.000 ₫" data-rating="5.0" data-img="assets/products/vest_3_velvet_tuxedo.jpg" data-desc="Tuxedo nhung cao cấp phối ve áo lụa bóng. Thiết kế dành riêng cho các buổi dạ tiệc Black Tie quý phái.">
+            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Áo Tuxedo Nhung Cashmere Hoàng Gia" data-category="Áo Vest & Blazer" data-price="19.500.000 ₫" data-rating="5.0" data-img="assets/products/vest_3_velvet_tuxedo.jpg" data-desc="Tuxedo nhung cao cấp phối ve áo lụa bóng. Thiết kế dành riêng cho các buổi dạ tiệc Black Tie quý phái.">
               <div class="card-img-wrap">
-                <img src="assets/products/vest_3_velvet_tuxedo.jpg" alt="Royal Cashmere Velvet Tuxedo">                <div class="card-quick-actions">
+                <img src="assets/products/vest_3_velvet_tuxedo.jpg" alt="Áo Tuxedo Nhung Cashmere Hoàng Gia">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Vest & Blazer</span>
-                  <h3 class="card-title">Royal Cashmere Velvet Tuxedo</h3>
+                  <h3 class="card-title">Áo Tuxedo Nhung Cashmere Hoàng Gia</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">19.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Italian Wool Tailored Blazer" data-category="Áo Vest & Blazer" data-price="14.800.000 ₫" data-rating="4.8" data-img="assets/products/vest_4_wool_blazer.jpg" data-desc="Blazer may thủ công từ len cừu Ý cao cấp. Gam màu trung tính thanh lịch, phom dáng công sở thượng lưu.">
+            <article class="fashion-card product-clickable" data-cat="vest-blazer" data-title="Áo Blazer Len Cừu Ý May Đo Thủ Công" data-category="Áo Vest & Blazer" data-price="14.800.000 ₫" data-rating="4.8" data-img="assets/products/vest_4_wool_blazer.jpg" data-desc="Blazer may thủ công từ len cừu Ý cao cấp. Gam màu trung tính thanh lịch, phom dáng công sở thượng lưu.">
               <div class="card-img-wrap">
-                <img src="assets/products/vest_4_wool_blazer.jpg" alt="Italian Wool Tailored Blazer">                <div class="card-quick-actions">
+                <img src="assets/products/vest_4_wool_blazer.jpg" alt="Áo Blazer Len Cừu Ý May Đo Thủ Công">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Vest & Blazer</span>
-                  <h3 class="card-title">Italian Wool Tailored Blazer</h3>
+                  <h3 class="card-title">Áo Blazer Len Cừu Ý May Đo Thủ Công</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">14.800.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.8</span>
                 </div>
               </div>
             </article>
 
             <!-- ================= 2. VÁY & ĐẦM DẠ HỘI (4 SẢN PHẨM) ================= -->
-            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Minimalist Silk Trench Dress" data-category="Váy & Đầm Dạ Hội" data-price="18.900.000 ₫" data-rating="5.0" data-img="assets/products/dress_1_silk_minimalist.jpg" data-desc="Đầm dạ hội phong cách Trench Dress may từ lụa tơ tằm nguyên chất. Đường cắt tỉ mỉ tôn vinh nét quyến rũ kiêu sa.">
+            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Đầm Lụa Tơ Tằm Dáng Trench Tối Giản" data-category="Váy & Đầm Dạ Hội" data-price="18.900.000 ₫" data-rating="5.0" data-img="assets/products/dress_1_silk_minimalist.jpg" data-desc="Đầm dạ hội phong cách Trench Dress may từ lụa tơ tằm nguyên chất. Đường cắt tỉ mỉ tôn vinh nét quyến rũ kiêu sa.">
               <div class="card-img-wrap">
-                <img src="assets/products/dress_1_silk_minimalist.jpg" alt="Đầm Lụa Minimalist Silk Trench">                <div class="card-quick-actions">
+                <img src="assets/products/dress_1_silk_minimalist.jpg" alt="Đầm Lụa Tơ Tằm Dáng Trench Tối Giản">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Váy & Đầm Dạ Hội</span>
-                  <h3 class="card-title">Minimalist Silk Trench Dress</h3>
+                  <h3 class="card-title">Đầm Lụa Tơ Tằm Dáng Trench Tối Giản</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">18.900.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Auralia Emerald Velvet Gown" data-category="Váy & Đầm Dạ Hội" data-price="21.500.000 ₫" data-rating="5.0" data-img="assets/products/dress_2_emerald_velvet.jpg" data-desc="Đầm dạ hội chất liệu nhung đỏ tuyền quyến rũ. Cổ xẻ sâu tinh tế kết hợp đai lưng đính đá Swarovsky xa xỉ.">
+            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Đầm Dạ Hội Nhung Ngọc Lục Bảo Auralia" data-category="Váy & Đầm Dạ Hội" data-price="21.500.000 ₫" data-rating="5.0" data-img="assets/products/dress_2_emerald_velvet.jpg" data-desc="Đầm dạ hội chất liệu nhung đỏ tuyền quyến rũ. Cổ xẻ sâu tinh tế kết hợp đai lưng đính đá Swarovsky xa xỉ.">
               <div class="card-img-wrap">
-                <img src="assets/products/dress_2_emerald_velvet.jpg" alt="Đầm Nhung Đỏ Emerald Velvet Gown">                <div class="card-quick-actions">
+                <img src="assets/products/dress_2_emerald_velvet.jpg" alt="Đầm Dạ Hội Nhung Ngọc Lục Bảo Auralia">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Váy & Đầm Dạ Hội</span>
-                  <h3 class="card-title">Auralia Emerald Velvet Gown</h3>
+                  <h3 class="card-title">Đầm Dạ Hội Nhung Ngọc Lục Bảo Auralia</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">21.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Midnight Satin Evening Gown" data-category="Váy & Đầm Dạ Hội" data-price="25.000.000 ₫" data-rating="4.9" data-img="assets/products/dress_3_midnight_satin.jpg" data-desc="Đầm satin xanh đêm dạ tiệc Haute Couture. Thiết kế tà váy dài thướt tha, lộng lẫy trên mọi thảm đỏ.">
+            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Đầm Dạ Hội Lụa Satin Xanh Đêm" data-category="Váy & Đầm Dạ Hội" data-price="25.000.000 ₫" data-rating="4.9" data-img="assets/products/dress_3_midnight_satin.jpg" data-desc="Đầm satin xanh đêm dạ tiệc Haute Couture. Thiết kế tà váy dài thướt tha, lộng lẫy trên mọi thảm đỏ.">
               <div class="card-img-wrap">
-                <img src="assets/products/dress_3_midnight_satin.jpg" alt="Midnight Satin Evening Gown">                <div class="card-quick-actions">
+                <img src="assets/products/dress_3_midnight_satin.jpg" alt="Đầm Dạ Hội Lụa Satin Xanh Đêm">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Váy & Đầm Dạ Hội</span>
-                  <h3 class="card-title">Midnight Satin Evening Gown</h3>
+                  <h3 class="card-title">Đầm Dạ Hội Lụa Satin Xanh Đêm</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">25.000.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Chiffon Silk Cocktail Dress" data-category="Váy & Đầm Dạ Hội" data-price="15.500.000 ₫" data-rating="4.8" data-img="assets/products/dress_4_chiffon_cocktail.jpg" data-desc="Đầm cocktail lụa Chiffon xếp ly mềm mại. Phù hợp cho các buổi tiệc champagne và gala sang trọng.">
+            <article class="fashion-card product-clickable" data-cat="vay-dam" data-title="Đầm Cocktail Lụa Voan Dập Ly" data-category="Váy & Đầm Dạ Hội" data-price="15.500.000 ₫" data-rating="4.8" data-img="assets/products/dress_4_chiffon_cocktail.jpg" data-desc="Đầm cocktail lụa Chiffon xếp ly mềm mại. Phù hợp cho các buổi tiệc champagne và gala sang trọng.">
               <div class="card-img-wrap">
-                <img src="assets/products/dress_4_chiffon_cocktail.jpg" alt="Chiffon Silk Cocktail Dress">                <div class="card-quick-actions">
+                <img src="assets/products/dress_4_chiffon_cocktail.jpg" alt="Đầm Cocktail Lụa Voan Dập Ly">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Váy & Đầm Dạ Hội</span>
-                  <h3 class="card-title">Chiffon Silk Cocktail Dress</h3>
+                  <h3 class="card-title">Đầm Cocktail Lụa Voan Dập Ly</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">15.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.8</span>
                 </div>
               </div>
             </article>
 
             <!-- ================= 3. ÁO KHOÁC THU ĐÔNG (4 SẢN PHẨM) ================= -->
-            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Oversized Cashmere Wool Sweater" data-category="Áo Khoác Thu Đông" data-price="8.200.000 ₫" data-rating="4.8" data-img="assets/products/coat_1_cashmere_sweater.jpg" data-desc="Áo len dáng rộng dệt từ 100% sợi Cashmere nguyên chất. Ấm áp, siêu nhẹ và êm ái trên làn da.">
+            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Áo Len Cashmere Dáng Rộng Cao Cấp" data-category="Áo Khoác Thu Đông" data-price="8.200.000 ₫" data-rating="4.8" data-img="assets/products/coat_1_cashmere_sweater.jpg" data-desc="Áo len dáng rộng dệt từ 100% sợi Cashmere nguyên chất. Ấm áp, siêu nhẹ và êm ái trên làn da.">
               <div class="card-img-wrap">
-                <img src="assets/products/coat_1_cashmere_sweater.jpg" alt="Áo Len Oversized Wool Sweater">                <div class="card-quick-actions">
+                <img src="assets/products/coat_1_cashmere_sweater.jpg" alt="Áo Len Cashmere Dáng Rộng Cao Cấp">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Khoác Thu Đông</span>
-                  <h3 class="card-title">Oversized Cashmere Wool Sweater</h3>
+                  <h3 class="card-title">Áo Len Cashmere Dáng Rộng Cao Cấp</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">8.200.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.8</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Midnight Navy Tailored Jacket" data-category="Áo Khoác Thu Đông" data-price="14.200.000 ₫" data-rating="4.7" data-img="assets/products/coat_2_navy_tailored_jacket.jpg" data-desc="Áo khoác dạ ngắn tông màu Navy chìm quý phái. Chất vải chống nhăn và giữ ấm tuyệt đối.">
+            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Áo Khoác Dạ Ngắn May Đo Xanh Đêm" data-category="Áo Khoác Thu Đông" data-price="14.200.000 ₫" data-rating="4.7" data-img="assets/products/coat_2_navy_tailored_jacket.jpg" data-desc="Áo khoác dạ ngắn tông màu Navy chìm quý phái. Chất vải chống nhăn và giữ ấm tuyệt đối.">
               <div class="card-img-wrap">
-                <img src="assets/products/coat_2_navy_tailored_jacket.jpg" alt="Áo Khoác Nam Navy Wool Blazer">                <div class="card-quick-actions">
+                <img src="assets/products/coat_2_navy_tailored_jacket.jpg" alt="Áo Khoác Dạ Ngắn May Đo Xanh Đêm">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Khoác Thu Đông</span>
-                  <h3 class="card-title">Midnight Navy Tailored Jacket</h3>
+                  <h3 class="card-title">Áo Khoác Dạ Ngắn May Đo Xanh Đêm</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">14.200.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.7</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Alpine Cashmere Trench Coat" data-category="Áo Khoác Thu Đông" data-price="22.800.000 ₫" data-rating="5.0" data-img="assets/products/coat_3_cashmere_trench.jpg" data-desc="Áo khoác dạ Măng-tô dáng dài Thượng Hải. Chi tiết đai da bò thật và lớp lót lụa cao cấp.">
+            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Áo Măng Tô Cashmere Dáng Dài Alpine" data-category="Áo Khoác Thu Đông" data-price="22.800.000 ₫" data-rating="5.0" data-img="assets/products/coat_3_cashmere_trench.jpg" data-desc="Áo khoác dạ Măng-tô dáng dài Thượng Hải. Chi tiết đai da bò thật và lớp lót lụa cao cấp.">
               <div class="card-img-wrap">
-                <img src="assets/products/coat_3_cashmere_trench.jpg" alt="Alpine Cashmere Trench Coat">                <div class="card-quick-actions">
+                <img src="assets/products/coat_3_cashmere_trench.jpg" alt="Áo Măng Tô Cashmere Dáng Dài Alpine">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Khoác Thu Đông</span>
-                  <h3 class="card-title">Alpine Cashmere Trench Coat</h3>
+                  <h3 class="card-title">Áo Măng Tô Cashmere Dáng Dài Alpine</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">22.800.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Double-Faced Wool Long Coat" data-category="Áo Khoác Thu Đông" data-price="17.900.000 ₫" data-rating="4.9" data-img="assets/products/coat_4_double_faced_wool.jpg" data-desc="Áo khoác dạ hai mặt thủ công cao cấp. Thiết kế tối giản mang đến vẻ đẹp vĩnh cửu thời trang Thu Đông.">
+            <article class="fashion-card product-clickable" data-cat="ao-khoac" data-title="Áo Khoác Dạ Lông Cừu Hai Mặt Dáng Dài" data-category="Áo Khoác Thu Đông" data-price="17.900.000 ₫" data-rating="4.9" data-img="assets/products/coat_4_double_faced_wool.jpg" data-desc="Áo khoác dạ hai mặt thủ công cao cấp. Thiết kế tối giản mang đến vẻ đẹp vĩnh cửu thời trang Thu Đông.">
               <div class="card-img-wrap">
-                <img src="assets/products/coat_4_double_faced_wool.jpg" alt="Double-Faced Wool Long Coat">                <div class="card-quick-actions">
+                <img src="assets/products/coat_4_double_faced_wool.jpg" alt="Áo Khoác Dạ Lông Cừu Hai Mặt Dáng Dài">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Áo Khoác Thu Đông</span>
-                  <h3 class="card-title">Double-Faced Wool Long Coat</h3>
+                  <h3 class="card-title">Áo Khoác Dạ Lông Cừu Hai Mặt Dáng Dài</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">17.900.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
             <!-- ================= 4. TÚI XÁCH DA CAO CẤP (4 SẢN PHẨM) ================= -->
-            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Heritage Tan Leather Handbag" data-category="Túi Xách Da Cao Cấp" data-price="24.000.000 ₫" data-rating="4.9" data-img="assets/products/bag_1_heritage_tan_handbag.jpg" data-desc="Túi xách da thuộc thủ công màu nâu di sản. Khóa kim loại mạ vàng 18K khâu tay theo tiêu chuẩn Ý.">
+            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Túi Xách Da Bò Thuộc Nâu Di Sản" data-category="Túi Xách Da Cao Cấp" data-price="24.000.000 ₫" data-rating="4.9" data-img="assets/products/bag_1_heritage_tan_handbag.jpg" data-desc="Túi xách da thuộc thủ công màu nâu di sản. Khóa kim loại mạ vàng 18K khâu tay theo tiêu chuẩn Ý.">
               <div class="card-img-wrap">
-                <img src="assets/products/bag_1_heritage_tan_handbag.jpg" alt="Túi Xách Da Handbag Luna">                <div class="card-quick-actions">
+                <img src="assets/products/bag_1_heritage_tan_handbag.jpg" alt="Túi Xách Da Bò Thuộc Nâu Di Sản">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Túi Xách Da Cao Cấp</span>
-                  <h3 class="card-title">Heritage Tan Leather Handbag</h3>
+                  <h3 class="card-title">Túi Xách Da Bò Thuộc Nâu Di Sản</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">24.000.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Monogram Ostrich Leather Tote" data-category="Túi Xách Da Cao Cấp" data-price="32.500.000 ₫" data-rating="5.0" data-img="assets/products/bag_2_ostrich_tote.jpg" data-desc="Túi Tote da đà điểu tự nhiên khắc họa tiết Monogram độc quyền. Đạt chứng nhận da xa xỉ quốc tế.">
+            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Túi Tote Da Đà Điểu Họa Tiết Monogram" data-category="Túi Xách Da Cao Cấp" data-price="32.500.000 ₫" data-rating="5.0" data-img="assets/products/bag_2_ostrich_tote.jpg" data-desc="Túi Tote da đà điểu tự nhiên khắc họa tiết Monogram độc quyền. Đạt chứng nhận da xa xỉ quốc tế.">
               <div class="card-img-wrap">
-                <img src="assets/products/bag_2_ostrich_tote.jpg" alt="Monogram Ostrich Leather Tote">                <div class="card-quick-actions">
+                <img src="assets/products/bag_2_ostrich_tote.jpg" alt="Túi Tote Da Đà Điểu Họa Tiết Monogram">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Túi Xách Da Cao Cấp</span>
-                  <h3 class="card-title">Monogram Ostrich Leather Tote</h3>
+                  <h3 class="card-title">Túi Tote Da Đà Điểu Họa Tiết Monogram</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">32.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Auralia Mini Flap Crossbody Bag" data-category="Túi Xách Da Cao Cấp" data-price="18.500.000 ₫" data-rating="4.8" data-img="assets/products/bag_3_mini_flap_crossbody.jpg" data-desc="Túi đeo chéo nắp gập cỡ nhỏ nhỏ gọn sang trọng. Dây xích mạ vàng bóng bẩy tôn dáng phái đẹp.">
+            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Túi Đeo Chéo Nắp Gập Mini Auralia" data-category="Túi Xách Da Cao Cấp" data-price="18.500.000 ₫" data-rating="4.8" data-img="assets/products/bag_3_mini_flap_crossbody.jpg" data-desc="Túi đeo chéo nắp gập cỡ nhỏ nhỏ gọn sang trọng. Dây xích mạ vàng bóng bẩy tôn dáng phái đẹp.">
               <div class="card-img-wrap">
-                <img src="assets/products/bag_3_mini_flap_crossbody.jpg" alt="Auralia Mini Flap Crossbody Bag">                <div class="card-quick-actions">
+                <img src="assets/products/bag_3_mini_flap_crossbody.jpg" alt="Túi Đeo Chéo Nắp Gập Mini Auralia">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Túi Xách Da Cao Cấp</span>
-                  <h3 class="card-title">Auralia Mini Flap Crossbody Bag</h3>
+                  <h3 class="card-title">Túi Đeo Chéo Nắp Gập Mini Auralia</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">18.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.8</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Crocodile Embossed Clutch" data-category="Túi Xách Da Cao Cấp" data-price="21.000.000 ₫" data-rating="4.9" data-img="assets/products/bag_4_crocodile_clutch.jpg" data-desc="Ví cầm tay Clutch da cá sấu cao cấp dự tiệc. Phom dáng vuông vắn, cứng cáp thể hiện sự kiêu hãnh.">
+            <article class="fashion-card product-clickable" data-cat="tui-xach" data-title="Ví Cầm Tay Dự Tiệc Vân Da Cá Sấu" data-category="Túi Xách Da Cao Cấp" data-price="21.000.000 ₫" data-rating="4.9" data-img="assets/products/bag_4_crocodile_clutch.jpg" data-desc="Ví cầm tay Clutch da cá sấu cao cấp dự tiệc. Phom dáng vuông vắn, cứng cáp thể hiện sự kiêu hãnh.">
               <div class="card-img-wrap">
-                <img src="assets/products/bag_4_crocodile_clutch.jpg" alt="Crocodile Embossed Clutch">                <div class="card-quick-actions">
+                <img src="assets/products/bag_4_crocodile_clutch.jpg" alt="Ví Cầm Tay Dự Tiệc Vân Da Cá Sấu">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Túi Xách Da Cao Cấp</span>
-                  <h3 class="card-title">Crocodile Embossed Clutch</h3>
+                  <h3 class="card-title">Ví Cầm Tay Dự Tiệc Vân Da Cá Sấu</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">21.000.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
             <!-- ================= 5. GIÀY & PHỤ KIỆN (4 SẢN PHẨM) ================= -->
-            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Royale Gold Buckle Boots" data-category="Giày & Phụ Kiện" data-price="15.800.000 ₫" data-rating="4.9" data-img="assets/products/shoe_1_gold_buckle_boots.jpg" data-desc="Boots da bò thật khóa mạ vàng 18K. Đế cao su chống trượt cao cấp cùng lót đệm êm ái.">
+            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Giày Boots Da Bò Khóa Vàng 18K Hoàng Gia" data-category="Giày & Phụ Kiện" data-price="15.800.000 ₫" data-rating="4.9" data-img="assets/products/shoe_1_gold_buckle_boots.jpg" data-desc="Boots da bò thật khóa mạ vàng 18K. Đế cao su chống trượt cao cấp cùng lót đệm êm ái.">
               <div class="card-img-wrap">
-                <img src="assets/products/shoe_1_gold_buckle_boots.jpg" alt="Giày Boots Khóa Mạ Vàng">                <div class="card-quick-actions">
+                <img src="assets/products/shoe_1_gold_buckle_boots.jpg" alt="Giày Boots Da Bò Khóa Vàng 18K Hoàng Gia">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Giày & Phụ Kiện</span>
-                  <h3 class="card-title">Royale Gold Buckle Boots</h3>
+                  <h3 class="card-title">Giày Boots Da Bò Khóa Vàng 18K Hoàng Gia</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">15.800.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Handcrafted Calfskin Loafers" data-category="Giày & Phụ Kiện" data-price="11.200.000 ₫" data-rating="4.8" data-img="assets/products/shoe_2_calfskin_loafers.jpg" data-desc="Giày Loafer da bê may thủ công tỉ mỉ. Tông màu đen bóng thanh lịch cho quý ông & quý cô thành thị.">
+            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Giày Lười Loafer Da Bê Ý Thủ Công" data-category="Giày & Phụ Kiện" data-price="11.200.000 ₫" data-rating="4.8" data-img="assets/products/shoe_2_calfskin_loafers.jpg" data-desc="Giày Loafer da bê may thủ công tỉ mỉ. Tông màu đen bóng thanh lịch cho quý ông & quý cô thành thị.">
               <div class="card-img-wrap">
-                <img src="assets/products/shoe_2_calfskin_loafers.jpg" alt="Handcrafted Calfskin Loafers">                <div class="card-quick-actions">
+                <img src="assets/products/shoe_2_calfskin_loafers.jpg" alt="Giày Lười Loafer Da Bê Ý Thủ Công">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Giày & Phụ Kiện</span>
-                  <h3 class="card-title">Handcrafted Calfskin Loafers</h3>
+                  <h3 class="card-title">Giày Lười Loafer Da Bê Ý Thủ Công</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">11.200.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.8</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="18K Gold Plated Silk Scarf Ring" data-category="Giày & Phụ Kiện" data-price="5.500.000 ₫" data-rating="5.0" data-img="assets/products/shoe_3_scarf_ring_gold.jpg" data-desc="Nẫn cài khăn lụa mạ vàng 18K đính đá quý. Phụ kiện tinh tế điểm xuyết cho trang phục thời thượng.">
+            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Nhẫn Cài Khăn Lụa Mạ Vàng 18K" data-category="Giày & Phụ Kiện" data-price="5.500.000 ₫" data-rating="5.0" data-img="assets/products/shoe_3_scarf_ring_gold.jpg" data-desc="Nhẫn cài khăn lụa mạ vàng 18K đính đá quý. Phụ kiện tinh tế điểm xuyết cho trang phục thời thượng.">
               <div class="card-img-wrap">
-                <img src="assets/products/shoe_3_scarf_ring_gold.jpg" alt="18K Gold Plated Silk Scarf Ring">                <div class="card-quick-actions">
+                <img src="assets/products/shoe_3_scarf_ring_gold.jpg" alt="Nhẫn Cài Khăn Lụa Mạ Vàng 18K">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Giày & Phụ Kiện</span>
-                  <h3 class="card-title">18K Gold Plated Silk Scarf Ring</h3>
+                  <h3 class="card-title">Nhẫn Cài Khăn Lụa Mạ Vàng 18K</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">5.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 5.0</span>
                 </div>
               </div>
             </article>
 
-            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Classic Leather Stiletto Heels" data-category="Giày & Phụ Kiện" data-price="13.500.000 ₫" data-rating="4.9" data-img="assets/products/shoe_4_stiletto_heels.jpg" data-desc="Giày cao gót 9cm da thuộc bóng kiêu kỳ. Phom dáng ôm chân chuẩn xác, khẳng định bước tiến kiêu hãnh.">
+            <article class="fashion-card product-clickable" data-cat="giay-phu-kien" data-title="Giày Cao Gót Mũi Nhọn Da Bê Cổ Điển" data-category="Giày & Phụ Kiện" data-price="13.500.000 ₫" data-rating="4.9" data-img="assets/products/shoe_4_stiletto_heels.jpg" data-desc="Giày cao gót 9cm da thuộc bóng kiêu kỳ. Phom dáng ôm chân chuẩn xác, khẳng định bước tiến kiêu hãnh.">
               <div class="card-img-wrap">
-                <img src="assets/products/shoe_4_stiletto_heels.jpg" alt="Classic Leather Stiletto Heels">                <div class="card-quick-actions">
+                <img src="assets/products/shoe_4_stiletto_heels.jpg" alt="Giày Cao Gót Mũi Nhọn Da Bê Cổ Điển">                <div class="card-quick-actions">
                   <button class="btn-add-cart"><i class="fa-solid fa-bag-shopping"></i> Thêm Giỏ Hàng</button>
                 </div>
               </div>
               <div class="card-body">
                 <div>
                   <span class="card-category">Giày & Phụ Kiện</span>
-                  <h3 class="card-title">Classic Leather Stiletto Heels</h3>
+                  <h3 class="card-title">Giày Cao Gót Mũi Nhọn Da Bê Cổ Điển</h3>
                 </div>
                 <div class="card-price-row">
                   <span class="card-price">13.500.000 ₫</span>
-                  <span class="card-rating open-reviews-btn" title="Click để xem Đánh Giá"><i class="fa-solid fa-star"></i> 4.9</span>
                 </div>
               </div>
             </article>
           </div><!-- end #product-grid-container -->
+          <div id="catalog-pagination" class="store-pagination-bar" hidden></div>
         </section><!-- end .d-main-content -->
       </div><!-- end .d-body-layout -->
 
-      <section class="page-section recommendation-section" id="recommended-section"
-        style="padding-top: 3.5rem; padding-bottom: 3.5rem; border-top: 1px solid var(--border-light); background: #ffffff;">
-        <div
-          style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.2rem; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <span
-              style="color: var(--accent-gold); font-size: 0.8rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;"
-              id="recommendation-badge">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Dành Riêng Cho Quý Khách • Personalized Stylist
-            </span>
-            <h2 class="section-title" style="margin-top: 0.4rem; margin-bottom: 0;">Gợi Ý Phong Cách May Đo Độc Bản</h2>
-            <p id="recommendation-desc" style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.4rem;">
-              Tuyển chọn 6 tuyệt tác thời trang phù hợp nhất với gu thẩm mỹ và phong cách bạn yêu thích.
-            </p>
-          </div>
-          <div style="display: flex; align-items: center; gap: 0.8rem;">
-            <button id="btn-refresh-recommendations" class="btn-primary-luxury"
-              style="padding: 0.55rem 1.3rem; font-size: 0.8rem; text-decoration: none; cursor: pointer; background: transparent; border: 1px solid var(--accent-gold); color: var(--primary-dark); transition: all 0.3s ease;">
-              <i class="fa-solid fa-arrows-rotate"></i> Làm mới gợi ý
-            </button>
-          </div>
-        </div>
-
-        <!-- 6 SẢN PHẨM CHIA THÀNH 2 HÀNG (3 CỘT X 2 HÀNG) -->
-        <div class="product-grid-3col" id="recommended-products-grid"
-          style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem;">
-          <!-- Injected dynamically via loadRecommendedProducts() -->
-        </div>
-      </section>
-
       <!-- SECTION AURALIÈ JOURNAL / EDITORIAL MAGAZINE -->
-      <section class="page-section" style="background: #FAF7F2; border-top: 1px solid var(--border-light); margin-top: 4rem;">
+      <section class="page-section" style="background: #eae6df; border-top: 1px solid var(--border-light); margin-top: 4rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1rem;">
           <div>
             <span style="color: var(--accent-gold); font-size: 0.8rem; font-weight: 700; letter-spacing: 2px;">AURALIÈ EDITORIAL JOURNAL</span>
@@ -728,7 +683,7 @@
           <a href="blog.html" class="btn-primary-luxury" style="padding: 0.6rem 1.4rem; font-size: 0.8rem; text-decoration: none;">Xem Tất Cả Bài Viết <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
-        <div class="product-grid-3col" id="home-journal-grid">
+        <div class="product-grid-3col journal-grid-3col" id="home-journal-grid">
           <!-- Article Card 1 -->
           <article class="fashion-card">
             <div class="card-img-wrap" style="height: 260px;">
@@ -801,7 +756,6 @@
           <li><a href="warranty-policy.html">Chính sách bảo hành</a></li>
           <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
           <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
-          <li><a href="shipper.html" target="_blank" style="color: #38bdf8;"><i class="fa-solid fa-motorcycle"></i> Cổng Shipper Giao Hàng (Mô phỏng)</a></li>
           <li><a href="privacy-policy.html">Bảo mật thông tin</a></li>
         </ul>
       </div>
@@ -841,14 +795,10 @@
         <!-- BÊN TRÁI: HÌNH ẢNH SẢN PHẨM & GALLERY -->
         <div class="modal-gallery-col">
           <div class="modal-main-img-wrap">
-            <img id="modal-main-img" src="assets/products/vest_1_double_breasted.jpg" alt="Chi tiết sản phẩm AURALIÈ">
+            <img id="modal-main-img" alt="" hidden>
             <span id="modal-product-tag" class="modal-badge-tag" hidden></span>
           </div>
-          <div class="modal-thumbnails">
-            <img src="assets/products/vest_1_double_breasted.jpg" class="modal-thumb active" alt="Góc 1">
-            <img src="assets/products/dress_1_silk_minimalist.jpg" class="modal-thumb" alt="Góc 2">
-            <img src="assets/products/coat_1_cashmere_sweater.jpg" class="modal-thumb" alt="Góc 3">
-          </div>
+          <div class="modal-thumbnails"></div>
           <div class="modal-guarantees">
             <div class="guarantee-item"><i class="fa-solid fa-truck-fast"></i> Giao hàng hỏa tốc 2h</div>
             <div class="guarantee-item"><i class="fa-solid fa-shield-halved"></i> Bảo hành phom dáng 12 tháng</div>
@@ -859,20 +809,18 @@
         <!-- BÊN PHẢI: THÔNG TIN SẢN PHẨM & TÁC VỤ -->
         <div class="modal-info-col">
           <span id="modal-category" class="modal-category-text">Áo Vest Nam</span>
-          <h2 id="modal-title" class="modal-product-title">Double-Breasted Tailored Suit</h2>
+          <h2 id="modal-title" class="modal-product-title">Bộ Vest May Đo Hai Hàng Khuy Cổ Điển</h2>
 
-          <div class="modal-rating-header" id="modal-rating-scroll-trigger" style="cursor: pointer;" title="Click để chuyển đến phần Đánh Giá">
+          <div class="modal-rating-header" id="modal-rating-scroll-trigger" style="cursor: pointer;" title="Xem đánh giá" hidden>
             <div class="stars-stars" id="modal-stars-render">
               <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
             </div>
-            <span class="rating-num" id="modal-rating-val">4.9</span>
-            <span class="review-count-badge" id="modal-review-count">(128 Đánh giá từ khách hàng)</span>
+            <span class="rating-num" id="modal-rating-val"></span>
+            <span class="review-count-badge" id="modal-review-count"></span>
           </div>
 
           <div class="modal-price-wrap">
             <span id="modal-price" class="modal-current-price">12.500.000 ₫</span>
-            <span class="modal-old-price">14.800.000 ₫</span>
-            <span class="modal-save-badge">Tiết kiệm 15%</span>
           </div>
 
           <p class="modal-description" id="modal-desc">
@@ -896,11 +844,7 @@
           <div class="modal-options">
             <div class="modal-option-row">
               <span class="modal-option-title">Màu Sắc: <strong id="modal-selected-color">Đen Tuyền (Jet Black)</strong></span>
-              <div class="modal-color-dots">
-                <span class="color-dot selected" style="background:#121212" data-color="Đen Tuyền (Jet Black)"></span>
-                <span class="color-dot" style="background:#c9a24d" data-color="Vàng Hoàng Gia (Royal Gold)"></span>
-                <span class="color-dot" style="background:#8b0000" data-color="Đỏ Đô (Burgundy)"></span>
-              </div>
+              <div class="modal-color-dots"></div>
             </div>
 
             <div class="modal-option-row">
@@ -910,12 +854,7 @@
                   <i class="fa-solid fa-ruler-combined"></i> Bảng Size
                 </button>
               </div>
-              <div class="modal-size-btns">
-                <button class="size-btn">S</button>
-                <button class="size-btn active">M</button>
-                <button class="size-btn">L</button>
-                <button class="size-btn">XL</button>
-              </div>
+              <div class="modal-size-btns"></div>
             </div>
 
             <div class="modal-option-row">
@@ -928,8 +867,9 @@
             </div>
           </div>
 
+          <p id="modal-variant-status" role="status"></p>
           <div class="modal-action-row">
-            <button class="btn-primary-luxury modal-add-cart-btn" id="modal-btn-add-cart">
+            <button class="btn-primary-luxury modal-add-cart-btn" id="modal-btn-add-cart" disabled>
               <i class="fa-solid fa-bag-shopping"></i> Thêm Vào Giỏ Hàng
             </button>
             <button class="modal-btn-wishlist" id="modal-btn-wishlist" title="Thêm vào yêu thích">
@@ -940,20 +880,19 @@
           <!-- TABS NỘI DUNG MÔ TẢ & ĐÁNH GIÁ THỰC TẾ -->
           <div class="modal-tabs-wrapper">
             <div class="modal-tab-headers">
-              <button class="modal-tab-btn active" data-tab="tab-reviews" id="tab-btn-reviews">Đánh Giá Từ Khách Hàng (<span id="modal-tab-count">128</span>)</button>
+              <button class="modal-tab-btn active" data-tab="tab-reviews" id="tab-btn-reviews">Đánh Giá Từ Khách Hàng (<span id="modal-tab-count">0</span>)</button>
               <button class="modal-tab-btn" data-tab="tab-details" id="tab-btn-details">Chi Tiết & Bảo Quản</button>
             </div>
 
             <div class="modal-tab-content active" id="tab-reviews">
               <!-- KHU VỰC TỔNG QUAN ĐÁNH GIÁ SẢN PHẨM -->
-              <div class="reviews-summary-card">
+              <div class="reviews-summary-card" hidden>
                 <div class="reviews-score-col">
                   <div class="score-big" id="review-score-big">4.9</div>
                   <div class="score-stars">
                     <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                   </div>
                   <div class="score-text">Đánh giá trung bình từ 128 khách hàng đã mua</div>
-                  <div class="recommend-tag"><i class="fa-solid fa-circle-check"></i> 98% Khách hàng đề xuất mua</div>
                 </div>
 
                 <div class="reviews-bars-col">
@@ -986,11 +925,11 @@
               </div>
 
               <!-- LỌC ĐÁNH GIÁ -->
-              <div class="reviews-filter-pills">
-                <button class="review-pill active">Tất cả (128)</button>
-                <button class="review-pill">Có Hình Ảnh (45)</button>
-                <button class="review-pill">5 Sao (112)</button>
-                <button class="review-pill">4 Sao (14)</button>
+              <div class="reviews-filter-pills" hidden>
+                <button class="review-pill active" data-review-filter="all">Tất cả</button>
+                <button class="review-pill" data-review-filter="image">Có ảnh</button>
+                <button class="review-pill" data-review-filter="5">5 sao</button>
+                <button class="review-pill" data-review-filter="4">4 sao</button>
               </div>
 
               <!-- NÚT VIẾT ĐÁNH GIÁ MỚI -->
@@ -1005,18 +944,18 @@
                 <h4>Đánh Giá Sản Phẩm Này</h4>
                 <div class="form-star-rating">
                   <span class="label-star">Chọn số sao:</span>
-                  <div class="interactive-stars" id="form-star-picker">
-                    <i class="fa-solid fa-star selected" data-value="1"></i>
-                    <i class="fa-solid fa-star selected" data-value="2"></i>
-                    <i class="fa-solid fa-star selected" data-value="3"></i>
-                    <i class="fa-solid fa-star selected" data-value="4"></i>
-                    <i class="fa-solid fa-star selected" data-value="5"></i>
+                  <div class="interactive-stars" id="form-star-picker" role="group" aria-label="Chọn số sao">
+                    <button type="button" class="selected" data-value="1" aria-pressed="false" aria-label="1 sao">★</button>
+                    <button type="button" class="selected" data-value="2" aria-pressed="false" aria-label="2 sao">★</button>
+                    <button type="button" class="selected" data-value="3" aria-pressed="false" aria-label="3 sao">★</button>
+                    <button type="button" class="selected" data-value="4" aria-pressed="false" aria-label="4 sao">★</button>
+                    <button type="button" class="selected" data-value="5" aria-pressed="true" aria-label="5 sao">★</button>
                   </div>
                   <span id="star-picker-label" style="font-size:0.8rem; color:var(--accent-gold); font-weight:bold;">5/5 - Tuyệt vời</span>
                 </div>
 
                 <div class="form-group-review">
-                  <input type="text" id="review-user-name" placeholder="Họ và tên của bạn *" required>
+                  <input type="text" id="review-user-name" placeholder="Họ và tên của bạn" readonly>
                   <input type="email" id="review-user-email" placeholder="Email nhận xác thực mua hàng *" required>
                 </div>
                 <div class="form-group-review">
@@ -1064,6 +1003,7 @@
                   </div>
                 </div>
               </div>
+              <div id="reviews-pagination" class="store-pagination-bar" hidden></div>
 
             </div>
 

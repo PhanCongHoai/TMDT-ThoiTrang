@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <defs>
+    <marker id="uml-open-arrow" viewBox="0 0 12 10" refX="10.5" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1.5 1.5 L 10.5 5 L 1.5 8.5" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="794" height="1123" fill="#ffffff"/>
+  <text x="397" y="44" text-anchor="middle" font-family="Times New Roman, Arial, serif" font-size="18" font-weight="bold" fill="#000000">SƠ ĐỒ MÁY TRẠNG THÁI THANH TOÁN &amp; ĐỐI SOÁT SEPAY</text>
+  <text x="397" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" fill="#000000">Phân vùng trực giao cho 2 vòng đời độc lập (UML 2.5.1 Orthogonal Regions) — AURALIÈ</text>
+  <rect x="34" y="86" width="726" height="1001" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="34,86 297.6,86 297.6,104 289.6,112 34,112" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text x="44" y="103" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">stm Thanh toán &amp; Đối soát SePay</text>
+  <rect x="48" y="126" width="698" height="894" rx="12" ry="12" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <text x="62" y="146" text-anchor="start" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#000000">Hệ thống Tiếp nhận &amp; Đối soát Thanh toán SePay (Composite State)</text>
+  <line x1="48" y1="154" x2="746" y2="154" stroke="#000000" stroke-width="1.1"/>
+  <line x1="48" y1="720" x2="746" y2="720" stroke="#000000" stroke-width="1.3" stroke-dasharray="6,5"/>
+  <text x="66" y="174" font-family="Arial, sans-serif" font-size="11" font-weight="bold" font-style="italic" fill="#000000">Vùng 1: Phiên thanh toán VietQR (sepay_checkout_sessions)</text>
+  <circle cx="114" cy="224" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <rect x="180" y="188" width="208" height="74" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="284.0" y="209" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Chờ chuyển khoản</text>
+  <text x="284.0" y="224" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(UNPAID)</text>
+  <line x1="180" y1="231" x2="388" y2="231" stroke="#000000" stroke-width="1.1"/>
+  <text x="190" y="247" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / holdStock(15m); genQR()</text>
+  <polyline points="123,224 180,224" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="110.6" y="199.0" width="80.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="151" y="210" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">createSession</text>
+  <polygon points="476,209 491,224 476,239 461,224" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <polyline points="388,224 461,224" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="358.4" y="195.0" width="131.2" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="424" y="206" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">sepayWebhook</text>
+  <text x="424" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[transferType == &#x27;in&#x27;]</text>
+  <rect x="508" y="336" width="204" height="78" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="610.0" y="357" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã thanh toán đủ/thừa</text>
+  <text x="610.0" y="372" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PAID)</text>
+  <line x1="508" y1="379" x2="712" y2="379" stroke="#000000" stroke-width="1.1"/>
+  <text x="518" y="395" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / createOrder(CONFIRMED)</text>
+  <text x="518" y="410" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">recordPaymentTransaction()</text>
+  <rect x="180" y="336" width="208" height="74" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="284.0" y="357" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Chuyển thiếu tiền</text>
+  <text x="284.0" y="372" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(PARTIALLY_PAID)</text>
+  <line x1="180" y1="379" x2="388" y2="379" stroke="#000000" stroke-width="1.1"/>
+  <text x="190" y="395" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / addReceivedAmount()</text>
+  <polyline points="491,224 610,224 610,336" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="517.6" y="261.0" width="164.8" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="600" y="272" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[received + amount &gt;= total]</text>
+  <text x="600" y="286" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">/ setOrderPaid()</text>
+  <polyline points="476,239 476,294 284,294 284,336" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="255.6" y="277.0" width="248.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="380" y="288" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[received + amount &lt; total] / addTransfer()</text>
+  <polyline points="388,373 442,373 442,239 461,224" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="396.4" y="331.0" width="75.2" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="434" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">sepayWebhook</text>
+  <text x="434" y="356" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[amount &gt; 0]</text>
+  <rect x="180" y="498" width="208" height="74" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="284.0" y="519" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Phiên hết hạn</text>
+  <text x="284.0" y="534" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(EXPIRED)</text>
+  <line x1="180" y1="541" x2="388" y2="541" stroke="#000000" stroke-width="1.1"/>
+  <text x="190" y="557" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / releaseStock(); expired=1</text>
+  <polyline points="180,240 114,240 114,520 180,520" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="40.0" y="384.0" width="148.0" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="114" y="395" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">expireTimeout [after 15m]</text>
+  <polyline points="284,410 284,498" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="291.0" y="443.0" width="148.0" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="294" y="454" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">expireTimeout [after 15m]</text>
+  <rect x="180" y="626" width="208" height="70" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="284.0" y="647" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Chuyển muộn sau hạn</text>
+  <text x="284.0" y="662" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(LATE_PAYMENT)</text>
+  <line x1="180" y1="669" x2="388" y2="669" stroke="#000000" stroke-width="1.1"/>
+  <text x="190" y="685" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / recordTransfer(late=1)</text>
+  <polyline points="284,572 284,626" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="291.0" y="591.0" width="148.0" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="294" y="602" text-anchor="start" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">sepayWebhook [amount &gt; 0]</text>
+  <circle cx="610" cy="661" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="610" cy="661" r="7" fill="#000000"/>
+  <polyline points="610,414 610,649" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polyline points="388,535 552,535 552,661 598,661" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="437.2" y="517.0" width="97.6" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="486" y="528" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[noLateTransfer]</text>
+  <polyline points="388,661 598,661" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="455.4" y="643.0" width="75.2" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="493" y="654" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[reconciled]</text>
+  <text x="66" y="744" font-family="Arial, sans-serif" font-size="11" font-weight="bold" font-style="italic" fill="#000000">Vùng 2: Giao dịch SePay chưa khớp mã đơn (sepay_unmatched_transactions)</text>
+  <circle cx="96" cy="858" r="9" fill="#000000" stroke="#000000" stroke-width="1"/>
+  <rect x="148" y="822" width="204" height="74" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="250.0" y="843" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Tiền vào chưa khớp mã</text>
+  <text x="250.0" y="858" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(UNMATCHED)</text>
+  <line x1="148" y1="865" x2="352" y2="865" stroke="#000000" stroke-width="1.1"/>
+  <text x="158" y="881" text-anchor="start" font-family="Arial, sans-serif" font-size="10.2" fill="#000000">entry / recordUnmatchedTx()</text>
+  <polyline points="105,858 148,858" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="81.6" y="827.0" width="80.8" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="122" y="838" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">webhook</text>
+  <text x="122" y="852" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[!matchOrder]</text>
+  <polygon points="412,843 427,858 412,873 397,858" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <polyline points="352,858 397,858" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="352.4" y="829.0" width="47.2" height="30.0" fill="#ffffff" stroke="none"/>
+  <text x="376" y="840" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">resolve</text>
+  <text x="376" y="854" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[admin]</text>
+  <rect x="526" y="770" width="152" height="60" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="602.0" y="796.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã khớp đối soát</text>
+  <text x="602.0" y="813.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(MATCHED)</text>
+  <rect x="526" y="888" width="152" height="60" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="602.0" y="914.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Đã bỏ qua</text>
+  <text x="602.0" y="931.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">(IGNORED)</text>
+  <polyline points="412,843 412,800 526,800" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="397.6" y="779.0" width="136.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="466" y="790" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[MATCHED] / linkOrder()</text>
+  <polyline points="412,873 412,918 526,918" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <rect x="397.6" y="897.0" width="136.8" height="16.0" fill="#ffffff" stroke="none"/>
+  <text x="466" y="908" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.3" fill="#000000">[IGNORED] / closeItem()</text>
+  <circle cx="714" cy="858" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <circle cx="714" cy="858" r="7" fill="#000000"/>
+  <polyline points="678,800 714,800 714,846" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polyline points="678,918 714,918 714,870" fill="none" stroke="#000000" stroke-width="1.35" marker-end="url(#uml-open-arrow)"/>
+  <polygon points="64,960 718,960 730,972 730,1006 64,1006" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <polyline points="718,960 718,972 730,972" fill="none" stroke="#000000" stroke-width="1.1"/>
+  <text x="74" y="978" font-family="Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#000000">Ghi chú: Vùng 1 và Vùng 2 dùng hai Initial Pseudostate tách biệt trong Composite State theo chuẩn UML 2.5.1.</text>
+  <text x="74" y="993" font-family="Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#000000">Chuyển muộn (LATE_PAYMENT) không tự hồi sinh đơn nhằm chống âm kho; dữ liệu phục vụ API đối soát.</text>
+  <text x="42" y="1062" font-family="Arial, sans-serif" font-size="9.8" fill="#000000">Chú giải UML 2.5.1: ● Initial  |  ◉ Final  |  ◇ Choice  |  Hộp bo góc: State  |  Nhãn chuyển: event [guard] / effect</text>
+</svg>
