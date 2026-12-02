@@ -6,6 +6,7 @@ const { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_METHOD, ORDER_HOLD_MINUTES } = req
 const { OrderStateMachine } = require('./orders.state-machine');
 const { query } = require('../../config/db');
 const TrackingRepository = require('../tracking/tracking.repository');
+const { emitBehaviorEvent } = require('../analytics/analytics.events');
 
 /**
  * OrderService - Xử lý Business Logic cho Đơn Hàng & Tồn Kho & SePay
@@ -18,21 +19,48 @@ class OrderService {
   /**
    * Ghi nhận sự kiện purchase phía server-side (idempotent theo orderId, không làm lỗi luồng thanh toán)
    */
-  static async recordPurchaseEvent({ orderId, orderCode, userId = null, totalAmount, paymentMethod, items = [] }) {
+  static async recordPurchaseEvent({ orderId, orderCode, userId = null, totalAmount, paymentMethod, items = [], trackingSessionId = null, trackingAnonymousId = null }) {
     try {
-      const sessionId = `srv-order-${orderId}`;
-      const anonymousId = userId ? `user-${userId}` : `guest-order-${orderId}`;
+      let sessionId = trackingSessionId ? String(trackingSessionId).slice(0, 100) : null;
+      let anonymousId = trackingAnonymousId ? String(trackingAnonymousId).slice(0, 100) : null;
+
+      if (!sessionId && userId) {
+        const recentSess = await query(`
+          SELECT TOP 1 session_id, anonymous_id
+          FROM user_sessions
+          WHERE user_id = @userId
+            AND session_id NOT LIKE 'srv-order-%'
+            AND last_activity_at >= DATEADD(HOUR, -24, SYSUTCDATETIME())
+          ORDER BY last_activity_at DESC
+        `, { userId });
+        if (recentSess.recordset[0]) {
+          sessionId = recentSess.recordset[0].session_id;
+          anonymousId = anonymousId || recentSess.recordset[0].anonymous_id;
+        }
+      }
+
+      sessionId = sessionId || `srv-order-${orderId}`;
+      anonymousId = anonymousId || (userId ? `user-${userId}` : `guest-order-${orderId}`);
+
       await TrackingRepository.upsertSession({
         sessionId,
         anonymousId,
         userId: userId || null,
         deviceType: 'server',
         browser: 'backend-order-hook',
-        os: 'server',
+        operatingSystem: 'server',
         landingPage: '/checkout'
       });
 
       const firstItem = Array.isArray(items) && items.length > 0 ? items[0] : null;
+      const eventProps = {
+        order_id: orderId,
+        order_code: orderCode,
+        total_amount: Number(totalAmount || 0),
+        payment_method: paymentMethod,
+        item_count: Array.isArray(items) ? items.length : 0,
+        source: 'server_verified'
+      };
       await TrackingRepository.insertEventsBatch([{
         eventId: `purchase-order-${orderId}`,
         eventName: 'purchase',
@@ -46,16 +74,20 @@ class OrderService {
         referrerUrl: null,
         deviceType: 'server',
         browser: 'backend-order-hook',
-        os: 'server',
-        eventProperties: {
-          order_id: orderId,
-          order_code: orderCode,
-          total_amount: Number(totalAmount || 0),
-          payment_method: paymentMethod,
-          item_count: Array.isArray(items) ? items.length : 0,
-          source: 'server_verified'
-        }
+        operatingSystem: 'server',
+        eventProperties: eventProps
       }]);
+
+      emitBehaviorEvent({
+        event_name: 'purchase',
+        user_id: userId || null,
+        anonymous_id: anonymousId,
+        session_id: sessionId,
+        product_id: firstItem && firstItem.product_id ? Number(firstItem.product_id) : null,
+        page_url: '/checkout/success',
+        device_type: 'server',
+        event_properties: eventProps
+      });
     } catch (err) {
       console.error(`[Tracking] Non-blocking purchase event error for order ${orderCode}:`, err.message);
     }
@@ -109,7 +141,7 @@ class OrderService {
     }
   }
 
-  static async createNewOrder({ fullName, phone, address, cartItems, items, paymentMethod, couponCode, user, checkoutRequestKey, checkoutRequestHash }) {
+  static async createNewOrder({ fullName, phone, address, cartItems, items, paymentMethod, couponCode, user, checkoutRequestKey, checkoutRequestHash, trackingSessionId, trackingAnonymousId }) {
     if (!user || !user.id) {
       const err = new Error('Vui lòng đăng nhập trước khi đặt hàng.');
       err.statusCode = 401;
@@ -268,7 +300,9 @@ class OrderService {
         userId: user ? user.id : null,
         totalAmount,
         paymentMethod: effectivePaymentMethod,
-        items: resolvedItems
+        items: resolvedItems,
+        trackingSessionId,
+        trackingAnonymousId
       });
     }
 
@@ -750,7 +784,7 @@ class OrderService {
   /**
    * Lấy danh sách đơn hàng của khách hàng hiện tại (my-orders)
    */
-  static async getMyOrders(userId, { page = 1, limit = 20 } = {}) {
+  static async getMyOrders(userId, { page = 1, limit = 10 } = {}) {
     if (!userId) {
       const err = new Error('Yêu cầu đăng nhập để xem danh sách đơn hàng.');
       err.statusCode = 401;

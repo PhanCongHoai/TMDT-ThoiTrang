@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS ai_chat_messages (
     attachment_type VARCHAR(30), -- NONE, PHOTO_STYLING, VOICE_AUDIO
     attachment_url TEXT,
     intent_detected VARCHAR(50), -- RECOMMEND_OUTFIT, SIZE_GUIDE, COUPON_REQUEST, ORDER_TRACKING
+    metadata_json TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -42,10 +42,13 @@ const allowedOrigins = [
   'http://127.0.0.1:5173'
 ];
 
+const devLanOriginRegex = /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):(3000|5173)$/;
+
 app.use(cors({
   origin: (origin, callback) => {
-    // Cho phép requests không có origin (ví dụ curl, mobile app) hoặc nằm trong whitelist
-    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.trycloudflare.com')) {
+    // Cho phép requests không có origin (ví dụ curl, mobile app), whitelist, trycloudflare, hoặc LAN Wi-Fi khi dev
+    const isDevLan = process.env.NODE_ENV !== 'production' && origin && devLanOriginRegex.test(origin);
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.trycloudflare.com') || isDevLan) {
       return callback(null, true);
     }
     return callback(new Error('Chặn bởi chính sách CORS của AURALIÈ'));
@@ -54,6 +57,7 @@ app.use(cors({
 }));
 
 app.use('/api/v1/products', express.json({ limit: '16mb' }));
+app.use('/api/v1/ai', express.json({ limit: '4mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(globalLimiter);

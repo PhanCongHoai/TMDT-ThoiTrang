@@ -1,9 +1,20 @@
 const CONSENT_KEY = 'auralie_tracking_consent_v1';
 
+function getCurrentScope() {
+  try {
+    if (!sessionStorage.getItem('auralie_token')) return 'anon';
+    const u = JSON.parse(sessionStorage.getItem('auralie_user') || 'null');
+    return u?.id ? `user:${u.id}` : 'anon';
+  } catch {
+    return 'anon';
+  }
+}
+
 export const ConsentManager = {
   getConsent() {
     try {
-      const raw = localStorage.getItem(CONSENT_KEY);
+      const scope = getCurrentScope();
+      const raw = localStorage.getItem(`${CONSENT_KEY}:${scope}`) || (scope === 'anon' ? localStorage.getItem(CONSENT_KEY) : null);
       return raw ? JSON.parse(raw) : { analytics: 'UNSET', marketing: 'UNSET', version: '1.0' };
     } catch {
       return { analytics: 'UNSET', marketing: 'UNSET', version: '1.0' };
@@ -21,8 +32,10 @@ export const ConsentManager = {
   },
 
   async setConsent({ analytics = 'GRANTED', marketing = 'GRANTED' }, anonymousId) {
+    const scope = getCurrentScope();
     const payload = { analytics, marketing, version: '1.0', updatedAt: new Date().toISOString() };
-    localStorage.setItem(CONSENT_KEY, JSON.stringify(payload));
+    localStorage.setItem(`${CONSENT_KEY}:${scope}`, JSON.stringify(payload));
+    if (scope === 'anon') localStorage.setItem(CONSENT_KEY, JSON.stringify(payload));
     const token = sessionStorage.getItem('auralie_token');
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;

@@ -22,7 +22,7 @@ class ProductService {
   }
 
   static async getProducts(filters) {
-    return await ProductRepository.findAll(filters);
+    return await ProductRepository.findPaginated(filters);
   }
 
   static async getProductById(id) {

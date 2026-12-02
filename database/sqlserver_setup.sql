@@ -70,6 +70,9 @@ CREATE TABLE users (
     vip_tier NVARCHAR(30) DEFAULT N'SILVER VIP', -- SILVER VIP, GOLD VIP, PLATINUM VIP
     vip_points INT DEFAULT 0,
     total_spent DECIMAL(18, 2) DEFAULT 0,
+    is_active BIT NOT NULL DEFAULT 1,
+    locked_reason NVARCHAR(500) NULL,
+    locked_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_Users_Roles FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
 );
@@ -233,6 +236,7 @@ CREATE TABLE ai_chat_messages (
     attachment_type NVARCHAR(30) DEFAULT N'NONE', -- NONE, PHOTO_STYLING, VOICE_AUDIO
     attachment_url NVARCHAR(MAX),
     intent_detected NVARCHAR(50), -- RECOMMEND_OUTFIT, SIZE_GUIDE, COUPON_REQUEST, ORDER_TRACKING
+    metadata_json NVARCHAR(MAX),
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_ChatMessages_Sessions FOREIGN KEY (session_id) REFERENCES ai_chat_sessions(id) ON DELETE CASCADE
 );

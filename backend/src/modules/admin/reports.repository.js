@@ -1,5 +1,6 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
 const { periodExpressions: PERIOD_EXPRESSIONS } = require('./report-period');
 
@@ -60,8 +61,9 @@ class AdminReportsRepository {
   /**
    * 1. Báo cáo Dòng tiền theo ngày thu / hoàn thực tế (Cash Flow)
    */
-  static async getCashFlowReport({ period = 'month', from, to, method, type = 'ALL' } = {}) {
+  static async getCashFlowReport({ period = 'month', from, to, method, type = 'ALL', page, limit } = {}) {
     const filters = validateReportFilters({ period, from, to });
+    const pg = parsePagination({ page, limit }, 10, 100);
     const allowedMethods = ['SEPAY_QR', 'COD', 'VISA', 'VNPAY_QR'];
     const cleanMethod = method ? String(method).trim().toUpperCase() : null;
     if (cleanMethod && !allowedMethods.includes(cleanMethod)) {
@@ -162,18 +164,22 @@ class AdminReportsRepository {
       GROUP BY payment_method
       ORDER BY cash_in DESC;
 
-      SELECT TOP (200)
+      SELECT
         occurred_at, entry_type, payment_method, order_code, transaction_code, amount, entry_status, source_table
       FROM #CashFlow
-      ORDER BY occurred_at DESC;
+      ORDER BY occurred_at DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
     `, {
       from: filters.from,
       to: filters.to,
       method: cleanMethod,
-      type: cleanType
+      type: cleanType,
+      offset: pg.offset,
+      limit: pg.limit
     });
 
     const [summaryRow] = result.recordsets[0];
+    const totalEntries = Number(summaryRow?.in_count || 0) + Number(summaryRow?.refund_count || 0);
     return {
       filters: { ...filters, method: cleanMethod, type: cleanType },
       summary: {
@@ -185,15 +191,17 @@ class AdminReportsRepository {
       },
       timeline: result.recordsets[1],
       byMethod: result.recordsets[2],
-      entries: result.recordsets[3]
+      entries: result.recordsets[3],
+      pagination: buildPaginationMeta(totalEntries, pg.page, pg.limit)
     };
   }
 
   /**
    * 2. Đối soát SePay và tiền chưa khớp (Payment Reconciliation)
    */
-  static async getPaymentReconciliation({ status = 'ALL', from, to } = {}) {
+  static async getPaymentReconciliation({ status = 'ALL', from, to, page, limit } = {}) {
     const filters = validateReportFilters({ period: 'day', from, to });
+    const pg = parsePagination({ page, limit }, 10, 100);
     const allowedStatuses = ['ALL', 'MATCHED', 'UNDERPAID', 'OVERPAID', 'LATE', 'EXPIRED', 'PENDING', 'UNMATCHED'];
     const cleanStatus = String(status || 'ALL').trim().toUpperCase();
     if (!allowedStatuses.includes(cleanStatus)) {
@@ -314,24 +322,29 @@ class AdminReportsRepository {
       GROUP BY reconciliation_status
       ORDER BY count DESC;
 
-      SELECT TOP (300) * FROM #Reconciliation ORDER BY created_at DESC;
+      SELECT * FROM #Reconciliation ORDER BY created_at DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
     `, {
       from: filters.from,
       to: filters.to,
-      status: cleanStatus
+      status: cleanStatus,
+      offset: pg.offset,
+      limit: pg.limit
     });
 
     const [summaryRow] = result.recordsets[0];
+    const totalRecords = Number(summaryRow?.total_records || 0);
     return {
       filters: { status: cleanStatus, from: filters.from, to: filters.to },
       summary: {
         totalExpected: Number(summaryRow?.total_expected || 0),
         totalReceived: Number(summaryRow?.total_received || 0),
         totalDiscrepancy: Number(summaryRow?.total_discrepancy || 0),
-        totalRecords: Number(summaryRow?.total_records || 0)
+        totalRecords
       },
       countsByStatus: result.recordsets[1],
-      items: result.recordsets[2]
+      items: result.recordsets[2],
+      pagination: buildPaginationMeta(totalRecords, pg.page, pg.limit)
     };
   }
 
@@ -366,8 +379,9 @@ class AdminReportsRepository {
   /**
    * 3. Báo cáo Hoàn tiền và Doanh thu sau hoàn (Refunds)
    */
-  static async getRefundsReport({ period = 'month', from, to, status = 'ALL', productId } = {}) {
+  static async getRefundsReport({ period = 'month', from, to, status = 'ALL', productId, page, limit } = {}) {
     const filters = validateReportFilters({ period, from, to, productId });
+    const pg = parsePagination({ page, limit }, 10, 100);
     const allowedStatuses = ['ALL', 'PENDING', 'CONFIRMED', 'REJECTED'];
     const cleanStatus = String(status || 'ALL').trim().toUpperCase();
     if (!allowedStatuses.includes(cleanStatus)) {
@@ -447,7 +461,7 @@ class AdminReportsRepository {
       GROUP BY pv.product_id, COALESCE(p.name, oi.product_name, N'Không gắn sản phẩm cụ thể')
       ORDER BY refunded_amount DESC;
 
-      SELECT TOP (200)
+      SELECT
         rr.id, rr.refund_code, rr.order_id, o.order_code, rr.order_item_id, rr.payment_transaction_id,
         pt.transaction_code, rr.amount, rr.reason, rr.status, rr.processed_by_name, rr.refunded_at,
         COALESCE(oi.product_name, N'Toàn đơn') AS item_name
@@ -460,12 +474,15 @@ class AdminReportsRepository {
         AND (@to IS NULL OR CAST(rr.refunded_at AS date) <= CONVERT(date, @to))
         AND (@status = 'ALL' OR rr.status = @status)
         AND (@productId IS NULL OR pv.product_id = @productId)
-      ORDER BY rr.refunded_at DESC;
+      ORDER BY rr.refunded_at DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
     `, {
       from: filters.from,
       to: filters.to,
       status: cleanStatus,
-      productId: filters.productId
+      productId: filters.productId,
+      offset: pg.offset,
+      limit: pg.limit
     });
 
     const grossRevenue = revData.timeline.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
@@ -521,6 +538,7 @@ class AdminReportsRepository {
       }
     }
 
+    const totalRefundRecords = Number(summaryRow.total_records || 0);
     return {
       filters: { ...filters, status: cleanStatus },
       summary: {
@@ -529,11 +547,12 @@ class AdminReportsRepository {
         pendingRefundTotal,
         recognizedRefundTotal,
         netRevenueAfterRefund: grossRevenue - recognizedRefundTotal,
-        totalRecords: Number(summaryRow.total_records || 0)
+        totalRecords: totalRefundRecords
       },
       byPeriod,
       byProduct,
-      records: refundRes.recordsets[3]
+      records: refundRes.recordsets[3],
+      pagination: buildPaginationMeta(totalRefundRecords, pg.page, pg.limit)
     };
   }
 
@@ -822,8 +841,10 @@ class AdminReportsRepository {
   /**
    * 6. Tồn kho theo kỳ và biến thể (Inventory Movements Ledger)
    */
-  static async getInventoryMovementsReport({ from, to, productId, variantId, movementType } = {}) {
+  static async getInventoryMovementsReport({ from, to, productId, variantId, movementType, variantsPage, movementsPage, page, limit } = {}) {
     const filters = validateReportFilters({ period: 'day', from, to, productId });
+    const varPg = parsePagination({ page: variantsPage || page, limit }, 10, 100);
+    const movPg = parsePagination({ page: movementsPage || page, limit }, 10, 100);
     const cleanVariantId = parsePositiveInt(variantId, 'Mã biến thể');
     const cleanType = movementType ? String(movementType).trim().toUpperCase() : null;
     if (cleanType && !['IMPORT', 'EXPORT', 'RESERVE', 'RELEASE', 'RETURN', 'SALE', 'WRITE_OFF'].includes(cleanType)) {
@@ -876,9 +897,26 @@ class AdminReportsRepository {
         imported_qty, COALESCE(sales.units, 0) AS exported_qty, reserved_qty, returned_qty,
         released_qty, write_off_qty, loss_value, period_net_delta,
         (current_stock - after_to_delta) AS closing_stock
+      INTO #VariantSummary
       FROM VariantFlows vf
-      OUTER APPLY (SELECT SUM(quantity) AS units FROM #CompletedSales WHERE variant_id = vf.variant_id) sales
-      ORDER BY product_name, size, color;
+      OUTER APPLY (SELECT SUM(quantity) AS units FROM #CompletedSales WHERE variant_id = vf.variant_id) sales;
+
+      SELECT
+        COALESCE(SUM(opening_stock), 0) AS opening_stock,
+        COALESCE(SUM(imported_qty), 0) AS imported_qty,
+        COALESCE(SUM(exported_qty), 0) AS exported_qty,
+        COALESCE(SUM(reserved_qty), 0) AS reserved_qty,
+        COALESCE(SUM(returned_qty), 0) AS returned_qty,
+        COALESCE(SUM(write_off_qty), 0) AS write_off_qty,
+        COALESCE(SUM(loss_value), 0) AS loss_value,
+        COALESCE(SUM(released_qty), 0) AS released_qty,
+        COALESCE(SUM(closing_stock), 0) AS closing_stock,
+        COUNT(*) AS total_variants
+      FROM #VariantSummary;
+
+      SELECT * FROM #VariantSummary
+      ORDER BY product_name, size, color
+      OFFSET @varOffset ROWS FETCH NEXT @varLimit ROWS ONLY;
 
       WITH Ledger AS (
         SELECT im.id, im.variant_id, im.product_id,
@@ -896,40 +934,55 @@ class AdminReportsRepository {
         SELECT id, variant_id, product_id, 'SALE', -quantity, 'ORDER', order_code, N'Đơn hoàn tất', created_at, NULL
         FROM #CompletedSales
       )
-      SELECT TOP (300) l.*, p.name AS product_name, pv.size, pv.color, pv.sku,
+      SELECT l.*, p.name AS product_name, pv.size, pv.color, pv.sku,
         CASE WHEN l.movement_type = 'WRITE_OFF' THEN ABS(l.quantity_delta) *
           COALESCE(l.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price) ELSE 0 END AS loss_value
+      INTO #LedgerFiltered
       FROM Ledger l JOIN products p ON p.id = l.product_id
       JOIN product_variants pv ON pv.id = l.variant_id
-      WHERE (@movementType IS NULL OR l.movement_type = @movementType)
-      ORDER BY l.created_at DESC, l.id DESC;
+      WHERE (@movementType IS NULL OR l.movement_type = @movementType);
+
+      SELECT COUNT(*) AS total_movements FROM #LedgerFiltered;
+
+      SELECT * FROM #LedgerFiltered
+      ORDER BY created_at DESC, id DESC
+      OFFSET @movOffset ROWS FETCH NEXT @movLimit ROWS ONLY;
     `, {
       from: filters.from,
       to: filters.to,
       productId: filters.productId,
       variantId: cleanVariantId,
-      movementType: cleanType === 'EXPORT' ? 'WRITE_OFF' : cleanType
+      movementType: cleanType === 'EXPORT' ? 'WRITE_OFF' : cleanType,
+      varOffset: varPg.offset,
+      varLimit: varPg.limit,
+      movOffset: movPg.offset,
+      movLimit: movPg.limit
     });
 
-    const variants = result.recordsets[0];
-    const summary = variants.reduce((acc, row) => {
-      acc.openingStock += Number(row.opening_stock || 0);
-      acc.imported += Number(row.imported_qty || 0);
-      acc.exported += Number(row.exported_qty || 0);
-      acc.reserved += Number(row.reserved_qty || 0);
-      acc.returned += Number(row.returned_qty);
-      acc.writtenOff += Number(row.write_off_qty);
-      acc.lossValue += Number(row.loss_value);
-      acc.released += Number(row.released_qty || 0);
-      acc.closingStock += Number(row.closing_stock || 0);
-      return acc;
-    }, { openingStock: 0, imported: 0, exported: 0, reserved: 0, returned: 0, writtenOff: 0, lossValue: 0, released: 0, closingStock: 0 });
+    const sumRow = result.recordsets[0][0] || {};
+    const totalVariants = Number(sumRow.total_variants || 0);
+    const variants = result.recordsets[1];
+    const totalMovements = Number(result.recordsets[2][0]?.total_movements || 0);
+    const movements = result.recordsets[3];
+    const summary = {
+      openingStock: Number(sumRow.opening_stock || 0),
+      imported: Number(sumRow.imported_qty || 0),
+      exported: Number(sumRow.exported_qty || 0),
+      reserved: Number(sumRow.reserved_qty || 0),
+      returned: Number(sumRow.returned_qty || 0),
+      writtenOff: Number(sumRow.write_off_qty || 0),
+      lossValue: Number(sumRow.loss_value || 0),
+      released: Number(sumRow.released_qty || 0),
+      closingStock: Number(sumRow.closing_stock || 0)
+    };
 
     return {
       filters: { from: filters.from, to: filters.to, productId: filters.productId, variantId: cleanVariantId, movementType: cleanType },
       summary,
       variants,
-      movements: result.recordsets[1]
+      variantsPagination: buildPaginationMeta(totalVariants, varPg.page, varPg.limit),
+      movements,
+      movementsPagination: buildPaginationMeta(totalMovements, movPg.page, movPg.limit)
     };
   }
 

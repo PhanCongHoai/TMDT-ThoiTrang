@@ -1,5 +1,6 @@
 const { query } = require('../../config/db');
 const { generateSlug } = require('../../utils/slug');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
 class CategoryService {
   /**
@@ -18,6 +19,25 @@ class CategoryService {
       ORDER BY c.id ASC
     `);
     return res.recordset;
+  }
+
+  static async getAdminPaginated({ page = 1, limit = 10 } = {}) {
+    const pg = parsePagination({ page, limit }, 10, 100);
+    const countRes = await query(`SELECT COUNT(*) AS total FROM categories`);
+    const total = Number(countRes.recordset[0]?.total || 0);
+    const res = await query(`
+      SELECT c.id, c.name, c.slug, c.description, CAST(COALESCE(c.is_active, 1) AS BIT) AS is_active,
+             COUNT(p.id) AS product_count
+      FROM categories c
+      LEFT JOIN products p ON c.id = p.category_id
+      GROUP BY c.id, c.name, c.slug, c.description, c.is_active
+      ORDER BY c.id ASC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+    `, { offset: pg.offset, limit: pg.limit });
+    return {
+      items: res.recordset,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
+    };
   }
 
   /**

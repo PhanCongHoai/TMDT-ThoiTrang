@@ -4975,3 +4975,60 @@ html:not(.has-wishlist-count) a[href="wishlist.html"] :is(.badge-count, .dropdow
     gap: 1.5rem;
   }
 }
+
+.store-pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 1.75rem;
+  padding: 0.9rem 1.15rem;
+  background: #faf8f5;
+  border: 1px solid var(--border-light, #e8e1d5);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.store-pagination-bar[hidden] {
+  display: none;
+}
+
+.store-pagination-info {
+  color: var(--text-muted, #666);
+}
+
+.store-pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.store-pagination-page {
+  font-weight: 600;
+  color: var(--primary-dark, #121212);
+  padding: 0 0.35rem;
+}
+
+.store-pagination-btn {
+  background: #fff;
+  color: var(--primary-dark, #121212);
+  border: 1px solid var(--border-light, #d8cfc0);
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.store-pagination-btn:hover:not(:disabled) {
+  background: var(--primary-dark, #121212);
+  color: var(--accent-gold, #c9a24d);
+  border-color: var(--primary-dark, #121212);
+}
+
+.store-pagination-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}

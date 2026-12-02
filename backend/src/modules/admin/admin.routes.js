@@ -19,8 +19,12 @@ router.post('/inventory/adjust', verifyToken, requireAdmin, async (req,res,next)
 
 router.get('/products', verifyToken, requireAdmin, async (req, res, next) => {
   try {
-    const { category, search, tag } = req.query;
-    return ApiResponse.success(res, await ProductRepository.findAll({ category, search, tag, includeOutOfStock: true }), 'Lấy sản phẩm quản trị thành công');
+    const { category, search, tag, page, limit } = req.query;
+    const result = await ProductRepository.findPaginated({ category, search, tag, page, limit, includeOutOfStock: true });
+    return ApiResponse.success(res, result.items, 'Lấy sản phẩm quản trị thành công', 200, {
+      total: result.pagination.total,
+      pagination: result.pagination
+    });
   } catch (error) { next(error); }
 });
 
@@ -42,8 +46,18 @@ router.patch('/products/:id/category', verifyToken, requireAdmin, async (req, re
 });
 
 router.get('/products/inventory', verifyToken, requireAdmin, async (req, res, next) => {
-  try { return ApiResponse.success(res, await ProductRepository.getInventory(), 'Lấy số lượng tồn kho thành công'); }
-  catch (error) { next(error); }
+  try {
+    if (req.query.productIds) {
+      const ids = String(req.query.productIds).split(',').map(Number).filter(id => Number.isInteger(id) && id > 0);
+      return ApiResponse.success(res, await ProductRepository.getInventoryByProductIds(ids), 'Lấy số lượng tồn kho thành công');
+    }
+    const { page, limit, search } = req.query;
+    const result = await ProductRepository.getInventoryPaginated({ page, limit, search });
+    return ApiResponse.success(res, result.items, 'Lấy số lượng tồn kho thành công', 200, {
+      total: result.pagination.total,
+      pagination: result.pagination
+    });
+  } catch (error) { next(error); }
 });
 
 // GET Admin Dashboard Stats
@@ -164,9 +178,17 @@ router.get('/reports/memberships', verifyToken, requireAdmin, async (req, res, n
 // GET Inventory Batches
 router.get('/inventory/batches', verifyToken, requireAdmin, async (req, res, next) => {
   try {
-    const result = await query(`SELECT * FROM inventory_imports ORDER BY created_at DESC`);
+    const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+    const pg = parsePagination(req.query, 10, 100);
+    const countRes = await query(`SELECT COUNT(*) AS total FROM inventory_imports`);
+    const total = Number(countRes.recordset[0]?.total || 0);
+    const result = await query(
+      `SELECT * FROM inventory_imports ORDER BY created_at DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+      { offset: pg.offset, limit: pg.limit }
+    );
     return ApiResponse.success(res, result.recordset, 'Lấy danh sách lô hàng thành công', 200, {
-      total: result.recordset.length
+      total,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     });
   } catch (err) {
     next(err);

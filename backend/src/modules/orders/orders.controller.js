@@ -7,7 +7,7 @@ const ApiResponse = require('../../utils/response');
 class OrderController {
   static async createOrder(req, res, next) {
     try {
-      const { fullName, phone, address, cartItems, items, paymentMethod, couponCode } = req.body;
+      const { fullName, phone, address, cartItems, items, paymentMethod, couponCode, trackingSessionId, trackingAnonymousId } = req.body;
       const user = req.user || null;
 
       const orderData = await OrderService.createOrder({
@@ -18,6 +18,8 @@ class OrderController {
         items,
         paymentMethod,
         couponCode,
+        trackingSessionId,
+        trackingAnonymousId,
         checkoutRequestKey: req.get('Idempotency-Key'),
         user
       });
@@ -133,18 +135,20 @@ class OrderController {
 
   static async getAllOrders(req, res, next) {
     try {
-      const { page, limit, search, status, paymentStatus, startDate, endDate } = req.query;
+      const { page, limit, search, status, paymentStatus, paymentMethod, startDate, endDate } = req.query;
       const result = await OrderService.getAdminOrders({
         page,
         limit,
         search,
         status,
         paymentStatus,
+        paymentMethod,
         startDate,
         endDate
       });
       return ApiResponse.success(res, result.items, 'Lấy danh sách đơn hàng thành công', 200, {
-        pagination: result.pagination
+        pagination: result.pagination,
+        statusCounts: result.statusCounts
       });
     } catch (err) {
       next(err);

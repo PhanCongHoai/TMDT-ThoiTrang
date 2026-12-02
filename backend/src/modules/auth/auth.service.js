@@ -34,6 +34,7 @@ class AuthService {
   static async findUserWithDetailsByEmail(cleanEmail) {
     const result = await query(`
       SELECT u.id, u.full_name, u.email, u.password_hash, u.phone, u.address,
+             COALESCE(u.is_active, 1) AS is_active, u.locked_reason,
              membership.vip_tier, u.vip_points, spent.total_spent, r.role_name
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
@@ -111,6 +112,13 @@ class AuthService {
       throw err;
     }
 
+    if (!user.is_active) {
+      const reasonSuffix = user.locked_reason ? ` Lý do: ${user.locked_reason}` : '';
+      const err = new Error(`Tài khoản của bạn đã bị khóa bởi quản trị viên.${reasonSuffix}`);
+      err.statusCode = 403;
+      throw err;
+    }
+
     const role = user.role_name || 'CUSTOMER';
     const token = signSessionToken({
       id: user.id,
@@ -130,6 +138,12 @@ class AuthService {
     const cleanEmail = email.toLowerCase().trim();
     const existingUser = await AuthService.findUserWithDetailsByEmail(cleanEmail);
     if (existingUser) {
+      if (!existingUser.is_active) {
+        const reasonSuffix = existingUser.locked_reason ? ` Lý do: ${existingUser.locked_reason}` : '';
+        const err = new Error(`Tài khoản của bạn đã bị khóa bởi quản trị viên.${reasonSuffix}`);
+        err.statusCode = 403;
+        throw err;
+      }
       const role = existingUser.role_name || 'CUSTOMER';
       return {
         isNewUser: false,

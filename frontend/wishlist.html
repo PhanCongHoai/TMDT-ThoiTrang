@@ -815,6 +815,7 @@
       <div id="wishlist-items-container" class="wishlist-grid-view">
         <p role="status">Đang tải danh sách yêu thích…</p>
       </div>
+      <div id="wishlist-pagination" class="store-pagination-bar" hidden></div>
 
     </section>
 
@@ -903,13 +904,15 @@
       let currentView = localStorage.getItem('wishlist_view_mode') || 'grid';
       let currentCategory = 'all';
       let currentSort = 'newest';
+      let currentPage = 1;
+      let totalAllWishlist = 0;
 
       // Update badge counters everywhere
-      function updateBadges() {
-        const count = wishlistData.length;
-        window.setWishlistBadge(count);
-        const categories = new Map([['all', { label: 'Tất cả', count }]]);
-        wishlistData.forEach(item => {
+      function updateBadges(pageItems = wishlistData) {
+        const totalDisplay = totalAllWishlist || pageItems.length;
+        window.setWishlistBadge(totalDisplay);
+        const categories = new Map([['all', { label: 'Tất cả', count: totalDisplay }]]);
+        pageItems.forEach(item => {
           if (!item.category) return;
           const category = categories.get(item.category) || { label: item.categoryName, count: 0 };
           category.count++;
@@ -923,13 +926,46 @@
           button.className = 'wl-pill-btn';
           button.classList.toggle('active', slug === currentCategory);
           button.dataset.category = slug;
-          button.textContent = `${category.label} (${category.count})`;
+          button.textContent = slug === 'all' ? `${category.label} (${category.count})` : category.label;
           button.addEventListener('click', () => window.filterWishlistCategory(slug));
           return button;
         }));
         const titleEl = document.getElementById('page-wishlist-title');
         if (titleEl) {
-          titleEl.textContent = `Danh Sách Yêu Thích (${count} Tuyệt Tác)`;
+          titleEl.textContent = `Danh Sách Yêu Thích (${totalDisplay} Tuyệt Tác)`;
+        }
+      }
+
+      async function loadWishlistPage(page = 1) {
+        currentPage = Math.max(1, Number(page) || 1);
+        const container = document.getElementById('wishlist-items-container');
+        const paginationEl = document.getElementById('wishlist-pagination');
+        if (container) container.innerHTML = '<p role="status">Đang tải danh sách yêu thích…</p>';
+        if (paginationEl) paginationEl.hidden = true;
+        try {
+          const params = new URLSearchParams({ page: String(currentPage), limit: '10', sort: currentSort });
+          if (currentCategory && currentCategory !== 'all') params.set('category', currentCategory);
+          const envelope = await window.Commerce.request(`/api/v1/wishlist?${params.toString()}`, { responseEnvelope: true });
+          const saved = Array.isArray(envelope?.data) ? envelope.data : [];
+          const pg = envelope?.pagination || { page: currentPage, limit: 10, total: saved.length, totalPages: 1 };
+          totalAllWishlist = Number(envelope?.totalAll ?? pg.total ?? saved.length);
+          const allIds = Array.isArray(envelope?.allIds) ? envelope.allIds.map(Number) : saved.map(i => Number(i.id));
+          window.userWishlistProductIds = new Set(allIds);
+          localStorage.setItem('auralie_wishlist_ids', JSON.stringify(allIds));
+
+          wishlistData = await Promise.all(saved.map(async item => {
+            const detail = await window.Commerce.request(`/api/v1/products/${item.id}`).catch(() => null);
+            return toWishlistItem(item, detail);
+          }));
+          updateBadges(wishlistData);
+          setWishlistViewMode(currentView);
+          window.Commerce.renderPagination(paginationEl, pg, nextPage => {
+            void loadWishlistPage(nextPage);
+            document.getElementById('wishlist-items-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 'sản phẩm');
+        } catch (error) {
+          if (container) container.textContent = 'Không thể tải danh sách yêu thích. Vui lòng đăng nhập lại hoặc thử lại.';
+          window.Commerce.renderPagination(paginationEl, null);
         }
       }
 
@@ -955,16 +991,13 @@
       // 3. Filter Category
       window.filterWishlistCategory = function(cat) {
         currentCategory = cat;
-        document.querySelectorAll('.wl-pill-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.category === cat);
-        });
-        renderWishlist();
+        void loadWishlistPage(1);
       };
 
       // 4. Sort Wishlist
       window.sortWishlist = function(sortType) {
         currentSort = sortType;
-        renderWishlist();
+        void loadWishlistPage(1);
       };
 
       // 5. Select Size on Card / Row
@@ -1000,13 +1033,10 @@
           window.Commerce.request(`/api/v1/wishlist/${productId}`, { method: 'DELETE' })
         ));
         const removed = new Set(productIds.filter((_, index) => results[index].status === 'fulfilled'));
-        wishlistData = wishlistData.filter(item => !removed.has(item.id));
-        localStorage.setItem('auralie_wishlist_ids', JSON.stringify(wishlistData.map(item => item.id)));
-        updateBadges();
-        renderWishlist();
         if (removed.size !== productIds.length) {
           window.showLuxuryAlert({ title: 'Danh sách yêu thích', message: 'Không thể xóa một số sản phẩm. Vui lòng thử lại.', type: 'warning' });
         }
+        await loadWishlistPage(currentPage);
       }
 
       window.removeWishlistItem = productId => deleteWishlistItems([productId]);
@@ -1171,19 +1201,7 @@
           location.replace('login.html');
           return;
         }
-
-        try {
-          const saved = await window.loadWishlist();
-          wishlistData = await Promise.all(saved.map(async item => {
-            const detail = await window.Commerce.request(`/api/v1/products/${item.id}`).catch(() => null);
-            return toWishlistItem(item, detail);
-          }));
-          updateBadges();
-          localStorage.setItem('auralie_wishlist_ids', JSON.stringify(wishlistData.map(item => item.id)));
-          setWishlistViewMode(currentView);
-        } catch (error) {
-          document.getElementById('wishlist-items-container').textContent = 'Không thể tải danh sách yêu thích. Vui lòng đăng nhập lại hoặc thử lại.';
-        }
+        await loadWishlistPage(1);
       });
     })();
   </script>

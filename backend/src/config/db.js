@@ -4,6 +4,8 @@ const { DB } = require('./env');
 const config = {
   ...DB,
   server: DB.server === 'localhost' ? '127.0.0.1' : DB.server,
+  connectionTimeout: 30000,
+  requestTimeout: 30000,
   options: {
     encrypt: false, // For local dev
     trustServerCertificate: true, // Self-signed certs
@@ -19,6 +21,9 @@ const config = {
 const poolPromise = new sql.ConnectionPool(config)
   .connect()
   .then(pool => {
+    pool.on('error', err => {
+      console.error('[Database Pool Error]', err.message);
+    });
     console.log(`[Database] Kết nối thành công tới Microsoft SQL Server (${pool.config.database})`);
     return pool;
   })

@@ -440,6 +440,8 @@
       localStorage.setItem('userId', user.id);
       // XÓA password khỏi localStorage (không lưu plaintext)
       localStorage.removeItem('savedUserPassword');
+      // Liên kết ngay phiên ẩn danh & hành trình trước khi đăng nhập với user_id
+      window.AuralieTracking?.onUserAuthenticated?.();
     }
 
     function authDestination(user) {

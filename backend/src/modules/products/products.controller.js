@@ -14,7 +14,7 @@ class ProductController {
 
   static async getProducts(req, res, next) {
     try {
-      const { category, search, tag, limit, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort } = req.query;
+      const { category, search, tag, page, limit, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort } = req.query;
       if ([size, color, material, fit].some(value => value !== undefined && typeof value !== 'string')
           || size?.length > 50 || color?.length > 100 || material?.length > 100 || fit?.length > 100) {
         return ApiResponse.error(res, 'Thông số bộ lọc không hợp lệ.', 400);
@@ -25,10 +25,11 @@ class ProductController {
           || (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
         return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
       }
-      const products = await ProductService.getProducts({
+      const result = await ProductService.getProducts({
         category,
         search,
         tag,
+        page,
         limit,
         size: size?.trim(),
         sizeGroup,
@@ -39,8 +40,9 @@ class ProductController {
         maxPrice,
         sort
       });
-      return ApiResponse.success(res, products, 'Lấy danh sách sản phẩm thành công', 200, {
-        total: products.length
+      return ApiResponse.success(res, result.items, 'Lấy danh sách sản phẩm thành công', 200, {
+        total: result.pagination.total,
+        pagination: result.pagination
       });
     } catch (err) {
       next(err);

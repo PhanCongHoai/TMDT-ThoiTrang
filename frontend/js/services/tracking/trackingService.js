@@ -4,11 +4,40 @@ import { SessionManager } from './sessionManager.js';
 import { EventQueue } from './eventQueue.js';
 import { EventTracker } from './eventTracker.js';
 
+const isInternalAdminTraffic = () => {
+  if (window.location.pathname.includes('admin.html')) return true;
+  if (!sessionStorage.getItem('auralie_token')) return false;
+  try {
+    const u = JSON.parse(sessionStorage.getItem('auralie_user') || 'null');
+    return u?.role === 'ADMIN';
+  } catch {
+    return false;
+  }
+};
+
 const AuralieTracking = {
+  _heartbeatTimer: null,
+
   init() {
+    if (isInternalAdminTraffic()) return;
     const anonId = IdentityManager.getAnonymousId();
     const sessionId = SessionManager.getOrCreateSession(anonId);
+    if (sessionStorage.getItem('auralie_token')) {
+      const linkKey = `auralie_sess_uid_linked_${sessionId}`;
+      if (!sessionStorage.getItem(linkKey)) {
+        sessionStorage.setItem(linkKey, '1');
+        SessionManager.notifyStart(sessionId, anonId);
+      }
+    }
     EventQueue.startAutoFlush();
+
+    if (!this._heartbeatTimer) {
+      this._heartbeatTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && !isInternalAdminTraffic()) {
+          SessionManager.sendHeartbeat(SessionManager.getOrCreateSession(IdentityManager.getAnonymousId()), false);
+        }
+      }, 30000);
+    }
 
     // Ghi nhận page_view tự động
     EventTracker.track('page_view', {
@@ -41,10 +70,12 @@ const AuralieTracking = {
   },
 
   track(eventName, options = {}) {
+    if (isInternalAdminTraffic()) return;
     EventTracker.track(eventName, options);
   },
 
   onUserAuthenticated() {
+    if (isInternalAdminTraffic()) return;
     const anonId = IdentityManager.getAnonymousId();
     const sessionId = SessionManager.getOrCreateSession(anonId);
     SessionManager.notifyStart(sessionId, anonId);
@@ -53,6 +84,7 @@ const AuralieTracking = {
   },
 
   syncCart(cartItems) {
+    if (isInternalAdminTraffic()) return;
     const anonId = IdentityManager.getAnonymousId();
     const sessionId = SessionManager.getOrCreateSession(anonId);
     const token = sessionStorage.getItem('auralie_token');

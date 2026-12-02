@@ -663,6 +663,39 @@
       form.querySelector('button[type="submit"]').disabled = false;
     } catch (error) { await notify(error.message); }
   }
-  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, readDraft, saveDraft, restoreDraft, refreshCoupon, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary };
+  function renderPagination(target, pagination, onPageChange, unitLabel = 'mục') {
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el) return;
+    if (!pagination || Number(pagination.total || 0) <= 0) {
+      el.innerHTML = '';
+      el.hidden = true;
+      return;
+    }
+    const page = Math.max(1, Number(pagination.page) || 1);
+    const limit = Math.max(1, Number(pagination.limit) || 10);
+    const total = Math.max(0, Number(pagination.total) || 0);
+    const totalPages = Math.max(1, Number(pagination.totalPages) || Math.ceil(total / limit));
+    const start = (page - 1) * limit + 1;
+    const end = Math.min(page * limit, total);
+    el.hidden = false;
+    el.innerHTML = `
+      <span class="store-pagination-info">Hiển thị ${start}–${end} / ${total} ${escape(unitLabel)} · Trang <strong>${page}</strong>/${totalPages}</span>
+      <div class="store-pagination-controls">
+        <button type="button" class="store-pagination-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>← Trước</button>
+        <span class="store-pagination-page">${page} / ${totalPages}</span>
+        <button type="button" class="store-pagination-btn" data-page="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>Sau →</button>
+      </div>
+    `;
+    el.querySelectorAll('button[data-page]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.page);
+        if (nextPage >= 1 && nextPage <= totalPages && nextPage !== page) {
+          onPageChange(nextPage);
+        }
+      });
+    });
+  }
+
+  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, readDraft, saveDraft, restoreDraft, refreshCoupon, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary, renderPagination };
   document.addEventListener('DOMContentLoaded', () => { shippingPage(); });
 })();

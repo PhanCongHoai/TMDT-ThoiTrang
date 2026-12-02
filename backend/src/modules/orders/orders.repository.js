@@ -1,5 +1,6 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { OrderStateMachine } = require('./orders.state-machine');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
 /**
  * OrderRepository - Tầng tương tác CSDL cho Đơn hàng & Tồn kho
@@ -378,11 +379,9 @@ class OrderRepository {
   /**
    * Lấy danh sách đơn hàng của khách hàng theo userId (có phân trang)
    */
-  static async findOrdersByUserId(userId, { page = 1, limit = 20 } = {}) {
+  static async findOrdersByUserId(userId, { page = 1, limit = 10 } = {}) {
     const pool = await poolPromise;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const offset = (pageNum - 1) * limitNum;
+    const pg = parsePagination({ page, limit }, 10, 100);
 
     const countRes = await pool.request()
       .input('userId', sql.Int, Number(userId))
@@ -390,13 +389,8 @@ class OrderRepository {
     const total = countRes.recordset[0].total;
 
     return {
-      items: await this.findOrderSummaries(userId, { offset, limit: limitNum }),
-      pagination: {
-        total,
-        page: pageNum,
-        limit: limitNum,
-        totalPages: Math.ceil(total / limitNum)
-      }
+      items: await this.findOrderSummaries(userId, { offset: pg.offset, limit: pg.limit }),
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     };
   }
 
@@ -494,58 +488,81 @@ class OrderRepository {
    */
   static async getAdminOrders({
     page = 1,
-    limit = 20,
+    limit = 10,
     search = '',
     status = '',
     paymentStatus = '',
+    paymentMethod = '',
     startDate = '',
     endDate = ''
   } = {}) {
     const pool = await poolPromise;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const offset = (pageNum - 1) * limitNum;
+    const pg = parsePagination({ page, limit }, 10, 100);
 
-    const whereClauses = ['1=1'];
+    const baseWhereClauses = ['1=1'];
     const req = pool.request();
 
     if (search && search.trim()) {
-      whereClauses.push('(o.order_code LIKE @search OR o.phone_number LIKE @search OR u.full_name LIKE @search OR o.shipping_address LIKE @search)');
+      baseWhereClauses.push('(o.order_code LIKE @search OR o.phone_number LIKE @search OR u.full_name LIKE @search OR o.shipping_address LIKE @search)');
       req.input('search', sql.NVarChar(100), `%${search.trim()}%`);
     }
 
-    if (status && status.trim()) {
-      whereClauses.push('o.status = @status');
-      req.input('status', sql.NVarChar(30), status.trim());
+    if (paymentStatus && paymentStatus.trim()) {
+      const cleanPayStatus = paymentStatus.trim().toUpperCase();
+      if (cleanPayStatus === 'UNPAID') {
+        baseWhereClauses.push("UPPER(COALESCE(o.payment_status, 'UNPAID')) <> 'PAID'");
+      } else {
+        baseWhereClauses.push('o.payment_status = @paymentStatus');
+        req.input('paymentStatus', sql.NVarChar(30), cleanPayStatus);
+      }
     }
 
-    if (paymentStatus && paymentStatus.trim()) {
-      whereClauses.push('o.payment_status = @paymentStatus');
-      req.input('paymentStatus', sql.NVarChar(30), paymentStatus.trim());
+    if (paymentMethod && paymentMethod.trim()) {
+      baseWhereClauses.push('o.payment_method = @paymentMethod');
+      req.input('paymentMethod', sql.NVarChar(30), paymentMethod.trim().toUpperCase());
     }
 
     if (startDate && startDate.trim()) {
-      whereClauses.push('o.created_at >= @startDate');
+      baseWhereClauses.push('o.created_at >= @startDate');
       req.input('startDate', sql.DateTime2, new Date(startDate));
     }
 
     if (endDate && endDate.trim()) {
-      whereClauses.push('o.created_at <= @endDate');
+      baseWhereClauses.push('o.created_at <= @endDate');
       req.input('endDate', sql.DateTime2, new Date(endDate));
     }
 
+    const baseWhereSql = baseWhereClauses.join(' AND ');
+    const whereClauses = [...baseWhereClauses];
+    if (status && status.trim()) {
+      whereClauses.push('o.status = @status');
+      req.input('status', sql.NVarChar(30), status.trim().toUpperCase());
+    }
     const whereSql = whereClauses.join(' AND ');
 
     const countRes = await req.query(`
       SELECT COUNT(*) AS total
       FROM orders o
       LEFT JOIN users u ON o.user_id = u.id
-      WHERE ${whereSql}
+      WHERE ${whereSql};
+      SELECT UPPER(o.status) AS status, COUNT(*) AS count
+      FROM orders o
+      LEFT JOIN users u ON o.user_id = u.id
+      WHERE ${baseWhereSql}
+      GROUP BY UPPER(o.status);
     `);
-    const total = countRes.recordset[0].total;
+    const total = countRes.recordsets[0][0].total;
+    const statusCounts = { ALL: 0, PENDING: 0, CONFIRMED: 0, PROCESSING: 0, SHIPPED: 0, COMPLETED: 0, CANCELLED: 0 };
+    for (const row of countRes.recordsets[1] || []) {
+      const cnt = Number(row.count || 0);
+      statusCounts.ALL += cnt;
+      if (row.status && Object.hasOwn(statusCounts, row.status)) {
+        statusCounts[row.status] = cnt;
+      }
+    }
 
-    req.input('offset', sql.Int, offset);
-    req.input('limitNum', sql.Int, limitNum);
+    req.input('offset', sql.Int, pg.offset);
+    req.input('limitNum', sql.Int, pg.limit);
     const dataRes = await req.query(`
       SELECT o.*, u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email,
         CASE WHEN EXISTS (SELECT 1 FROM dbo.refund_records rr WHERE rr.order_id = o.id AND rr.status = 'PENDING')
@@ -560,12 +577,8 @@ class OrderRepository {
 
     return {
       items: dataRes.recordset,
-      pagination: {
-        total,
-        page: pageNum,
-        limit: limitNum,
-        totalPages: Math.ceil(total / limitNum)
-      }
+      statusCounts,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     };
   }
 
@@ -585,18 +598,16 @@ class OrderRepository {
   /**
    * Lấy danh sách lịch sử giao dịch thanh toán (Admin)
    */
-  static async getAllPaymentTransactions({ page = 1, limit = 20 } = {}) {
+  static async getAllPaymentTransactions({ page = 1, limit = 10 } = {}) {
     const pool = await poolPromise;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const offset = (pageNum - 1) * limitNum;
+    const pg = parsePagination({ page, limit }, 10, 100);
 
     const countRes = await pool.request().query('SELECT COUNT(*) AS total FROM payment_transactions');
     const total = countRes.recordset[0].total;
 
     const res = await pool.request()
-      .input('offset', sql.Int, offset)
-      .input('limitNum', sql.Int, limitNum)
+      .input('offset', sql.Int, pg.offset)
+      .input('limitNum', sql.Int, pg.limit)
       .query(`
         SELECT pt.*, o.order_code, o.total_amount AS order_total, o.status AS order_status
         FROM payment_transactions pt
@@ -607,12 +618,7 @@ class OrderRepository {
 
     return {
       items: res.recordset,
-      pagination: {
-        total,
-        page: pageNum,
-        limit: limitNum,
-        totalPages: Math.ceil(total / limitNum)
-      }
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     };
   }
 

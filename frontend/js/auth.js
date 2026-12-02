@@ -64,6 +64,7 @@ window.logout = function () {
   localStorage.removeItem('userName');
   localStorage.removeItem('userEmail');
   localStorage.removeItem('userId');
+  localStorage.removeItem('auralie_ai_session_code');
   window.location.href = 'login.html';
 };
 

@@ -79,12 +79,23 @@ export const SessionManager = {
 
   sendHeartbeat(sessionId, ended = false) {
     const payload = JSON.stringify({ session_id: sessionId, ended });
-    if (ended && navigator.sendBeacon) {
-      const blob = new Blob([payload], { type: 'application/json' });
-      navigator.sendBeacon('/api/tracking/session/heartbeat', blob);
-      return;
-    }
     const token = sessionStorage.getItem('auralie_token');
+    if (ended) {
+      if (token) {
+        fetch('/api/tracking/session/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: payload,
+          keepalive: true
+        }).catch(() => {});
+        return;
+      }
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payload], { type: 'application/json' });
+        navigator.sendBeacon('/api/tracking/session/heartbeat', blob);
+        return;
+      }
+    }
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     fetch('/api/tracking/session/heartbeat', { method: 'POST', headers, body: payload }).catch(() => {});

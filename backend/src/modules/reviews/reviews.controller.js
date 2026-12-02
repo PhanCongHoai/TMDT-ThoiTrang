@@ -5,11 +5,13 @@ class ReviewController {
   static async getProductReviews(req, res, next) {
     try {
       const { id } = req.params;
-      const data = await ReviewRepository.findByProductId(id);
+      const { page, limit, rating, hasImage } = req.query;
+      const data = await ReviewRepository.findByProductId(id, { page, limit, rating, hasImage });
       return res.json({
         status: 'success',
         summary: data.summary,
-        reviews: data.reviews
+        reviews: data.reviews,
+        pagination: data.pagination
       });
     } catch (err) {
       next(err);
@@ -66,9 +68,11 @@ class ReviewController {
 
   static async getAdminReviews(req, res, next) {
     try {
-      const reviews = await ReviewRepository.findAllForAdmin();
-      return ApiResponse.success(res, reviews, 'Lấy danh sách đánh giá thành công', 200, {
-        total: reviews.length
+      const { page, limit } = req.query;
+      const result = await ReviewRepository.findAllForAdmin({ page, limit });
+      return ApiResponse.success(res, result.items, 'Lấy danh sách đánh giá thành công', 200, {
+        total: result.pagination.total,
+        pagination: result.pagination
       });
     } catch (err) {
       next(err);

@@ -1,11 +1,11 @@
 const { createHmac, randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const nodemailer = require('nodemailer');
 const { query } = require('../../config/db');
 const { JWT_SECRET } = require('../../config/env');
 const ApiResponse = require('../../utils/response');
 const logger = require('../../utils/logger');
+const { createSmtpTransport, escapeHtml } = require('../../utils/mailer');
 
 const purpose = 'password-reset';
 const EMAIL_COOLDOWN_MS = 60 * 1000;
@@ -20,12 +20,6 @@ function signingKey(passwordHash) {
 function passwordFingerprint(passwordHash) {
   if (!passwordHash) return '';
   return createHmac('sha256', JWT_SECRET).update(`session:${passwordHash}`).digest('hex').slice(0, 16);
-}
-
-function escapeHtml(text) {
-  return String(text || '').replace(/[&<>"']/g, ch => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
-  ));
 }
 
 function isEmailCoolingDown(email) {
@@ -93,8 +87,9 @@ function buildResetEmail({ resetUrl, userName }) {
 }
 
 function mailSettings() {
-  const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, PASSWORD_RESET_URL } = process.env;
-  if (!SMTP_HOST || !SMTP_FROM || !PASSWORD_RESET_URL || Boolean(SMTP_USER) !== Boolean(SMTP_PASSWORD)) return null;
+  const { PASSWORD_RESET_URL } = process.env;
+  const smtp = createSmtpTransport();
+  if (!smtp || !PASSWORD_RESET_URL) return null;
   let url;
   try {
     url = new URL(PASSWORD_RESET_URL);
@@ -103,19 +98,10 @@ function mailSettings() {
   }
   const localHosts = ['localhost', '127.0.0.1', '[::1]'];
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localHosts.includes(url.hostname))) return null;
-  const secure = SMTP_SECURE === 'true';
   return {
-    from: SMTP_FROM,
+    from: smtp.from,
     url,
-    transport: nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: Number(SMTP_PORT || (secure ? 465 : 587)),
-      secure,
-      requireTLS: !secure && !localHosts.includes(SMTP_HOST),
-      auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
-      connectionTimeout: 8000,
-      socketTimeout: 12000
-    })
+    transport: smtp.transport
   };
 }
 

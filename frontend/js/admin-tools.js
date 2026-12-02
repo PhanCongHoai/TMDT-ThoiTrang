@@ -27,10 +27,20 @@
     if (!Array.isArray(result.data)) throw new Error('Dữ liệu danh sách từ API không đúng định dạng.');
     return result;
   }
-  async function loadProductsData() {
-    const [products, inventory]=await Promise.allSettled([getAdminArray('/api/v1/admin/products'),getAdminArray('/api/v1/admin/products/inventory')]);
-    if (products.status === 'rejected') throw products.reason;
-    return { result:products.value, inventoryResult:inventory.status === 'fulfilled' ? inventory.value : {status:'error',message:inventory.reason.message} };
+  async function loadProductsData({ page = 1, limit = 10, search = '' } = {}) {
+    const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)), limit: String(Math.max(1, Number(limit) || 10)) });
+    if (search && String(search).trim()) params.set('search', String(search).trim());
+    const result = await getAdminArray(`/api/v1/admin/products?${params.toString()}`);
+    const ids = result.data.map(p => Number(p.id)).filter(id => Number.isInteger(id) && id > 0);
+    let inventoryResult = { status: 'success', data: [] };
+    if (ids.length > 0) {
+      try {
+        inventoryResult = await getAdminArray(`/api/v1/admin/products/inventory?productIds=${ids.join(',')}`);
+      } catch (err) {
+        inventoryResult = { status: 'error', message: err.message };
+      }
+    }
+    return { result, inventoryResult };
   }
   function productLoadError(error, tbody) {
     tbody.innerHTML=`<tr><td colspan="8" class="admin-product-load-error"><strong>Không tải được danh sách sản phẩm</strong><p>${esc(error.message || 'Vui lòng thử tải lại dữ liệu.')}</p><button type="button" class="btn-primary-luxury" id="retry-admin-products">Thử lại</button></td></tr>`;
@@ -63,9 +73,16 @@
     if(trigger)trigger.disabled=true;
     let removeBusyGuard=()=>{};
     try {
-      const products=(await getAdminArray('/api/v1/admin/products')).data;
-      if(!products.length){await Commerce.notify('Chưa có sản phẩm để điều chỉnh tồn kho. Vui lòng thêm sản phẩm trước.');return;}
+      const firstPage = await getAdminArray('/api/v1/admin/products?page=1&limit=10');
+      const products = firstPage.data;
+      if(!products.length && (!firstPage.pagination || firstPage.pagination.total === 0)){await Commerce.notify('Chưa có sản phẩm để điều chỉnh tồn kho. Vui lòng thêm sản phẩm trước.');return;}
       const result=await Commerce.dialog('Điều chỉnh tồn kho', `<div class="inventory-adjust-grid">
+        <div class="inventory-full-row" style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+          <input type="search" id="stock-prod-search" placeholder="Tìm sản phẩm (tải 10 SP/lần)..." style="flex:1;min-width:180px;">
+          <button type="button" class="admin-action-btn" id="stock-prod-prev" disabled>← Trước</button>
+          <span id="stock-prod-page-info" style="font-size:0.78rem;color:var(--text-muted);">Trang 1</span>
+          <button type="button" class="admin-action-btn" id="stock-prod-next" ${(firstPage.pagination?.totalPages || 1) <= 1 ? 'disabled' : ''}>Sau →</button>
+        </div>
         <label class="inventory-full-row">Sản phẩm<select name="productId" required><option value="">Chọn sản phẩm</option>${products.map(p=>`<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}</select></label>
         <label>Kích thước<input name="size" list="stock-size-options" required maxlength="20" placeholder="Chọn hoặc nhập kích thước" disabled><datalist id="stock-size-options"></datalist></label>
         <label>Màu sắc<input name="color" list="stock-color-options" required maxlength="100" placeholder="Chọn hoặc nhập màu sắc" disabled><datalist id="stock-color-options"></datalist></label>
@@ -80,6 +97,37 @@
         const overlay=form.closest('.commerce-overlay');overlay.id='admin-stock-modal';
         const errorNode=form.querySelector('#stock-adjust-error');
         let variants=[],loadedProductId=null,loading=false,busy=false,version=0,requestId=crypto.randomUUID();
+        let prodListPage = 1, prodListTotalPages = firstPage.pagination?.totalPages || 1, prodSearchTimer = null;
+        const prodSearchInput = form.querySelector('#stock-prod-search');
+        const prodPrevBtn = form.querySelector('#stock-prod-prev');
+        const prodNextBtn = form.querySelector('#stock-prod-next');
+        const prodPageInfo = form.querySelector('#stock-prod-page-info');
+        const refreshProductOptions = async (nextPage = 1) => {
+          prodListPage = Math.max(1, nextPage);
+          const q = new URLSearchParams({ page: String(prodListPage), limit: '10' });
+          if (prodSearchInput?.value.trim()) q.set('search', prodSearchInput.value.trim());
+          try {
+            const res = await getAdminArray(`/api/v1/admin/products?${q.toString()}`);
+            if (!form.isConnected) return;
+            const pg = res.pagination || { page: prodListPage, totalPages: 1 };
+            prodListTotalPages = pg.totalPages || 1;
+            fields.productId.innerHTML = `<option value="">Chọn sản phẩm</option>${res.data.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
+            if (prodPageInfo) prodPageInfo.textContent = `Trang ${pg.page}/${prodListTotalPages}`;
+            if (prodPrevBtn) prodPrevBtn.disabled = pg.page <= 1;
+            if (prodNextBtn) prodNextBtn.disabled = pg.page >= prodListTotalPages;
+            requestId = crypto.randomUUID();
+            void loadVariants();
+          } catch (err) {
+            errorNode.textContent = err.message;
+          }
+        };
+        if (prodPageInfo) prodPageInfo.textContent = `Trang 1/${prodListTotalPages}`;
+        prodPrevBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage - 1));
+        prodNextBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage + 1));
+        prodSearchInput?.addEventListener('input', () => {
+          clearTimeout(prodSearchTimer);
+          prodSearchTimer = setTimeout(() => void refreshProductOptions(1), 250);
+        });
         const normalize=value=>String(value||'').trim().normalize('NFC').toLowerCase();
         const state=()=>{
           const variant=variants.find(v=>normalize(v.size)===normalize(fields.size.value)&&normalize(v.color)===normalize(fields.color.value));
@@ -728,12 +776,17 @@
       const user = await Commerce.request(`/api/v1/users/profile?userId=${Number(id)}`);
       if (requestId !== customerRequest) return;
       const orders = user.orders || [];
+      const membershipHistory = user.membershipHistory || [];
+      const statusHistory = user.statusHistory || [];
+      const isActive = user.is_active !== false && user.is_active !== 0;
       const fields = values => `<dl class="admin-detail-fields">${values.map(([name,value]) => `<dt>${esc(name)}</dt><dd>${text(value)}</dd>`).join('')}</dl>`;
       document.querySelector('#admin-customer-modal .commerce-close')?.click();
       void Commerce.dialog(`Hồ sơ khách hàng #${Number(user.id)}`, `<div class="customer-detail-grid">
-        <section><h3>Thông tin cá nhân</h3>${fields([['Họ và tên',user.full_name],['Email',user.email],['Số điện thoại',user.phone],['Địa chỉ hồ sơ',user.address],['Vai trò',user.role_name],['Ngày tham gia',date(user.created_at)]])}</section>
-        <section><h3>Hội viên & mua hàng</h3>${fields([['Hạng VIP',user.vip_tier],['Điểm VIP',user.vip_points],['Chi tiêu theo hồ sơ',money(user.total_spent)],['Tổng số đơn',orders.length],['Đơn đã hủy',orders.filter(o=>o.status==='CANCELLED').length]])}</section></div>
-        <section class="customer-order-history"><h3>Lịch sử đơn hàng (${orders.length})</h3>${orders.length ? orders.map(order => `<details><summary><strong>${esc(order.order_code)}</strong> · ${esc(status(order.status))} · ${money(order.total_amount)}</summary><dl class="admin-detail-fields"><dt>Ngày đặt</dt><dd>${esc(date(order.created_at))}</dd><dt>Số điện thoại nhận</dt><dd>${text(order.phone_number)}</dd><dt>Địa chỉ nhận</dt><dd>${text(order.shipping_address)}</dd><dt>Thanh toán</dt><dd>${text(order.payment_method)} / ${text(order.payment_status)}</dd></dl></details>`).join('') : '<p>Chưa có đơn hàng.</p>'}</section>`, '', form => {
+        <section><h3>Thông tin cá nhân</h3>${fields([['Họ và tên',user.full_name],['Email',user.email],['Số điện thoại',user.phone],['Địa chỉ hồ sơ',user.address],['Vai trò',user.role_name],['Trạng thái', isActive ? 'Đang hoạt động' : `Đã khóa (${user.locked_reason || 'Không rõ lý do'})`],['Ngày tham gia',date(user.created_at)]])}</section>
+        <section><h3>Hội viên & mua hàng</h3>${fields([['Hạng VIP',user.vip_tier],['Hạng sàn cố định',user.vip_tier_floor || 'Không'],['Điểm VIP',user.vip_points],['Chi tiêu theo hồ sơ',money(user.total_spent)],['Tổng số đơn',orders.length],['Đơn đã hủy',orders.filter(o=>o.status==='CANCELLED').length]])}</section></div>
+        <section class="customer-order-history"><h3>Lịch sử đơn hàng (${orders.length})</h3>${orders.length ? orders.map(order => `<details><summary><strong>${esc(order.order_code)}</strong> · ${esc(status(order.status))} · ${money(order.total_amount)}</summary><dl class="admin-detail-fields"><dt>Ngày đặt</dt><dd>${esc(date(order.created_at))}</dd><dt>Số điện thoại nhận</dt><dd>${text(order.phone_number)}</dd><dt>Địa chỉ nhận</dt><dd>${text(order.shipping_address)}</dd><dt>Thanh toán</dt><dd>${text(order.payment_method)} / ${text(order.payment_status)}</dd></dl></details>`).join('') : '<p>Chưa có đơn hàng.</p>'}</section>
+        <section class="customer-order-history"><h3>Lịch sử điều chỉnh hạng (${membershipHistory.length})</h3>${membershipHistory.length ? membershipHistory.map(m => `<details><summary><strong>${esc(m.from_tier)} → ${esc(m.to_tier)}</strong> · ${esc(date(m.changed_at))}</summary><dl class="admin-detail-fields"><dt>Người chỉnh</dt><dd>${text(m.updated_by_name)}</dd><dt>Lý do</dt><dd>${text(m.reason)}</dd></dl></details>`).join('') : '<p>Chưa có điều chỉnh hạng.</p>'}</section>
+        <section class="customer-order-history"><h3>Lịch sử khóa / mở khóa (${statusHistory.length})</h3>${statusHistory.length ? statusHistory.map(s => `<details><summary><strong>${esc(s.action === 'LOCKED' ? 'Khóa tài khoản' : 'Mở khóa tài khoản')}</strong> · ${esc(date(s.acted_at))}</summary><dl class="admin-detail-fields"><dt>Người thực hiện</dt><dd>${text(s.acted_by_name)}</dd><dt>Lý do</dt><dd>${text(s.reason)}</dd><dt>Gửi Gmail</dt><dd>${s.email_sent ? 'Đã gửi thành công' : 'Chưa gửi'}</dd></dl></details>`).join('') : '<p>Chưa có lịch sử khóa/mở khóa.</p>'}</section>`, '', form => {
           const overlay = form.closest('.commerce-overlay'); overlay.id='admin-customer-modal';
           overlay.querySelector('.commerce-dialog').classList.add('admin-wide-dialog');
         });

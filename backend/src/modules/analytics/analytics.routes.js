@@ -3,6 +3,7 @@ const router = express.Router();
 const { verifyToken, requireAdmin } = require('../../middlewares/auth.middleware');
 const ApiResponse = require('../../utils/response');
 const AnalyticsService = require('./analytics.service');
+const { analyticsBus } = require('./analytics.events');
 
 // Bảo vệ toàn bộ endpoint phân tích & AI bằng verifyToken + requireAdmin
 router.use(verifyToken, requireAdmin);
@@ -12,8 +13,10 @@ router.use(verifyToken, requireAdmin);
 // ====================================================================
 router.get('/analytics/overview', async (req, res, next) => {
   try {
-    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-    const data = await AnalyticsService.getBehaviorOverview(days);
+    const data = await AnalyticsService.getBehaviorOverview({
+      range: req.query.range,
+      days: req.query.days
+    });
     return ApiResponse.success(res, data, 'Lấy tổng quan hành vi khách hàng thành công');
   } catch (err) {
     next(err);
@@ -22,8 +25,10 @@ router.get('/analytics/overview', async (req, res, next) => {
 
 router.get('/analytics/conversion-funnel', async (req, res, next) => {
   try {
-    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-    const data = await AnalyticsService.getConversionFunnel(days);
+    const data = await AnalyticsService.getConversionFunnel({
+      range: req.query.range,
+      days: req.query.days
+    });
     return ApiResponse.success(res, data, 'Lấy phễu chuyển đổi thành công');
   } catch (err) {
     next(err);
@@ -32,8 +37,10 @@ router.get('/analytics/conversion-funnel', async (req, res, next) => {
 
 router.get('/analytics/search', async (req, res, next) => {
   try {
-    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-    const data = await AnalyticsService.getSearchAnalytics(days);
+    const data = await AnalyticsService.getSearchAnalytics({
+      range: req.query.range,
+      days: req.query.days
+    });
     return ApiResponse.success(res, data, 'Lấy thống kê tìm kiếm thành công');
   } catch (err) {
     next(err);
@@ -42,9 +49,64 @@ router.get('/analytics/search', async (req, res, next) => {
 
 router.get('/analytics/top-products', async (req, res, next) => {
   try {
-    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-    const data = await AnalyticsService.getTopBehaviorProducts(days);
-    return ApiResponse.success(res, data, 'Lấy top sản phẩm tương tác thành công');
+    const result = await AnalyticsService.getTopBehaviorProducts({
+      range: req.query.range,
+      days: req.query.days,
+      page: req.query.page,
+      limit: req.query.limit
+    });
+    return ApiResponse.success(res, result.items, 'Lấy top sản phẩm tương tác thành công', 200, {
+      pagination: result.pagination
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/analytics/realtime', async (req, res, next) => {
+  try {
+    const data = await AnalyticsService.getRealtimeSnapshot();
+    return ApiResponse.success(res, data, 'Lấy dữ liệu hành vi thời gian thực thành công');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/analytics/realtime/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: new Date().toISOString() })}\n\n`);
+
+  const onEvent = (payload) => {
+    try {
+      res.write(`event: behavior\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch {
+      // Ignore broken client stream
+    }
+  };
+
+  analyticsBus.on('behavior_event', onEvent);
+  const keepAlive = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(keepAlive);
+    }
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    analyticsBus.off('behavior_event', onEvent);
+  });
+});
+
+router.post('/analytics/aggregate', async (req, res, next) => {
+  try {
+    const result = await AnalyticsService.runDailyAggregation(req.body?.date || null);
+    return ApiResponse.success(res, result, 'Đã tổng hợp dữ liệu hành vi trong ngày thành công');
   } catch (err) {
     next(err);
   }
@@ -87,7 +149,10 @@ router.get('/analytics/customer/:id', async (req, res, next) => {
 router.get('/ai/forecast', async (req, res, next) => {
   try {
     const days = Number(req.query.days) || 7;
-    const data = await AnalyticsService.getCachedForecasts(days);
+    const data = await AnalyticsService.getCachedForecasts(days, {
+      page: req.query.page,
+      limit: req.query.limit
+    });
     return ApiResponse.success(res, data, 'Lấy dữ liệu dự báo nhu cầu thành công');
   } catch (err) {
     next(err);
@@ -97,8 +162,11 @@ router.get('/ai/forecast', async (req, res, next) => {
 router.get('/ai/top-predicted-products', async (req, res, next) => {
   try {
     const days = Number(req.query.days) || 7;
-    const data = await AnalyticsService.getCachedForecasts(days);
-    return ApiResponse.success(res, { ...data, items: data.items.slice(0, 20) }, 'Lấy top sản phẩm dự báo bán chạy thành công');
+    const data = await AnalyticsService.getCachedForecasts(days, {
+      page: req.query.page,
+      limit: req.query.limit || 10
+    });
+    return ApiResponse.success(res, data, 'Lấy top sản phẩm dự báo bán chạy thành công');
   } catch (err) {
     next(err);
   }
@@ -117,9 +185,15 @@ router.get('/ai/product/:id/forecast', async (req, res, next) => {
 
 router.get('/ai/low-stock-risk', async (req, res, next) => {
   try {
-    const data = await AnalyticsService.getCachedForecasts(7);
-    const risky = data.items.filter(item => item.low_stock_risk);
-    return ApiResponse.success(res, risky, 'Lấy danh sách sản phẩm có nguy cơ thiếu hàng thành công');
+    const data = await AnalyticsService.getCachedForecasts(7, {
+      page: req.query.page,
+      limit: req.query.limit || 10,
+      lowStockOnly: true
+    });
+    return ApiResponse.success(res, data.items, 'Lấy danh sách sản phẩm có nguy cơ thiếu hàng thành công', 200, {
+      total: data.pagination.total,
+      pagination: data.pagination
+    });
   } catch (err) {
     next(err);
   }

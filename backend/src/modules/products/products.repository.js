@@ -1,6 +1,7 @@
 const { query, sql, poolPromise } = require('../../config/db');
 const { productBadgeJoin } = require('./product-badges');
 const { generateSlug } = require('../../utils/slug');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const sizeGroupSql = `CASE
   WHEN c.slug = 'giay-phu-kien' AND TRY_CONVERT(int, v.size) BETWEEN 30 AND 55 THEN 'shoe'
   WHEN c.slug IN ('vest-blazer', 'vay-dam', 'ao-khoac') THEN 'apparel'
@@ -35,8 +36,70 @@ class ProductRepository {
     return Number(result.recordset[0].max_price || 0);
   }
 
-  static async findAll({ category, search, tag, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort, includeOutOfStock = false } = {}) {
-    let sqlQuery = `
+  static _buildFindAllParts({ category, search, tag, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort, includeOutOfStock = false } = {}) {
+    let fromAndWhere = `
+      FROM products p
+      ${productBadgeJoin}
+      OUTER APPLY (SELECT SUM(pv.stock_quantity) AS stock_quantity FROM product_variants pv WHERE pv.product_id=p.id) stock
+      LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN (
+        SELECT product_id, image_url, ROW_NUMBER() OVER(PARTITION BY product_id ORDER BY is_thumbnail DESC, id ASC) AS rn
+        FROM product_images
+      ) img ON p.id = img.product_id AND img.rn = 1
+      LEFT JOIN product_reviews r ON p.id = r.product_id
+      WHERE p.is_active = 1
+        AND COALESCE(c.is_active, 1) = 1
+    `;
+
+    const params = {};
+    if (!includeOutOfStock) fromAndWhere += ' AND COALESCE(stock.stock_quantity, 0) > 0';
+    if (category && category !== 'all') {
+      fromAndWhere += ` AND c.slug = @category`;
+      params.category = category;
+    }
+    if (search) {
+      fromAndWhere += ` AND (p.name LIKE @search OR p.description LIKE @search)`;
+      params.search = `%${search}%`;
+    }
+    if (size || color) {
+      fromAndWhere += `
+        AND EXISTS (
+          SELECT 1 FROM product_variants v
+          WHERE v.product_id = p.id AND v.stock_quantity > 0
+          ${size ? 'AND v.size = @size' : ''}
+          ${size && sizeGroup ? `AND (${sizeGroupSql}) = @sizeGroup` : ''}
+          ${color ? 'AND (v.color = @color OR v.color LIKE @colorPattern)' : ''}
+        )
+      `;
+      if (size) params.size = size;
+      if (size && sizeGroup) params.sizeGroup = sizeGroup;
+      if (color) {
+        params.color = color;
+        params.colorPattern = `%${color}%`;
+      }
+    }
+    if (material) {
+      fromAndWhere += ` AND p.material LIKE @material`;
+      params.material = `%${material}%`;
+    }
+    if (fit) {
+      fromAndWhere += ` AND p.fit LIKE @fit`;
+      params.fit = `%${fit}%`;
+    }
+    if (minPrice !== undefined && minPrice !== '') {
+      fromAndWhere += ` AND p.base_price >= @minPrice`;
+      params.minPrice = Number(minPrice);
+    }
+    if (maxPrice !== undefined && maxPrice !== '') {
+      fromAndWhere += ` AND p.base_price <= @maxPrice`;
+      params.maxPrice = Number(maxPrice);
+    }
+    if (tag) {
+      fromAndWhere += ` AND badge.tag = @tag`;
+      params.tag = tag;
+    }
+
+    const selectColumns = `
       SELECT 
         p.id, 
         p.name, 
@@ -56,86 +119,49 @@ class ProductRepository {
         COALESCE(img.image_url, 'assets/card_1.jpg') AS img,
         COALESCE(AVG(CAST(r.rating AS FLOAT)), 5.0) AS rating,
         COUNT(r.id) AS reviewCount
-      FROM products p
-      ${productBadgeJoin}
-      OUTER APPLY (SELECT SUM(pv.stock_quantity) AS stock_quantity FROM product_variants pv WHERE pv.product_id=p.id) stock
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN (
-        SELECT product_id, image_url, ROW_NUMBER() OVER(PARTITION BY product_id ORDER BY is_thumbnail DESC, id ASC) AS rn
-        FROM product_images
-      ) img ON p.id = img.product_id AND img.rn = 1
-      LEFT JOIN product_reviews r ON p.id = r.product_id
-      WHERE p.is_active = 1
-        AND COALESCE(c.is_active, 1) = 1
     `;
 
-    const params = {};
-    if (!includeOutOfStock) sqlQuery += ' AND COALESCE(stock.stock_quantity, 0) > 0';
-    if (category && category !== 'all') {
-      sqlQuery += ` AND c.slug = @category`;
-      params.category = category;
-    }
-    if (search) {
-      sqlQuery += ` AND (p.name LIKE @search OR p.description LIKE @search)`;
-      params.search = `%${search}%`;
-    }
-    if (size || color) {
-      sqlQuery += `
-        AND EXISTS (
-          SELECT 1 FROM product_variants v
-          WHERE v.product_id = p.id AND v.stock_quantity > 0
-          ${size ? 'AND v.size = @size' : ''}
-          ${size && sizeGroup ? `AND (${sizeGroupSql}) = @sizeGroup` : ''}
-          ${color ? 'AND (v.color = @color OR v.color LIKE @colorPattern)' : ''}
-        )
-      `;
-      if (size) params.size = size;
-      if (size && sizeGroup) params.sizeGroup = sizeGroup;
-      if (color) {
-        params.color = color;
-        params.colorPattern = `%${color}%`;
-      }
-    }
-    if (material) {
-      sqlQuery += ` AND p.material LIKE @material`;
-      params.material = `%${material}%`;
-    }
-    if (fit) {
-      sqlQuery += ` AND p.fit LIKE @fit`;
-      params.fit = `%${fit}%`;
-    }
-    if (minPrice !== undefined && minPrice !== '') {
-      sqlQuery += ` AND p.base_price >= @minPrice`;
-      params.minPrice = Number(minPrice);
-    }
-    if (maxPrice !== undefined && maxPrice !== '') {
-      sqlQuery += ` AND p.base_price <= @maxPrice`;
-      params.maxPrice = Number(maxPrice);
-    }
-    if (tag) {
-      sqlQuery += ` AND badge.tag = @tag`;
-      params.tag = tag;
-    }
-
-    sqlQuery += `
+    const groupBy = `
       GROUP BY 
         p.id, p.name, p.slug, p.description, p.base_price, badge.tag,
         p.material, p.fit, p.lining, p.hardware, p.origin, 
         c.name, p.category_id, c.slug, img.image_url, stock.stock_quantity
     `;
 
+    let orderBy = ` ORDER BY p.id ASC`;
     if (sort === 'price-asc') {
-      sqlQuery += ` ORDER BY p.base_price ASC`;
+      orderBy = ` ORDER BY p.base_price ASC, p.id ASC`;
     } else if (sort === 'price-desc') {
-      sqlQuery += ` ORDER BY p.base_price DESC`;
+      orderBy = ` ORDER BY p.base_price DESC, p.id ASC`;
     } else if (sort === 'newest') {
-      sqlQuery += ` ORDER BY p.id DESC`;
-    } else {
-      sqlQuery += ` ORDER BY p.id ASC`;
+      orderBy = ` ORDER BY p.id DESC`;
     }
 
-    const result = await query(sqlQuery, params);
+    return { selectColumns, fromAndWhere, groupBy, orderBy, params };
+  }
+
+  static async findAll(filters = {}) {
+    const { selectColumns, fromAndWhere, groupBy, orderBy, params } = this._buildFindAllParts(filters);
+    const result = await query(`${selectColumns} ${fromAndWhere} ${groupBy} ${orderBy}`, params);
     return result.recordset;
+  }
+
+  static async findPaginated(filters = {}) {
+    const { page, limit, offset } = parsePagination(filters, 10, 100);
+    const { selectColumns, fromAndWhere, groupBy, orderBy, params } = this._buildFindAllParts(filters);
+
+    const countRes = await query(`SELECT COUNT(DISTINCT p.id) AS total ${fromAndWhere}`, params);
+    const total = Number(countRes.recordset[0]?.total || 0);
+
+    const dataRes = await query(
+      `${selectColumns} ${fromAndWhere} ${groupBy} ${orderBy} OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+      { ...params, offset, limit }
+    );
+
+    return {
+      items: dataRes.recordset,
+      pagination: buildPaginationMeta(total, page, limit)
+    };
   }
 
   static async findById(id) {
@@ -308,6 +334,77 @@ class ProductRepository {
       ORDER BY p.id
     `);
     return result.recordset;
+  }
+
+  static async getInventoryByProductIds(productIds = []) {
+    const cleanIds = [...new Set((productIds || []).map(Number).filter(id => Number.isInteger(id) && id > 0 && id <= 2147483647))].slice(0, 100);
+    if (!cleanIds.length) return [];
+    const params = {};
+    const placeholders = cleanIds.map((id, i) => {
+      params[`pid${i}`] = id;
+      return `@pid${i}`;
+    }).join(',');
+    const result = await query(`
+      WITH Stock AS (
+        SELECT product_id, SUM(stock_quantity) AS remaining_quantity
+        FROM product_variants
+        WHERE product_id IN (${placeholders})
+        GROUP BY product_id
+      ), Allocated AS (
+        SELECT pv.product_id, SUM(oi.quantity) AS allocated_quantity
+        FROM order_items oi
+        JOIN product_variants pv ON pv.id = oi.variant_id
+        JOIN orders o ON o.id = oi.order_id
+        WHERE pv.product_id IN (${placeholders})
+          AND o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
+        GROUP BY pv.product_id
+      )
+      SELECT p.id AS product_id, p.name AS product_name, COALESCE(s.remaining_quantity, 0) AS remaining_quantity,
+        COALESCE(a.allocated_quantity, 0) AS allocated_quantity,
+        COALESCE(s.remaining_quantity, 0) + COALESCE(a.allocated_quantity, 0) AS total_quantity
+      FROM products p LEFT JOIN Stock s ON s.product_id=p.id LEFT JOIN Allocated a ON a.product_id=p.id
+      WHERE p.is_active=1 AND p.id IN (${placeholders})
+      ORDER BY p.id
+    `, params);
+    return result.recordset;
+  }
+
+  static async getInventoryPaginated({ page = 1, limit = 10, search = '' } = {}) {
+    const pg = parsePagination({ page, limit }, 10, 100);
+    const params = { offset: pg.offset, limit: pg.limit };
+    let searchWhere = '';
+    if (search && String(search).trim()) {
+      searchWhere = ' AND p.name LIKE @search';
+      params.search = `%${String(search).trim()}%`;
+    }
+
+    const countRes = await query(`SELECT COUNT(*) AS total FROM products p WHERE p.is_active = 1${searchWhere}`, params);
+    const total = Number(countRes.recordset[0]?.total || 0);
+
+    const dataRes = await query(`
+      WITH Stock AS (
+        SELECT product_id, SUM(stock_quantity) AS remaining_quantity FROM product_variants GROUP BY product_id
+      ), Allocated AS (
+        SELECT pv.product_id, SUM(oi.quantity) AS allocated_quantity
+        FROM order_items oi
+        JOIN product_variants pv ON pv.id = oi.variant_id
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
+        GROUP BY pv.product_id
+      )
+      SELECT p.id AS product_id, p.name AS product_name, COALESCE(s.remaining_quantity, 0) AS remaining_quantity,
+        COALESCE(a.allocated_quantity, 0) AS allocated_quantity,
+        COALESCE(s.remaining_quantity, 0) + COALESCE(a.allocated_quantity, 0) AS total_quantity
+      FROM products p LEFT JOIN Stock s ON s.product_id=p.id LEFT JOIN Allocated a ON a.product_id=p.id
+      WHERE p.is_active=1${searchWhere}
+      ORDER BY p.id
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+    `, params);
+
+    return {
+      items: dataRes.recordset,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
+    };
   }
 
   static async softDelete(id) {

@@ -4,11 +4,44 @@ const { query } = require('../../config/db');
 const { verifyToken } = require('../../middlewares/auth.middleware');
 const ApiResponse = require('../../utils/response');
 const { productBadgeJoin } = require('../products/product-badges');
+const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
-// GET Wishlist
+// GET Wishlist (paginated 10 items per page)
 router.get('/', verifyToken, async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const pg = parsePagination(req.query, 10, 100);
+    const { category, sort } = req.query;
+    const whereClauses = ['w.user_id = @userId'];
+    const params = { userId, offset: pg.offset, limit: pg.limit };
+
+    if (category && category !== 'all') {
+      whereClauses.push('c.slug = @category');
+      params.category = String(category).trim();
+    }
+    const whereSql = whereClauses.join(' AND ');
+
+    let orderBy = 'ORDER BY w.created_at DESC, w.id DESC';
+    if (sort === 'price-asc') orderBy = 'ORDER BY p.base_price ASC, w.id DESC';
+    else if (sort === 'price-desc') orderBy = 'ORDER BY p.base_price DESC, w.id DESC';
+
+    const countRes = await query(`
+      SELECT COUNT(*) AS total
+      FROM wishlists w
+      JOIN products p ON w.product_id = p.id AND p.is_active = 1
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE ${whereSql}
+    `, params);
+    const total = Number(countRes.recordset[0]?.total || 0);
+
+    const allIdsRes = await query(`
+      SELECT w.product_id
+      FROM wishlists w
+      JOIN products p ON w.product_id = p.id AND p.is_active = 1
+      WHERE w.user_id = @userId
+      ORDER BY w.created_at DESC, w.id DESC
+    `, { userId });
+
     const result = await query(`
       SELECT w.id AS wishlist_id, w.created_at AS added_at,
              p.id, p.name, p.slug, p.base_price AS price, badge.tag, p.material,
@@ -25,13 +58,18 @@ router.get('/', verifyToken, async (req, res, next) => {
         FROM product_images
       ) img ON p.id = img.product_id AND img.rn = 1
       LEFT JOIN product_reviews r ON p.id = r.product_id
-      WHERE w.user_id = @userId
+      WHERE ${whereSql}
       GROUP BY w.id, w.created_at, p.id, p.name, p.slug, p.base_price, badge.tag, p.material, c.name, c.slug, img.image_url
-      ORDER BY w.created_at DESC
-    `, { userId });
+      ${orderBy}
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+    `, params);
 
+    const allIds = allIdsRes.recordset.map(r => Number(r.product_id));
     return ApiResponse.success(res, result.recordset, 'Lấy danh sách yêu thích thành công', 200, {
-      total: result.recordset.length
+      total,
+      totalAll: allIds.length,
+      allIds,
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
     });
   } catch (err) {
     next(err);

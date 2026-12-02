@@ -6,11 +6,11 @@ const { passwordFingerprint } = require('../modules/auth/password-reset');
 
 async function activeUser(decoded) {
   const result = await query(
-    'SELECT u.password_hash, r.role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = @id',
+    'SELECT u.password_hash, COALESCE(u.is_active, 1) AS is_active, r.role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = @id',
     { id: Number(decoded.id) }
   );
   const row = result.recordset[0];
-  if (!row) return null;
+  if (!row || !row.is_active) return null;
   if (decoded.pwv && decoded.pwv !== passwordFingerprint(row.password_hash)) return null;
   return { ...decoded, role: row.role_name || 'CUSTOMER' };
 }
