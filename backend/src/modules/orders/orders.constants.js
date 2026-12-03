@@ -21,7 +21,6 @@ const PAYMENT_STATUS = Object.freeze({
 
 const PAYMENT_METHOD = Object.freeze({
   COD: 'COD',               // Thanh toán khi nhận hàng
-  VISA: 'VISA',             // Thẻ quốc tế Visa/Mastercard
   SEPAY_QR: 'SEPAY_QR'      // Chuyển khoản VietQR tự động qua SePay
 });
 
@@ -33,4 +32,3 @@ module.exports = {
   PAYMENT_METHOD,
   ORDER_HOLD_MINUTES
 };
-

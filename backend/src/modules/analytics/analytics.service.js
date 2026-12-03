@@ -1,28 +1,98 @@
 const { query } = require('../../config/db');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
-function resolveAnalyticsWindow({ range, days } = {}) {
+function parseDateBoundary(dateStr, isEnd = false) {
+  const clean = String(dateStr || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    const err = new Error('Định dạng ngày lọc không hợp lệ (cần YYYY-MM-DD).');
+    err.statusCode = 400;
+    throw err;
+  }
+  const iso = `${clean}T${isEnd ? '23:59:59.999' : '00:00:00.000'}+07:00`;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    const err = new Error('Ngày lọc không hợp lệ.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return parsed;
+}
+
+function resolveAnalyticsWindow({ range, days, from, to } = {}) {
+  if (from || to) {
+    const now = new Date();
+    const untilUtc = to ? parseDateBoundary(to, true) : now;
+    const sinceUtc = from
+      ? parseDateBoundary(from, false)
+      : new Date(untilUtc.getTime() - 30 * 24 * 3600 * 1000);
+    if (sinceUtc > untilUtc) {
+      const err = new Error('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const diffHours = (untilUtc.getTime() - sinceUtc.getTime()) / 3600000;
+    return {
+      range: 'custom',
+      label: `${from || '...'} → ${to || 'hôm nay'}`,
+      sinceUtc,
+      untilUtc,
+      granularity: diffHours <= 48 ? 'hour' : 'day'
+    };
+  }
+
+  const now = new Date();
   const cleanRange = String(range || '').toLowerCase();
   if (cleanRange === '15m') {
-    return { range: '15m', label: '15 phút qua', sinceUtc: new Date(Date.now() - 15 * 60 * 1000) };
+    return { range: '15m', label: '15 phút qua', sinceUtc: new Date(now.getTime() - 15 * 60 * 1000), untilUtc: now, granularity: 'hour' };
   }
   if (cleanRange === '1h') {
-    return { range: '1h', label: '1 giờ qua', sinceUtc: new Date(Date.now() - 60 * 60 * 1000) };
+    return { range: '1h', label: '1 giờ qua', sinceUtc: new Date(now.getTime() - 60 * 60 * 1000), untilUtc: now, granularity: 'hour' };
   }
   if (cleanRange === 'today') {
-    const vnNow = new Date(Date.now() + 7 * 3600 * 1000);
+    const vnNow = new Date(now.getTime() + 7 * 3600 * 1000);
     const vnDate = vnNow.toISOString().slice(0, 10);
-    return { range: 'today', label: 'Hôm nay', sinceUtc: new Date(`${vnDate}T00:00:00+07:00`) };
+    return { range: 'today', label: 'Hôm nay', sinceUtc: new Date(`${vnDate}T00:00:00+07:00`), untilUtc: now, granularity: 'hour' };
   }
   if (cleanRange === '7d') {
-    return { range: '7d', label: '7 ngày qua', sinceUtc: new Date(Date.now() - 7 * 24 * 3600 * 1000) };
+    return { range: '7d', label: '7 ngày qua', sinceUtc: new Date(now.getTime() - 7 * 24 * 3600 * 1000), untilUtc: now, granularity: 'day' };
   }
-  const numDays = Math.min(365, Math.max(1, Number(days) || 30));
+  if (cleanRange === '90d') {
+    return { range: '90d', label: '90 ngày qua', sinceUtc: new Date(now.getTime() - 90 * 24 * 3600 * 1000), untilUtc: now, granularity: 'day' };
+  }
+  const parsedRangeDays = /^(\d+)d$/.test(cleanRange) ? Number(RegExp.$1) : null;
+  const numDays = Math.min(365, Math.max(1, Number(days) || parsedRangeDays || 30));
   return {
     range: cleanRange || `${numDays}d`,
     label: `${numDays} ngày qua`,
-    sinceUtc: new Date(Date.now() - numDays * 24 * 3600 * 1000)
+    sinceUtc: new Date(now.getTime() - numDays * 24 * 3600 * 1000),
+    untilUtc: now,
+    granularity: numDays <= 2 ? 'hour' : 'day'
   };
+}
+
+function escapeCsvCell(value) {
+  const str = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str.trimStart()) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function normalizeCartSnapshot(rawJson) {
+  if (!rawJson) return { items: [], itemCount: 0, totalValue: 0 };
+  try {
+    const parsed = JSON.parse(rawJson);
+    const items = Array.isArray(parsed) ? parsed : [];
+    let itemCount = 0;
+    let totalValue = 0;
+    for (const item of items) {
+      const qty = Math.max(1, Number(item?.qty || item?.quantity || 1));
+      const price = Math.max(0, Number(item?.price || item?.unit_price || 0));
+      itemCount += qty;
+      totalValue += qty * price;
+    }
+    return { items, itemCount, totalValue };
+  } catch {
+    return { items: [], itemCount: 0, totalValue: 0 };
+  }
 }
 
 const REAL_EVENT_FILTER = (alias = 'ue') => `
@@ -267,90 +337,147 @@ class AnalyticsService {
     return { aggregated: true, date: targetDateStr || 'TODAY_VN' };
   }
 
-  static async getBehaviorOverview({ range, days } = {}) {
-    const win = resolveAnalyticsWindow({ range, days });
+  static async getBehaviorOverview({ range, days, from, to } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
     const evFilter = REAL_EVENT_FILTER('ue');
     const sessFilter = REAL_SESSION_FILTER('us');
 
-    const res = await query(`
-      SELECT
-        COUNT(*) AS total_events,
-        SUM(CASE WHEN ue.event_name = 'page_view' THEN 1 ELSE 0 END) AS total_page_views,
-        COUNT(DISTINCT ue.anonymous_id) AS unique_visitors,
-        SUM(CASE WHEN ue.event_name = 'product_view' THEN 1 ELSE 0 END) AS total_product_views,
-        SUM(CASE WHEN ue.event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS total_cart_adds,
-        SUM(CASE WHEN ue.event_name = 'checkout_start' THEN 1 ELSE 0 END) AS total_checkouts,
-        SUM(CASE WHEN ue.event_name = 'purchase' THEN 1 ELSE 0 END) AS purchase_events
-      FROM user_events ue
-      WHERE ue.event_timestamp >= @sinceUtc AND ${evFilter}
-    `, { sinceUtc: win.sinceUtc });
+    const [evRes, sessRes, ordRes, activeRes, exitRes, abandonedRes] = await Promise.all([
+      query(`
+        SELECT
+          COUNT(*) AS total_events,
+          SUM(CASE WHEN ue.event_name = 'page_view' THEN 1 ELSE 0 END) AS total_page_views,
+          COUNT(DISTINCT ue.anonymous_id) AS unique_visitors,
+          COUNT(DISTINCT CASE WHEN ue.event_name = 'add_to_cart' THEN ue.session_id END) AS sessions_with_cart,
+          COUNT(DISTINCT CASE WHEN ue.event_name = 'purchase' THEN ue.session_id END) AS sessions_with_purchase,
+          SUM(CASE WHEN ue.event_name = 'product_view' THEN 1 ELSE 0 END) AS total_product_views,
+          SUM(CASE WHEN ue.event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS total_cart_adds,
+          SUM(CASE WHEN ue.event_name = 'wishlist_add' THEN 1 ELSE 0 END) AS total_wishlist_adds,
+          SUM(CASE WHEN ue.event_name IN ('search', 'search_no_result') THEN 1 ELSE 0 END) AS total_searches,
+          SUM(CASE WHEN ue.event_name = 'checkout_start' THEN 1 ELSE 0 END) AS total_checkouts,
+          SUM(CASE WHEN ue.event_name = 'purchase' THEN 1 ELSE 0 END) AS purchase_events
+        FROM user_events ue
+        WHERE ue.event_timestamp >= @sinceUtc
+          AND ue.event_timestamp <= @untilUtc
+          AND ${evFilter}
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT
+          COUNT(*) AS total_sessions,
+          AVG(CAST(DATEDIFF(SECOND, us.started_at, us.last_activity_at) AS FLOAT)) AS avg_duration_sec,
+          COUNT(DISTINCT CASE WHEN prev_sess.cnt = 0 THEN us.anonymous_id END) AS new_visitors,
+          COUNT(DISTINCT CASE WHEN prev_sess.cnt > 0 THEN us.anonymous_id END) AS returning_visitors,
+          SUM(CASE WHEN COALESCE(ev_cnt.cnt, 0) <= 1 AND DATEDIFF(SECOND, us.started_at, us.last_activity_at) < 10 THEN 1 ELSE 0 END) AS bounced_sessions
+        FROM user_sessions us
+        CROSS APPLY (
+          SELECT COUNT(*) AS cnt FROM user_sessions old_s
+          WHERE old_s.anonymous_id = us.anonymous_id AND old_s.started_at < us.started_at
+        ) prev_sess
+        OUTER APPLY (
+          SELECT COUNT(*) AS cnt
+          FROM user_events ev_c
+          WHERE ev_c.session_id = us.session_id AND ev_c.event_name <> 'page_exit'
+        ) ev_cnt
+        WHERE us.started_at >= @sinceUtc
+          AND us.started_at <= @untilUtc
+          AND ${sessFilter}
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT COUNT(*) AS valid_orders
+        FROM orders o
+        WHERE o.status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
+          AND (o.payment_method = 'COD' OR o.payment_status = 'PAID')
+          AND o.created_at >= @sinceUtc
+          AND o.created_at <= @untilUtc
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT
+          COUNT(DISTINCT us.anonymous_id) AS active_visitors_5m,
+          (SELECT COUNT(*) FROM user_events ue2 WHERE ue2.event_timestamp >= DATEADD(MINUTE, -5, SYSUTCDATETIME()) AND ${REAL_EVENT_FILTER('ue2')}) AS events_5m
+        FROM user_sessions us
+        WHERE us.last_activity_at >= DATEADD(MINUTE, -5, SYSUTCDATETIME())
+          AND us.ended_at IS NULL
+          AND ${sessFilter}
+      `),
+      query(`
+        SELECT
+          AVG(TRY_CAST(CASE WHEN ISJSON(ue.event_properties) = 1 THEN JSON_VALUE(ue.event_properties, '$.max_scroll_pct') END AS FLOAT)) AS avg_scroll_pct
+        FROM user_events ue
+        WHERE ue.event_name = 'page_exit'
+          AND ue.event_timestamp >= @sinceUtc
+          AND ue.event_timestamp <= @untilUtc
+          AND ${evFilter}
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT id, cart_data_json
+        FROM abandoned_carts
+        WHERE status = N'PENDING'
+          AND COALESCE(anonymous_id, '') NOT LIKE 'anon-test-%'
+      `)
+    ]);
 
-    const sessRes = await query(`
-      SELECT
-        COUNT(*) AS total_sessions,
-        AVG(CAST(DATEDIFF(SECOND, us.started_at, us.last_activity_at) AS FLOAT)) AS avg_duration_sec,
-        COUNT(DISTINCT CASE WHEN prev_sess.cnt = 0 THEN us.anonymous_id END) AS new_visitors,
-        COUNT(DISTINCT CASE WHEN prev_sess.cnt > 0 THEN us.anonymous_id END) AS returning_visitors
-      FROM user_sessions us
-      CROSS APPLY (
-        SELECT COUNT(*) AS cnt FROM user_sessions old_s
-        WHERE old_s.anonymous_id = us.anonymous_id AND old_s.started_at < us.started_at
-      ) prev_sess
-      WHERE us.started_at >= @sinceUtc AND ${sessFilter}
-    `, { sinceUtc: win.sinceUtc });
-
-    const ordRes = await query(`
-      SELECT COUNT(*) AS valid_orders
-      FROM orders o
-      WHERE o.status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
-        AND (o.payment_method = 'COD' OR o.payment_status = 'PAID')
-        AND o.created_at >= @sinceUtc
-    `, { sinceUtc: win.sinceUtc });
-
-    const activeRes = await query(`
-      SELECT
-        COUNT(DISTINCT us.anonymous_id) AS active_visitors_5m,
-        (SELECT COUNT(*) FROM user_events ue2 WHERE ue2.event_timestamp >= DATEADD(MINUTE, -5, SYSUTCDATETIME()) AND ${REAL_EVENT_FILTER('ue2')}) AS events_5m
-      FROM user_sessions us
-      WHERE us.last_activity_at >= DATEADD(MINUTE, -5, SYSUTCDATETIME())
-        AND us.ended_at IS NULL
-        AND ${sessFilter}
-    `);
-
-    const ev = res.recordset[0] || {};
+    const ev = evRes.recordset[0] || {};
     const se = sessRes.recordset[0] || {};
     const act = activeRes.recordset[0] || {};
+    const ex = exitRes.recordset[0] || {};
     const validOrders = Number(ordRes.recordset[0]?.valid_orders || 0);
     const uniqueVisitors = Number(ev.unique_visitors || 0);
+    const totalSessions = Number(se.total_sessions || 0);
+    const totalPageViews = Number(ev.total_page_views || 0);
     const prodViews = Number(ev.total_product_views || 0);
     const cartAdds = Number(ev.total_cart_adds || 0);
+    const sessionsWithCart = Number(ev.sessions_with_cart || 0);
+    const sessionsWithPurchase = Number(ev.sessions_with_purchase || 0);
     const events5m = Number(act.events_5m || 0);
+
+    let openAbandonedCartsCount = 0;
+    let openAbandonedCartValue = 0;
+    for (const row of abandonedRes.recordset) {
+      const snap = normalizeCartSnapshot(row.cart_data_json);
+      if (snap.itemCount > 0) {
+        openAbandonedCartsCount++;
+        openAbandonedCartValue += snap.totalValue;
+      }
+    }
+
+    const cartAbandonmentRate = sessionsWithCart > 0
+      ? Number((Math.max(0, (sessionsWithCart - sessionsWithPurchase) / sessionsWithCart) * 100).toFixed(2))
+      : 0;
 
     return {
       range: win.range,
       rangeLabel: win.label,
       sinceUtc: win.sinceUtc.toISOString(),
+      untilUtc: win.untilUtc.toISOString(),
       totalEvents: Number(ev.total_events || 0),
-      totalPageViews: Number(ev.total_page_views || 0),
+      totalPageViews,
+      totalSessions,
       uniqueVisitors,
       newVisitors: Number(se.new_visitors || 0),
       returningVisitors: Number(se.returning_visitors || 0),
       totalProductViews: prodViews,
       totalCartAdds: cartAdds,
+      totalWishlistAdds: Number(ev.total_wishlist_adds || 0),
+      totalSearches: Number(ev.total_searches || 0),
       validOrders,
       activeVisitors5m: Number(act.active_visitors_5m || 0),
       eventsLast5Min: events5m,
       eventsPerMinute: Number((events5m / 5).toFixed(1)),
       addToCartRate: prodViews > 0 ? Number(((cartAdds / prodViews) * 100).toFixed(2)) : 0,
       purchaseConversionRate: uniqueVisitors > 0 ? Number(Math.min(100, (validOrders / uniqueVisitors) * 100).toFixed(2)) : 0,
-      cartAbandonmentRate: cartAdds > 0 ? Number((Math.max(0, (cartAdds - validOrders) / cartAdds) * 100).toFixed(2)) : 0,
+      cartAbandonmentRate,
+      openAbandonedCartsCount,
+      openAbandonedCartValue: Math.round(openAbandonedCartValue),
+      bounceRate: totalSessions > 0 ? Number(((Number(se.bounced_sessions || 0) / totalSessions) * 100).toFixed(1)) : 0,
+      avgPagesPerSession: totalSessions > 0 ? Number((totalPageViews / totalSessions).toFixed(2)) : 0,
+      avgScrollDepthPct: ex.avg_scroll_pct !== null && ex.avg_scroll_pct !== undefined ? Math.round(Number(ex.avg_scroll_pct)) : 0,
       avgSessionDurationSec: Math.round(Number(se.avg_duration_sec || 0)),
       avgProductsViewed: uniqueVisitors > 0 ? Number((prodViews / uniqueVisitors).toFixed(2)) : 0
     };
   }
 
-  static async getConversionFunnel({ range, days } = {}) {
-    const win = resolveAnalyticsWindow({ range, days });
+  static async getConversionFunnel({ range, days, from, to } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
     const evFilter = REAL_EVENT_FILTER('ue');
     const evRes = await query(`
       SELECT
@@ -360,8 +487,10 @@ class AnalyticsService {
         COUNT(DISTINCT CASE WHEN ue.event_name = 'checkout_start' THEN ue.session_id END) AS checkout_start,
         COUNT(DISTINCT CASE WHEN ue.event_name = 'purchase' THEN ue.session_id END) AS purchase_events
       FROM user_events ue
-      WHERE ue.event_timestamp >= @sinceUtc AND ${evFilter}
-    `, { sinceUtc: win.sinceUtc });
+      WHERE ue.event_timestamp >= @sinceUtc
+        AND ue.event_timestamp <= @untilUtc
+        AND ${evFilter}
+    `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc });
     const f = evRes.recordset[0] || {};
     const visits = Number(f.website_visits || 0);
     const views = Number(f.product_views || 0);
@@ -369,6 +498,7 @@ class AnalyticsService {
     const checkouts = Number(f.checkout_start || 0);
     const purchases = Number(f.purchase_events || 0);
     const pct = (num, den) => (den > 0 ? Number(((num / den) * 100).toFixed(1)) : 0);
+    const dropPct = (prev, next) => (prev > 0 ? Number(Math.max(0, ((prev - next) / prev) * 100).toFixed(1)) : 0);
     return {
       range: win.range,
       website_visits: visits,
@@ -382,14 +512,157 @@ class AnalyticsService {
         cartToCheckout: pct(checkouts, carts),
         checkoutToPurchase: pct(purchases, checkouts),
         overall: pct(purchases, visits)
+      },
+      dropOffs: {
+        visitToViewDropPct: dropPct(visits, views),
+        viewToCartDropPct: dropPct(views, carts),
+        cartToCheckoutDropPct: dropPct(carts, checkouts),
+        checkoutToPurchaseDropPct: dropPct(checkouts, purchases)
       }
     };
   }
 
-  static async getSearchAnalytics({ range, days } = {}) {
-    const win = resolveAnalyticsWindow({ range, days });
+  static async getBehaviorTimeline({ range, days, from, to } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
+    const evFilter = REAL_EVENT_FILTER('ue');
+    const bucketExpr = win.granularity === 'hour'
+      ? `FORMAT(DATEADD(HOUR, 7, ue.event_timestamp), 'yyyy-MM-dd HH:00')`
+      : `CONVERT(char(10), DATEADD(HOUR, 7, ue.event_timestamp), 23)`;
+
+    const res = await query(`
+      SELECT
+        ${bucketExpr} AS bucket,
+        SUM(CASE WHEN ue.event_name = 'page_view' THEN 1 ELSE 0 END) AS page_views,
+        SUM(CASE WHEN ue.event_name = 'product_view' THEN 1 ELSE 0 END) AS product_views,
+        SUM(CASE WHEN ue.event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS add_to_cart,
+        SUM(CASE WHEN ue.event_name = 'checkout_start' THEN 1 ELSE 0 END) AS checkout_starts,
+        SUM(CASE WHEN ue.event_name = 'purchase' THEN 1 ELSE 0 END) AS purchases,
+        COUNT(DISTINCT ue.anonymous_id) AS unique_visitors
+      FROM user_events ue
+      WHERE ue.event_timestamp >= @sinceUtc
+        AND ue.event_timestamp <= @untilUtc
+        AND ${evFilter}
+      GROUP BY ${bucketExpr}
+      ORDER BY bucket ASC
+    `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc });
+
+    return {
+      range: win.range,
+      granularity: win.granularity,
+      series: res.recordset
+    };
+  }
+
+  static async getAudienceBreakdown({ range, days, from, to, page = 1, limit = 10 } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
+    const pg = parsePagination({ page, limit }, 10, 100);
+    const sessFilter = REAL_SESSION_FILTER('us');
+    const evFilter = REAL_EVENT_FILTER('ue');
+
+    const [deviceRes, browserRes, osRes, sourceRes, pagesCountRes, pagesRes] = await Promise.all([
+      query(`
+        SELECT
+          COALESCE(NULLIF(UPPER(us.device_type), ''), 'OTHER') AS label,
+          COUNT(*) AS sessions,
+          COUNT(DISTINCT us.anonymous_id) AS visitors,
+          SUM(conv.has_purchase) AS converted_sessions
+        FROM user_sessions us
+        OUTER APPLY (
+          SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM user_events pe WHERE pe.session_id = us.session_id AND pe.event_name = 'purchase'
+          ) THEN 1 ELSE 0 END AS has_purchase
+        ) conv
+        WHERE us.started_at >= @sinceUtc AND us.started_at <= @untilUtc AND ${sessFilter}
+        GROUP BY COALESCE(NULLIF(UPPER(us.device_type), ''), 'OTHER')
+        ORDER BY sessions DESC
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT TOP 8
+          COALESCE(NULLIF(us.browser, ''), 'Other') AS label,
+          COUNT(*) AS sessions
+        FROM user_sessions us
+        WHERE us.started_at >= @sinceUtc AND us.started_at <= @untilUtc AND ${sessFilter}
+        GROUP BY COALESCE(NULLIF(us.browser, ''), 'Other')
+        ORDER BY sessions DESC
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT TOP 8
+          COALESCE(NULLIF(us.operating_system, ''), 'Other') AS label,
+          COUNT(*) AS sessions
+        FROM user_sessions us
+        WHERE us.started_at >= @sinceUtc AND us.started_at <= @untilUtc AND ${sessFilter}
+        GROUP BY COALESCE(NULLIF(us.operating_system, ''), 'Other')
+        ORDER BY sessions DESC
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT TOP 10
+          COALESCE(NULLIF(us.traffic_source, ''), CASE WHEN NULLIF(us.utm_source, '') IS NOT NULL THEN CONCAT('Campaign (', us.utm_source, ')') ELSE 'Direct' END) AS label,
+          COUNT(*) AS sessions,
+          SUM(conv.has_purchase) AS converted_sessions
+        FROM user_sessions us
+        OUTER APPLY (
+          SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM user_events pe WHERE pe.session_id = us.session_id AND pe.event_name = 'purchase'
+          ) THEN 1 ELSE 0 END AS has_purchase
+        ) conv
+        WHERE us.started_at >= @sinceUtc AND us.started_at <= @untilUtc AND ${sessFilter}
+        GROUP BY COALESCE(NULLIF(us.traffic_source, ''), CASE WHEN NULLIF(us.utm_source, '') IS NOT NULL THEN CONCAT('Campaign (', us.utm_source, ')') ELSE 'Direct' END)
+        ORDER BY sessions DESC
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT COUNT(*) AS total
+        FROM (
+          SELECT COALESCE(NULLIF(ue.page_url, ''), '/') AS page_url
+          FROM user_events ue
+          WHERE ue.event_name = 'page_view'
+            AND ue.event_timestamp >= @sinceUtc
+            AND ue.event_timestamp <= @untilUtc
+            AND ${evFilter}
+          GROUP BY COALESCE(NULLIF(ue.page_url, ''), '/')
+        ) grouped_pages
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT
+          COALESCE(NULLIF(ue.page_url, ''), '/') AS page_url,
+          COUNT(*) AS page_views,
+          COUNT(DISTINCT ue.anonymous_id) AS unique_visitors,
+          ROUND(AVG(TRY_CAST(CASE WHEN ex.event_properties IS NOT NULL AND ISJSON(ex.event_properties) = 1 THEN JSON_VALUE(ex.event_properties, '$.duration_sec') END AS FLOAT)), 0) AS avg_duration_sec,
+          ROUND(AVG(TRY_CAST(CASE WHEN ex.event_properties IS NOT NULL AND ISJSON(ex.event_properties) = 1 THEN JSON_VALUE(ex.event_properties, '$.max_scroll_pct') END AS FLOAT)), 0) AS avg_scroll_pct
+        FROM user_events ue
+        LEFT JOIN user_events ex
+          ON ex.session_id = ue.session_id
+          AND ex.event_name = 'page_exit'
+          AND COALESCE(NULLIF(ex.page_url, ''), '/') = COALESCE(NULLIF(ue.page_url, ''), '/')
+        WHERE ue.event_name = 'page_view'
+          AND ue.event_timestamp >= @sinceUtc
+          AND ue.event_timestamp <= @untilUtc
+          AND ${evFilter}
+        GROUP BY COALESCE(NULLIF(ue.page_url, ''), '/')
+        ORDER BY page_views DESC, unique_visitors DESC
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc, offset: pg.offset, limit: pg.limit })
+    ]);
+
+    const totalPagesCount = Number(pagesCountRes.recordset[0]?.total || 0);
+    return {
+      range: win.range,
+      devices: deviceRes.recordset,
+      browsers: browserRes.recordset,
+      operatingSystems: osRes.recordset,
+      trafficSources: sourceRes.recordset,
+      topPages: pagesRes.recordset,
+      pagesPagination: buildPaginationMeta(totalPagesCount, pg.page, pg.limit)
+    };
+  }
+
+  static async getSearchAnalytics({ range, days, from, to, page = 1, zeroPage = 1, limit = 10 } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
+    const topPg = parsePagination({ page, limit }, 10, 100);
+    const zeroPg = parsePagination({ page: zeroPage, limit }, 10, 100);
+
     const baseFilter = `
       sh.created_at >= @sinceUtc
+      AND sh.created_at <= @untilUtc
       AND LEN(LTRIM(RTRIM(sh.keyword))) > 0
       AND sh.session_id NOT LIKE 'sess-test-%'
       AND sh.anonymous_id NOT LIKE 'anon-test-%'
@@ -398,27 +671,72 @@ class AnalyticsService {
         WHERE u_adm.id = sh.user_id AND r_adm.role_name = 'ADMIN'
       ))
     `;
-    const topRes = await query(`
-      SELECT TOP 15 sh.keyword, COUNT(*) AS search_count, AVG(sh.result_count) AS avg_results
-      FROM user_search_history sh
-      WHERE ${baseFilter}
-      GROUP BY sh.keyword
-      ORDER BY search_count DESC
-    `, { sinceUtc: win.sinceUtc });
 
-    const noRes = await query(`
-      SELECT TOP 10 sh.keyword, COUNT(*) AS miss_count
-      FROM user_search_history sh
-      WHERE ${baseFilter} AND sh.result_count = 0
-      GROUP BY sh.keyword
-      ORDER BY miss_count DESC
-    `, { sinceUtc: win.sinceUtc });
+    const [topCountRes, topRes, noCountRes, noRes] = await Promise.all([
+      query(`
+        SELECT COUNT(*) AS total
+        FROM (
+          SELECT sh.keyword
+          FROM user_search_history sh
+          WHERE ${baseFilter} AND sh.clicked_product_id IS NULL
+          GROUP BY sh.keyword
+        ) kw
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT
+          sh.keyword,
+          SUM(CASE WHEN sh.clicked_product_id IS NULL THEN 1 ELSE 0 END) AS search_count,
+          SUM(CASE WHEN sh.clicked_product_id IS NOT NULL THEN 1 ELSE 0 END) AS click_count,
+          AVG(CASE WHEN sh.clicked_product_id IS NULL THEN CAST(sh.result_count AS FLOAT) END) AS avg_results
+        FROM user_search_history sh
+        WHERE ${baseFilter}
+        GROUP BY sh.keyword
+        HAVING SUM(CASE WHEN sh.clicked_product_id IS NULL THEN 1 ELSE 0 END) > 0
+        ORDER BY search_count DESC, click_count DESC, sh.keyword ASC
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc, offset: topPg.offset, limit: topPg.limit }),
+      query(`
+        SELECT COUNT(*) AS total
+        FROM (
+          SELECT sh.keyword
+          FROM user_search_history sh
+          WHERE ${baseFilter} AND sh.clicked_product_id IS NULL AND sh.result_count = 0
+          GROUP BY sh.keyword
+        ) kw0
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc }),
+      query(`
+        SELECT sh.keyword, COUNT(*) AS miss_count
+        FROM user_search_history sh
+        WHERE ${baseFilter} AND sh.clicked_product_id IS NULL AND sh.result_count = 0
+        GROUP BY sh.keyword
+        ORDER BY miss_count DESC, sh.keyword ASC
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+      `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc, offset: zeroPg.offset, limit: zeroPg.limit })
+    ]);
 
-    return { range: win.range, topKeywords: topRes.recordset, noResultKeywords: noRes.recordset };
+    const topKeywords = topRes.recordset.map(row => {
+      const searches = Number(row.search_count || 0);
+      const clicks = Number(row.click_count || 0);
+      return {
+        ...row,
+        search_count: searches,
+        click_count: clicks,
+        ctr_pct: searches > 0 ? Number(((clicks / searches) * 100).toFixed(1)) : 0,
+        avg_results: row.avg_results !== null && row.avg_results !== undefined ? Math.round(Number(row.avg_results)) : 0
+      };
+    });
+
+    return {
+      range: win.range,
+      topKeywords,
+      noResultKeywords: noRes.recordset,
+      pagination: buildPaginationMeta(Number(topCountRes.recordset[0]?.total || 0), topPg.page, topPg.limit),
+      noResultPagination: buildPaginationMeta(Number(noCountRes.recordset[0]?.total || 0), zeroPg.page, zeroPg.limit)
+    };
   }
 
-  static async getTopBehaviorProducts({ range, days, page = 1, limit = 10 } = {}) {
-    const win = resolveAnalyticsWindow({ range, days });
+  static async getTopBehaviorProducts({ range, days, from, to, page = 1, limit = 10 } = {}) {
+    const win = resolveAnalyticsWindow({ range, days, from, to });
     const pg = parsePagination({ page, limit }, 10, 100);
     const evFilter = REAL_EVENT_FILTER('ue');
 
@@ -426,44 +744,196 @@ class AnalyticsService {
     const total = Number(countRes.recordset[0]?.total || 0);
 
     const res = await query(`
+      WITH EventsCTE AS (
+        SELECT
+          ue.product_id,
+          SUM(CASE WHEN ue.event_name = 'product_view' THEN 1 ELSE 0 END) AS views,
+          COUNT(DISTINCT CASE WHEN ue.event_name = 'product_view' THEN ue.anonymous_id END) AS unique_viewers,
+          SUM(CASE WHEN ue.event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS cart_adds
+        FROM user_events ue
+        WHERE ue.product_id IS NOT NULL
+          AND ue.event_timestamp >= @sinceUtc
+          AND ue.event_timestamp <= @untilUtc
+          AND ${evFilter}
+        GROUP BY ue.product_id
+      ),
+      SalesCTE AS (
+        SELECT
+          pv.product_id,
+          SUM(oi.quantity) AS units_sold,
+          SUM(oi.quantity * oi.price) AS revenue
+        FROM order_items oi
+        JOIN orders o ON oi.order_id = o.id
+        JOIN product_variants pv ON oi.variant_id = pv.id
+        WHERE o.status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
+          AND (o.payment_method = 'COD' OR o.payment_status = 'PAID')
+          AND o.created_at >= @sinceUtc
+          AND o.created_at <= @untilUtc
+        GROUP BY pv.product_id
+      ),
+      WishlistCTE AS (
+        SELECT product_id, COUNT(*) AS wishlist_count
+        FROM wishlists
+        GROUP BY product_id
+      ),
+      LatestMetricCTE AS (
+        SELECT product_id, trend_anomaly_flag,
+          ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY metric_date DESC) AS rn
+        FROM ProductDailyMetrics
+      )
       SELECT
         p.id AS product_id,
         p.name,
         c.name AS category_name,
-        COALESCE(SUM(CASE WHEN ue.event_name = 'product_view' THEN 1 ELSE 0 END), 0) AS views,
-        COALESCE(SUM(CASE WHEN ue.event_name = 'add_to_cart' THEN 1 ELSE 0 END), 0) AS cart_adds,
-        (SELECT COUNT(*) FROM wishlists w WHERE w.product_id = p.id) AS wishlist_count,
-        COALESCE((
-          SELECT SUM(oi.quantity)
-          FROM order_items oi
-          JOIN orders o ON oi.order_id = o.id
-          JOIN product_variants pv ON oi.variant_id = pv.id
-          WHERE pv.product_id = p.id
-            AND o.status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED')
-            AND (o.payment_method = 'COD' OR o.payment_status = 'PAID')
-            AND o.created_at >= @sinceUtc
-        ), 0) AS units_sold
+        COALESCE(ev.views, 0) AS views,
+        COALESCE(ev.unique_viewers, 0) AS unique_viewers,
+        COALESCE(ev.cart_adds, 0) AS cart_adds,
+        COALESCE(wl.wishlist_count, 0) AS wishlist_count,
+        COALESCE(sa.units_sold, 0) AS units_sold,
+        COALESCE(sa.revenue, 0) AS revenue,
+        lm.trend_anomaly_flag
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN user_events ue ON p.id = ue.product_id AND ue.event_timestamp >= @sinceUtc AND ${evFilter}
+      LEFT JOIN EventsCTE ev ON ev.product_id = p.id
+      LEFT JOIN SalesCTE sa ON sa.product_id = p.id
+      LEFT JOIN WishlistCTE wl ON wl.product_id = p.id
+      LEFT JOIN LatestMetricCTE lm ON lm.product_id = p.id AND lm.rn = 1
       WHERE p.is_active = 1
-      GROUP BY p.id, p.name, c.name
-      ORDER BY views DESC, cart_adds DESC, units_sold DESC, p.id ASC
+      ORDER BY COALESCE(ev.views, 0) DESC, COALESCE(ev.cart_adds, 0) DESC, COALESCE(sa.units_sold, 0) DESC, p.id ASC
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
-    `, { sinceUtc: win.sinceUtc, offset: pg.offset, limit: pg.limit });
+    `, { sinceUtc: win.sinceUtc, untilUtc: win.untilUtc, offset: pg.offset, limit: pg.limit });
+
+    const items = res.recordset.map(row => {
+      const views = Number(row.views || 0);
+      const carts = Number(row.cart_adds || 0);
+      const sold = Number(row.units_sold || 0);
+      return {
+        ...row,
+        views,
+        cart_adds: carts,
+        units_sold: sold,
+        revenue: Number(row.revenue || 0),
+        view_to_cart_rate: views > 0 ? Number(((carts / views) * 100).toFixed(1)) : 0,
+        conversion_rate: views > 0 ? Number(Math.min(100, (sold / views) * 100).toFixed(1)) : 0
+      };
+    });
 
     return {
       range: win.range,
-      items: res.recordset,
+      items,
       pagination: buildPaginationMeta(total, pg.page, pg.limit)
     };
   }
 
-  static async getRealtimeSnapshot() {
+  static async getAbandonedCarts({ page = 1, limit = 10, status = 'PENDING', search = '' } = {}) {
+    const pg = parsePagination({ page, limit }, 10, 100);
+    const cleanStatus = String(status || 'PENDING').trim().toUpperCase();
+    const allowedStatuses = new Set(['ALL', 'PENDING', 'NOTIFIED', 'RECOVERED', 'EXPIRED']);
+    if (!allowedStatuses.has(cleanStatus)) {
+      const err = new Error('Trạng thái lọc giỏ hàng bỏ quên không hợp lệ.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanSearch = String(search || '').trim().slice(0, 100);
+    const whereClauses = ["COALESCE(ac.anonymous_id, '') NOT LIKE 'anon-test-%'"];
+    const params = { offset: pg.offset, limit: pg.limit };
+    if (cleanStatus !== 'ALL') {
+      whereClauses.push('ac.status = @status');
+      params.status = cleanStatus;
+    }
+    if (cleanSearch) {
+      whereClauses.push('(u.full_name LIKE @search OR ac.user_email LIKE @search OR u.email LIKE @search OR ac.anonymous_id LIKE @search)');
+      params.search = `%${cleanSearch}%`;
+    }
+    const whereSql = whereClauses.join(' AND ');
+
+    const [countRes, rowsRes, summaryRes] = await Promise.all([
+      query(`
+        SELECT COUNT(*) AS total
+        FROM abandoned_carts ac
+        LEFT JOIN users u ON u.id = ac.user_id
+        WHERE ${whereSql}
+      `, params),
+      query(`
+        SELECT
+          ac.id, ac.user_id, COALESCE(ac.user_email, u.email) AS user_email,
+          u.full_name, u.phone, u.vip_tier,
+          ac.anonymous_id, ac.session_id, ac.cart_data_json,
+          ac.abandoned_at, ac.reminder_sent_count, ac.last_notified_at,
+          ac.coupon_code_offered, ac.status,
+          DATEDIFF(MINUTE, ac.abandoned_at, SYSUTCDATETIME()) AS idle_minutes
+        FROM abandoned_carts ac
+        LEFT JOIN users u ON u.id = ac.user_id
+        WHERE ${whereSql}
+        ORDER BY ac.abandoned_at DESC, ac.id DESC
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+      `, params),
+      query(`
+        SELECT status, COUNT(*) AS cnt
+        FROM abandoned_carts
+        WHERE COALESCE(anonymous_id, '') NOT LIKE 'anon-test-%'
+        GROUP BY status
+      `)
+    ]);
+
+    const items = rowsRes.recordset.map(row => {
+      const snap = normalizeCartSnapshot(row.cart_data_json);
+      return {
+        id: row.id,
+        user_id: row.user_id,
+        user_name: row.full_name || null,
+        user_email: row.user_email || null,
+        phone: row.phone || null,
+        vip_tier: row.vip_tier || null,
+        anonymous_id: row.anonymous_id,
+        session_id: row.session_id,
+        abandoned_at: row.abandoned_at,
+        idle_minutes: Math.max(0, Number(row.idle_minutes || 0)),
+        status: row.status,
+        coupon_code_offered: row.coupon_code_offered,
+        reminder_sent_count: Number(row.reminder_sent_count || 0),
+        item_count: snap.itemCount,
+        total_value: Math.round(snap.totalValue),
+        items: snap.items.slice(0, 5)
+      };
+    });
+
+    const statusCounts = { PENDING: 0, NOTIFIED: 0, RECOVERED: 0, EXPIRED: 0 };
+    for (const s of summaryRes.recordset) {
+      statusCounts[s.status] = Number(s.cnt || 0);
+    }
+
+    return {
+      items,
+      summary: statusCounts,
+      pagination: buildPaginationMeta(Number(countRes.recordset[0]?.total || 0), pg.page, pg.limit)
+    };
+  }
+
+  static async getRealtimeSnapshot({ page = 1, limit = 10, eventName = '', search = '' } = {}) {
+    const pg = parsePagination({ page, limit }, 10, 100);
     const evFilter = REAL_EVENT_FILTER('ue');
     const sessFilter = REAL_SESSION_FILTER('us');
 
-    const [activeRes, recentEventsRes, activePagesRes, activeSessionsRes] = await Promise.all([
+    const whereClauses = [evFilter];
+    const params = { offset: pg.offset, limit: pg.limit };
+    const cleanEvent = String(eventName || '').trim();
+    if (cleanEvent && cleanEvent !== 'ALL') {
+      whereClauses.push('ue.event_name = @eventName');
+      params.eventName = cleanEvent.slice(0, 80);
+    }
+    const cleanSearch = String(search || '').trim();
+    if (cleanSearch) {
+      whereClauses.push(`(
+        u.full_name LIKE @search OR p.name LIKE @search OR ue.page_url LIKE @search
+        OR ue.anonymous_id LIKE @search OR ue.event_properties LIKE @search
+      )`);
+      params.search = `%${cleanSearch.slice(0, 100)}%`;
+    }
+    const feedWhereSql = whereClauses.join(' AND ');
+
+    const [activeRes, feedCountRes, recentEventsRes, activePagesRes, activeSessionsRes] = await Promise.all([
       query(`
         SELECT
           (SELECT COUNT(DISTINCT us.anonymous_id)
@@ -476,16 +946,24 @@ class AnalyticsService {
              AND ${evFilter}) AS events_5m
       `),
       query(`
-        SELECT TOP 25
+        SELECT COUNT(*) AS total
+        FROM user_events ue
+        LEFT JOIN users u ON u.id = ue.user_id
+        LEFT JOIN products p ON p.id = ue.product_id
+        WHERE ${feedWhereSql}
+      `, params),
+      query(`
+        SELECT
           ue.id, ue.event_id, ue.event_name, ue.user_id, u.full_name AS user_name,
           ue.anonymous_id, ue.session_id, ue.product_id, p.name AS product_name,
           ue.page_url, ue.device_type, ue.browser, ue.event_properties, ue.event_timestamp
         FROM user_events ue
         LEFT JOIN users u ON u.id = ue.user_id
         LEFT JOIN products p ON p.id = ue.product_id
-        WHERE ${evFilter}
+        WHERE ${feedWhereSql}
         ORDER BY ue.event_timestamp DESC, ue.id DESC
-      `),
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+      `, params),
       query(`
         SELECT TOP 5
           COALESCE(ue.page_url, '/') AS page_url,
@@ -500,7 +978,7 @@ class AnalyticsService {
       query(`
         SELECT TOP 10
           us.session_id, us.user_id, u.full_name AS user_name, us.anonymous_id,
-          us.device_type, us.browser, us.landing_page, us.started_at, us.last_activity_at,
+          us.device_type, us.browser, us.traffic_source, us.landing_page, us.started_at, us.last_activity_at,
           DATEDIFF(SECOND, us.last_activity_at, SYSUTCDATETIME()) AS idle_seconds
         FROM user_sessions us
         LEFT JOIN users u ON u.id = us.user_id
@@ -513,6 +991,7 @@ class AnalyticsService {
 
     const act = activeRes.recordset[0] || {};
     const events5m = Number(act.events_5m || 0);
+    const totalFeed = Number(feedCountRes.recordset[0]?.total || 0);
     return {
       activeVisitors5m: Number(act.active_visitors_5m || 0),
       eventsLast5Min: events5m,
@@ -520,7 +999,65 @@ class AnalyticsService {
       activePages: activePagesRes.recordset,
       activeSessions: activeSessionsRes.recordset,
       recentEvents: recentEventsRes.recordset,
+      pagination: buildPaginationMeta(totalFeed, pg.page, pg.limit),
       serverTime: new Date().toISOString()
+    };
+  }
+
+  static async exportBehaviorReportCsv({ range, days, from, to } = {}) {
+    const [overview, funnel, timeline, audience, topProducts, searchData] = await Promise.all([
+      this.getBehaviorOverview({ range, days, from, to }),
+      this.getConversionFunnel({ range, days, from, to }),
+      this.getBehaviorTimeline({ range, days, from, to }),
+      this.getAudienceBreakdown({ range, days, from, to, page: 1, limit: 10 }),
+      this.getTopBehaviorProducts({ range, days, from, to, page: 1, limit: 100 }),
+      this.getSearchAnalytics({ range, days, from, to, page: 1, zeroPage: 1, limit: 50 })
+    ]);
+
+    const lines = [
+      ['BAO CAO PHAN TICH HANH VI KHACH HANG - AURALIE'].map(escapeCsvCell).join(','),
+      ['Khoang thoi gian', overview.rangeLabel, 'Tu', overview.sinceUtc, 'Den', overview.untilUtc].map(escapeCsvCell).join(','),
+      '',
+      ['1. CHI SO TONG QUAN', 'Gia tri'].map(escapeCsvCell).join(','),
+      ['Tong su kien', overview.totalEvents].map(escapeCsvCell).join(','),
+      ['Luot xem trang', overview.totalPageViews].map(escapeCsvCell).join(','),
+      ['Tong phien truy cap', overview.totalSessions].map(escapeCsvCell).join(','),
+      ['Khach duy nhat', overview.uniqueVisitors].map(escapeCsvCell).join(','),
+      ['Khach moi / Quay lai', `${overview.newVisitors} / ${overview.returningVisitors}`].map(escapeCsvCell).join(','),
+      ['Xem san pham', overview.totalProductViews].map(escapeCsvCell).join(','),
+      ['Them vao gio hang', overview.totalCartAdds].map(escapeCsvCell).join(','),
+      ['Ty le them gio (%)', overview.addToCartRate].map(escapeCsvCell).join(','),
+      ['Ty le bo quen gio (%)', overview.cartAbandonmentRate].map(escapeCsvCell).join(','),
+      ['Ty le thoat / Bounce (%)', overview.bounceRate].map(escapeCsvCell).join(','),
+      ['Do cuon trang TB (%)', overview.avgScrollDepthPct].map(escapeCsvCell).join(','),
+      ['Thoi gian phien TB (giay)', overview.avgSessionDurationSec].map(escapeCsvCell).join(','),
+      ['Don hang hop le', overview.validOrders].map(escapeCsvCell).join(','),
+      ['Ty le chuyen doi mua (%)', overview.purchaseConversionRate].map(escapeCsvCell).join(','),
+      '',
+      ['2. PHEU CHUYEN DOI THEO PHIEN', 'So phien', 'Ty le dat (%)', 'Roi bo (%)'].map(escapeCsvCell).join(','),
+      ['Truy cap website', funnel.website_visits, 100, 0].map(escapeCsvCell).join(','),
+      ['Xem san pham', funnel.product_views, funnel.rates.visitToView, funnel.dropOffs.visitToViewDropPct].map(escapeCsvCell).join(','),
+      ['Them gio hang', funnel.add_to_cart, funnel.rates.viewToCart, funnel.dropOffs.viewToCartDropPct].map(escapeCsvCell).join(','),
+      ['Bat dau thanh toan', funnel.checkout_start, funnel.rates.cartToCheckout, funnel.dropOffs.cartToCheckoutDropPct].map(escapeCsvCell).join(','),
+      ['Dat hang thanh cong', funnel.purchase_events, funnel.rates.checkoutToPurchase, funnel.dropOffs.checkoutToPurchaseDropPct].map(escapeCsvCell).join(','),
+      '',
+      ['3. XU HUONG THEO THOI GIAN', 'Xem trang', 'Xem SP', 'Them gio', 'Checkout', 'Mua hang', 'Khach duy nhat'].map(escapeCsvCell).join(','),
+      ...timeline.series.map(r => [r.bucket, r.page_views, r.product_views, r.add_to_cart, r.checkout_starts, r.purchases, r.unique_visitors].map(escapeCsvCell).join(',')),
+      '',
+      ['4. NGUON TRUY CAP & THIET BI', 'Loai', 'So phien', 'Phien co mua hang'].map(escapeCsvCell).join(','),
+      ...audience.devices.map(d => ['Thiet bi', d.label, d.sessions, d.converted_sessions || 0].map(escapeCsvCell).join(',')),
+      ...audience.trafficSources.map(s => ['Nguon', s.label, s.sessions, s.converted_sessions || 0].map(escapeCsvCell).join(',')),
+      '',
+      ['5. TOP SAN PHAM TUONG TAC', 'Danh muc', 'Luot xem', 'Them gio', 'Yeu thich', 'Da ban', 'CVR (%)', 'Doanh thu'].map(escapeCsvCell).join(','),
+      ...topProducts.items.map(p => [p.name, p.category_name || '', p.views, p.cart_adds, p.wishlist_count, p.units_sold, p.conversion_rate, p.revenue].map(escapeCsvCell).join(',')),
+      '',
+      ['6. TU KHOA TIM KIEM', 'So luot tim', 'Luot click SP', 'CTR (%)', 'KQ TB'].map(escapeCsvCell).join(','),
+      ...searchData.topKeywords.map(k => [k.keyword, k.search_count, k.click_count, k.ctr_pct, k.avg_results].map(escapeCsvCell).join(','))
+    ];
+
+    return {
+      filename: `Bao_cao_hanh_vi_AURALIE_${overview.range}_${new Date().toISOString().slice(0, 10)}.csv`,
+      csv: '\uFEFF' + lines.join('\r\n')
     };
   }
 

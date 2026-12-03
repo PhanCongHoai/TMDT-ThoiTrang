@@ -20,6 +20,9 @@ class Request {
       if(state.failImage) throw new Error('Simulated image insert failure');
       state.images.push({...this.inputs}); return {recordset:[]};
     }
+    if(sql.includes('INSERT INTO product_variants')) {
+      return {recordset:[{id: state.products.length * 100 + 1}]};
+    }
     throw new Error('Unexpected SQL');
   }
 }

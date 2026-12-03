@@ -4,7 +4,9 @@ const SESSION_TTL_MS = 30 * 60 * 1000; // 30 phút không hoạt động -> sess
 
 function getDeviceInfo() {
   const ua = navigator.userAgent || '';
-  const deviceType = /Mobi|Android|iPhone|iPad/i.test(ua) ? 'MOBILE' : 'DESKTOP';
+  let deviceType = 'DESKTOP';
+  if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua)) deviceType = 'TABLET';
+  else if (/Mobi|Android|iPhone|iPod/i.test(ua)) deviceType = 'MOBILE';
   let browser = 'Other';
   if (ua.includes('Edg')) browser = 'Edge';
   else if (ua.includes('Chrome')) browser = 'Chrome';
@@ -23,11 +25,20 @@ function getDeviceInfo() {
 
 function getUtmParams() {
   const params = new URLSearchParams(window.location.search);
-  return {
+  const current = {
     utm_source: params.get('utm_source'),
     utm_medium: params.get('utm_medium'),
     utm_campaign: params.get('utm_campaign')
   };
+  if (current.utm_source || current.utm_medium || current.utm_campaign) {
+    sessionStorage.setItem('auralie_utm_attribution', JSON.stringify(current));
+    return current;
+  }
+  try {
+    return JSON.parse(sessionStorage.getItem('auralie_utm_attribution') || '{}');
+  } catch {
+    return {};
+  }
 }
 
 export const SessionManager = {

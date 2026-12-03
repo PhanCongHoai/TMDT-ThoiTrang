@@ -150,7 +150,17 @@ class ProductRepository {
     const { page, limit, offset } = parsePagination(filters, 10, 100);
     const { selectColumns, fromAndWhere, groupBy, orderBy, params } = this._buildFindAllParts(filters);
 
-    const countRes = await query(`SELECT COUNT(DISTINCT p.id) AS total ${fromAndWhere}`, params);
+    // Tránh join product_images & product_reviews khi chỉ đếm số sản phẩm khớp bộ lọc
+    let countJoins = `
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+    `;
+    if (filters.tag) countJoins += `\n      ${productBadgeJoin}`;
+    if (!filters.includeOutOfStock) {
+      countJoins += `\n      OUTER APPLY (SELECT SUM(pv.stock_quantity) AS stock_quantity FROM product_variants pv WHERE pv.product_id=p.id) stock`;
+    }
+    const whereClause = fromAndWhere.slice(fromAndWhere.indexOf('WHERE p.is_active = 1'));
+    const countRes = await query(`SELECT COUNT(*) AS total ${countJoins} ${whereClause}`, params);
     const total = Number(countRes.recordset[0]?.total || 0);
 
     const dataRes = await query(
@@ -190,7 +200,7 @@ class ProductRepository {
 
   static async findCategoryById(id) {
     const result = await query(
-      `SELECT id, name, slug FROM categories WHERE id = @id`,
+      `SELECT id, name, slug FROM categories WHERE id = @id AND is_active = 1`,
       { id }
     );
     return result.recordset[0] || null;
@@ -414,10 +424,16 @@ class ProductRepository {
 
   static async findAllCategories() {
     const sqlQuery = `
-      SELECT c.id, c.name, c.slug, c.description, COALESCE(c.is_active, 1) AS is_active, COUNT(p.id) AS product_count
+      WITH StockByProduct AS (
+        SELECT product_id, SUM(stock_quantity) AS total_stock
+        FROM product_variants
+        GROUP BY product_id
+      )
+      SELECT c.id, c.name, c.slug, c.description, COALESCE(c.is_active, 1) AS is_active,
+        COUNT(CASE WHEN p.id IS NOT NULL AND COALESCE(sp.total_stock, 0) > 0 THEN 1 END) AS product_count
       FROM categories c
       LEFT JOIN products p ON c.id = p.category_id AND p.is_active = 1
-        AND COALESCE((SELECT SUM(pv.stock_quantity) FROM product_variants pv WHERE pv.product_id=p.id),0) > 0
+      LEFT JOIN StockByProduct sp ON sp.product_id = p.id
       WHERE COALESCE(c.is_active, 1) = 1
       GROUP BY c.id, c.name, c.slug, c.description, c.is_active
       ORDER BY c.id ASC

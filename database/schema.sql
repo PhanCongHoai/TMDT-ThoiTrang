@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS orders (
     shipping_fee DECIMAL(12, 2) DEFAULT 0,
     shipping_address TEXT NOT NULL,
     phone_number VARCHAR(20) NOT NULL,
-    payment_method VARCHAR(30) DEFAULT 'COD', -- COD, VNPAY_QR, VISA
+    payment_method VARCHAR(30) DEFAULT 'COD', -- COD, SEPAY_QR
     payment_status VARCHAR(30) DEFAULT 'UNPAID', -- UNPAID, PAID, REFUNDED
     tracking_code VARCHAR(50),
     status VARCHAR(30) DEFAULT 'PENDING', -- PENDING, PROCESSING, SHIPPED, COMPLETED, CANCELLED
@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS coupons (
 CREATE TABLE IF NOT EXISTS product_reviews (
     id SERIAL PRIMARY KEY,
     product_id INT REFERENCES products(id) ON DELETE CASCADE,
+    user_id INT REFERENCES users(id) ON DELETE SET NULL,
     user_name VARCHAR(100) NOT NULL,
     user_email VARCHAR(150),
     rating INT CHECK (rating >= 1 AND rating <= 5),
@@ -117,6 +118,13 @@ CREATE TABLE IF NOT EXISTS product_reviews (
     admin_reply TEXT,
     is_verified_buyer BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS review_likes (
+    review_id INT REFERENCES product_reviews(id) ON DELETE CASCADE,
+    user_id INT REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (review_id, user_id)
 );
 
 -- 11. Bảng Danh Sách Yêu Thích (Wishlists)
@@ -201,12 +209,12 @@ CREATE TABLE IF NOT EXISTS inventory_imports (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 18. Bảng Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - VNPAY QR, VISA, COD)
+-- 18. Bảng Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - SePay QR, COD)
 CREATE TABLE IF NOT EXISTS payment_transactions (
     id SERIAL PRIMARY KEY,
     transaction_code VARCHAR(64) NOT NULL UNIQUE,
     order_id INT REFERENCES orders(id) ON DELETE CASCADE,
-    payment_method VARCHAR(30) NOT NULL, -- VNPAY_QR, VISA, COD
+    payment_method VARCHAR(30) NOT NULL, -- SEPAY_QR, COD
     amount DECIMAL(12, 2) NOT NULL,
     gateway_response_code VARCHAR(20) DEFAULT '00',
     status VARCHAR(30) DEFAULT 'SUCCESS', -- SUCCESS, FAILED, PENDING, REFUNDED

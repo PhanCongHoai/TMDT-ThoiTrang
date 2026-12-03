@@ -24,6 +24,28 @@ function sanitizeProperties(obj) {
   return cleaned;
 }
 
+function resolveTrafficSource({ trafficSource, utmSource, utmMedium, referrer }) {
+  const cleanExplicit = trafficSource ? String(trafficSource).trim() : '';
+  if (cleanExplicit) return cleanExplicit.slice(0, 100);
+  if (utmSource) {
+    const label = utmMedium ? `Campaign (${utmSource} / ${utmMedium})` : `Campaign (${utmSource})`;
+    return label.slice(0, 100);
+  }
+  const ref = String(referrer || '').trim().toLowerCase();
+  if (!ref) return 'Direct';
+  try {
+    const host = new URL(ref).hostname.replace(/^www\./, '');
+    if (!host || host.includes('localhost') || host.includes('127.0.0.1') || host.includes('auralie')) {
+      return 'Direct';
+    }
+    if (/(google|bing|yahoo|duckduckgo|coccoc)\./.test(host)) return `Search (${host})`;
+    if (/(facebook|fb|instagram|tiktok|threads|zalo|youtube|pinterest|t\.co|x\.com)/.test(host)) return `Social (${host})`;
+    return `Referral (${host})`.slice(0, 100);
+  } catch {
+    return 'Direct';
+  }
+}
+
 class TrackingService {
   static async recordConsent(user, body) {
     const { anonymous_id, consent_type, consent_status, policy_version } = body || {};
@@ -76,6 +98,13 @@ class TrackingService {
       throw err;
     }
 
+    const resolvedSource = resolveTrafficSource({
+      trafficSource: traffic_source,
+      utmSource: utm_source,
+      utmMedium: utm_medium,
+      referrer
+    });
+
     await TrackingRepository.upsertSession({
       sessionId: String(session_id).slice(0, 100),
       userId: user ? user.id : null,
@@ -85,14 +114,14 @@ class TrackingService {
       deviceType: device_type ? String(device_type).slice(0, 30) : null,
       browser: browser ? String(browser).slice(0, 50) : null,
       operatingSystem: operating_system ? String(operating_system).slice(0, 50) : null,
-      trafficSource: traffic_source ? String(traffic_source).slice(0, 100) : null,
+      trafficSource: resolvedSource,
       utmSource: utm_source ? String(utm_source).slice(0, 100) : null,
       utmMedium: utm_medium ? String(utm_medium).slice(0, 100) : null,
       utmCampaign: utm_campaign ? String(utm_campaign).slice(0, 100) : null
     });
 
     if (user && user.id) {
-      await TrackingRepository.linkAnonymousToUser(String(anonymous_id).slice(0, 100), user.id);
+      await TrackingRepository.linkAnonymousToUser(String(anonymous_id).slice(0, 100), user.id, user.email || null);
     }
 
     if (user?.role !== 'ADMIN' && !String(landing_page || '').includes('admin.html')) {

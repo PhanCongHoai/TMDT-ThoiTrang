@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1260" viewBox="0 0 2200 1260" role="img" aria-labelledby="title desc">
+  <title id="title">UML State Machine Diagram - AURALIÈ Haute Couture Order</title>
+  <desc id="desc">Sơ đồ trạng thái đơn hàng gồm PENDING, CONFIRMED, PROCESSING, SHIPPED, COMPLETED và CANCELLED với các guard thanh toán và giữ tồn kho.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L12,6 L0,12 z" fill="#1E293B"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity=".12"/>
+    </filter>
+    <style>
+      .bg { fill:#ffffff; }
+      .title { font:700 30px Inter,Segoe UI,Arial,sans-serif; fill:#0f172a; }
+      .subtitle { font:400 16px Inter,Segoe UI,Arial,sans-serif; fill:#64748b; }
+      .state { fill:#f8fafc; stroke:#1E293B; stroke-width:2.5; rx:16; filter:url(#shadow); }
+      .state-completed { fill:#ecfdf5; stroke:#166534; }
+      .state-cancelled { fill:#fff1f2; stroke:#991b1b; }
+      .state-name { font:700 21px Inter,Segoe UI,Arial,sans-serif; fill:#0f172a; text-anchor:middle; }
+      .state-desc { font:400 14px Inter,Segoe UI,Arial,sans-serif; fill:#475569; text-anchor:middle; }
+      .edge { fill:none; stroke:#1E293B; stroke-width:2.4; marker-end:url(#arrow); stroke-linejoin:round; stroke-linecap:round; }
+      .edge-cancel { fill:none; stroke:#991b1b; stroke-width:2.1; marker-end:url(#arrow); stroke-linejoin:round; stroke-linecap:round; }
+      .edge-self { fill:none; stroke:#475569; stroke-width:2.1; marker-end:url(#arrow); stroke-linejoin:round; stroke-linecap:round; }
+      .label-bg { fill:#ffffff; opacity:.96; }
+      .edge-label { font:500 13px Inter,Segoe UI,Arial,sans-serif; fill:#1e293b; }
+      .edge-label-cancel { font:500 13px Inter,Segoe UI,Arial,sans-serif; fill:#7f1d1d; }
+      .edge-label-small { font:500 12px Inter,Segoe UI,Arial,sans-serif; fill:#334155; }
+      .note { fill:#fffbeb; stroke:#b45309; stroke-width:1.8; }
+      .note-fold { fill:#fde68a; stroke:#b45309; stroke-width:1.8; }
+      .note-title { font:700 16px Inter,Segoe UI,Arial,sans-serif; fill:#78350f; }
+      .note-text { font:400 13px Inter,Segoe UI,Arial,sans-serif; fill:#451a03; }
+      .legend { font:600 13px Inter,Segoe UI,Arial,sans-serif; fill:#475569; }
+      .lane { fill:none; stroke:#fecaca; stroke-width:1; stroke-dasharray:5 7; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="2200" height="1260"/>
+  <text class="title" x="70" y="55">AURALIÈ HAUTE COUTURE — ORDER STATE MACHINE</text>
+  <text class="subtitle" x="70" y="84">UML State Machine · Luồng trạng thái, guard thanh toán, giữ tồn kho và terminal states</text>
+  <line x1="70" y1="108" x2="2130" y2="108" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Main horizontal lifecycle -->
+  <circle cx="105" cy="255" r="13" fill="#000000"/>
+  <path class="edge" d="M118 255 H220"/>
+  <rect class="label-bg" x="122" y="268" width="180" height="55" rx="5"/>
+  <text class="edge-label-small" x="130" y="284">createOrder()</text>
+  <text class="edge-label-small" x="130" y="300">/ trừ tồn; SEPAY_QR giữ 15 phút</text>
+  <text class="edge-label-small" x="130" y="316">[UNPAID]</text>
+
+  <rect class="state" x="220" y="210" width="230" height="90"/>
+  <text class="state-name" x="335" y="248">PENDING</text>
+  <text class="state-desc" x="335" y="273">Chờ thanh toán / xác nhận</text>
+
+  <rect class="state" x="520" y="210" width="230" height="90"/>
+  <text class="state-name" x="635" y="248">CONFIRMED</text>
+  <text class="state-desc" x="635" y="273">Đã xác nhận</text>
+
+  <rect class="state" x="820" y="210" width="230" height="90"/>
+  <text class="state-name" x="935" y="248">PROCESSING</text>
+  <text class="state-desc" x="935" y="273">Đang chuẩn bị hàng</text>
+
+  <rect class="state" x="1120" y="210" width="230" height="90"/>
+  <text class="state-name" x="1235" y="248">SHIPPED</text>
+  <text class="state-desc" x="1235" y="273">Đang giao hàng</text>
+
+  <rect class="state state-completed" x="1420" y="210" width="230" height="90"/>
+  <text class="state-name" x="1535" y="248">COMPLETED</text>
+  <text class="state-desc" x="1535" y="273">Hoàn tất · mở quyền Review</text>
+
+  <circle cx="1900" cy="255" r="16" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+  <circle cx="1900" cy="255" r="8" fill="#000000"/>
+  <path class="edge" d="M1650 255 H1884"/>
+  <rect class="label-bg" x="1670" y="218" width="140" height="32" rx="5"/>
+  <text class="edge-label" x="1682" y="239">terminal state</text>
+
+  <!-- Main transitions -->
+  <path class="edge" d="M450 255 H520"/>
+  <rect class="label-bg" x="452" y="145" width="236" height="43" rx="5"/>
+  <text class="edge-label" x="464" y="163">adminConfirm() /</text>
+  <text class="edge-label" x="464" y="180">xác nhận đơn</text>
+
+  <path class="edge" d="M750 255 H820"/>
+  <rect class="label-bg" x="748" y="145" width="246" height="43" rx="5"/>
+  <text class="edge-label" x="760" y="163">adminProcess() /</text>
+  <text class="edge-label" x="760" y="180">chuẩn bị hàng</text>
+
+  <path class="edge" d="M1050 255 H1120"/>
+  <rect class="label-bg" x="1012" y="135" width="268" height="61" rx="5"/>
+  <text class="edge-label" x="1024" y="153">adminShip()</text>
+  <text class="edge-label" x="1024" y="170">[COD hoặc Payment == PAID]</text>
+  <text class="edge-label" x="1024" y="187">/ bàn giao vận chuyển</text>
+
+  <path class="edge" d="M1350 255 H1420"/>
+  <rect class="label-bg" x="1320" y="135" width="260" height="61" rx="5"/>
+  <text class="edge-label" x="1332" y="153">adminComplete()</text>
+  <text class="edge-label" x="1332" y="170">[COD đã thu hoặc PAID]</text>
+  <text class="edge-label" x="1332" y="187">/ mở quyền Review</text>
+
+  <!-- Self transition / no-op -->
+  <path class="edge-self" d="M275 210 V135 H395 V210"/>
+  <rect class="label-bg" x="250" y="112" width="170" height="22" rx="5"/>
+  <text class="edge-label-small" x="260" y="128">[same status] / no-op (hợp lệ)</text>
+
+  <!-- Cancelled state -->
+  <rect class="state state-cancelled" x="930" y="690" width="250" height="90"/>
+  <text class="state-name" x="1055" y="728">CANCELLED</text>
+  <text class="state-desc" x="1055" y="753">Đã hủy · hoàn tồn kho 1 lần</text>
+  <circle cx="1450" cy="735" r="16" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+  <circle cx="1450" cy="735" r="8" fill="#000000"/>
+  <path class="edge-cancel" d="M1180 735 H1434"/>
+  <rect class="label-bg" x="1190" y="698" width="190" height="30" rx="5"/>
+  <text class="edge-label-cancel" x="1202" y="718">terminal / không chuyển tiếp</text>
+
+  <!-- Cancellation lanes: orthogonal, labels placed in dedicated white boxes -->
+  <path class="edge-cancel" d="M300 300 V390 H960 V690"/>
+  <rect class="label-bg" x="315" y="348" width="310" height="42" rx="5"/>
+  <text class="edge-label-cancel" x="327" y="366">cancelOrder()</text>
+  <text class="edge-label-cancel" x="327" y="383">[customer hoặc admin] / hoàn tồn kho (1 lần)</text>
+
+  <path class="edge-cancel" d="M400 300 V455 H1000 V690"/>
+  <rect class="label-bg" x="420" y="414" width="380" height="42" rx="5"/>
+  <text class="edge-label-cancel" x="432" y="432">autoCleanupExpired()</text>
+  <text class="edge-label-cancel" x="432" y="449">[SEPAY_QR quá 15 phút &amp;&amp; chưa PAID] / giải phóng giữ hàng</text>
+
+  <path class="edge-cancel" d="M610 300 V515 H1040 V690"/>
+  <rect class="label-bg" x="625" y="478" width="330" height="42" rx="5"/>
+  <text class="edge-label-cancel" x="637" y="496">cancelOrder()</text>
+  <text class="edge-label-cancel" x="637" y="513">[customer/admin hợp lệ] / hoàn tồn kho (1 lần)</text>
+
+  <path class="edge-cancel" d="M900 300 V575 H1080 V690"/>
+  <rect class="label-bg" x="858" y="538" width="300" height="42" rx="5"/>
+  <text class="edge-label-cancel" x="870" y="556">cancelOrder()</text>
+  <text class="edge-label-cancel" x="870" y="573">[admin/hợp lệ] / hoàn tồn kho (1 lần)</text>
+
+  <path class="edge-cancel" d="M1240 300 V635 H1120 V690"/>
+  <rect class="label-bg" x="1190" y="598" width="265" height="42" rx="5"/>
+  <text class="edge-label-cancel" x="1202" y="616">cancelOrder()</text>
+  <text class="edge-label-cancel" x="1202" y="633">[admin/hủy giao] / hoàn tồn kho</text>
+
+  <!-- Notes -->
+  <path class="note-fold" d="M70 875 H95 L115 895 V1115 H70 Z"/>
+  <path class="note" d="M95 875 H705 L725 895 V1115 H95 Z"/>
+  <path d="M705 875 V895 H725" fill="none" stroke="#b45309" stroke-width="1.8"/>
+  <text class="note-title" x="125" y="915">UML Note — Giữ tồn kho &amp; thanh toán</text>
+  <text class="note-text" x="125" y="945">• createOrder() giữ/trừ tồn; với SEPAY_QR, giữ hàng tối đa 15 phút.</text>
+  <text class="note-text" x="125" y="970">• Payment status: UNPAID → PARTIALLY_PAID → PAID; REFUNDED là trạng thái tiền sau hoàn.</text>
+  <text class="note-text" x="125" y="995">• Khi CANCELLED, hoàn tồn kho đúng một lần; terminal state không được chạy lại.</text>
+  <text class="note-text" x="125" y="1020">• Giao dịch SePay đến muộn sau cleanup tạo nhánh đối soát/hoàn tiền, không hồi sinh đơn.</text>
+  <text class="note-text" x="125" y="1055">• COD: có thể xác nhận khi chưa thu; chỉ ghi PAID khi thu COD lúc COMPLETED.</text>
+  <text class="note-text" x="125" y="1080">• VISA / SEPAY_QR: không được xuất kho khi chưa thanh toán.</text>
+
+  <path class="note-fold" d="M770 875 H795 L815 895 V1115 H770 Z"/>
+  <path class="note" d="M795 875 H2110 L2130 895 V1115 H795 Z"/>
+  <path d="M2110 875 V895 H2130" fill="none" stroke="#b45309" stroke-width="1.8"/>
+  <text class="note-title" x="825" y="915">UML Note — Guard bắt buộc</text>
+  <text class="note-text" x="825" y="947">[payment_method ∈ {VISA, SEPAY_QR} &amp;&amp; payment_status ∈ {UNPAID, PARTIALLY_PAID}]</text>
+  <text class="note-text" x="825" y="972">→ CHẶN chuyển sang SHIPPED hoặc COMPLETED; trả lỗi HTTP 400/409.</text>
+  <text class="note-text" x="825" y="1010">[currentStatus == nextStatus] / no-op hợp lệ, không trừ tồn và không tạo biến động kho lần nữa.</text>
+  <text class="note-text" x="825" y="1048">SHIPPED → COMPLETED yêu cầu [COD đã thu hoặc payment_status == PAID].</text>
+  <text class="note-text" x="825" y="1083">Mã vận đơn GHN thật phải có trước khi chuyển sang SHIPPED.</text>
+
+  <text class="legend" x="70" y="1190">● Initial state</text>
+  <text class="legend" x="250" y="1190">◎ Final state</text>
+  <text class="legend" x="430" y="1190">→ Transition có event [guard] / action</text>
+  <text class="legend" x="860" y="1190">Màu xanh: hoàn tất · Màu đỏ: hủy và hoàn kho</text>
+</svg>

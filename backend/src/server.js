@@ -5,6 +5,9 @@ const logger = require('./utils/logger');
 const { startExpiredOrdersCron } = require('./jobs/expiredOrders.job');
 const { startMLLifecycleCron } = require('./jobs/mlLifecycle.job');
 const AnalyticsService = require('./modules/analytics/analytics.service');
+const ProductService = require('./modules/products/products.service');
+const AdminRepository = require('./modules/admin/admin.repository');
+const cache = require('./utils/memoryCache');
 
 // Kiểm tra kết nối CSDL và lắng nghe port
 poolPromise
@@ -17,10 +20,17 @@ poolPromise
       startExpiredOrdersCron(60000);
       // Bắt đầu Scheduler vòng đời dữ liệu & mô hình AI (6 giờ/lần)
       startMLLifecycleCron(6 * 60 * 60 * 1000);
-      // Đồng bộ tổng hợp hành vi ngày (ProductDailyMetrics & user_behavior_daily) mỗi 15 phút
-      setTimeout(() => {
-        AnalyticsService.runDailyAggregation().catch(err => logger.warn(`[Analytics Cron] ${err.message}`));
-      }, 10000);
+      // Làm ấm cache danh mục / sản phẩm chính ngay sau khi khởi động để khách đầu không phải chờ cold query
+      setTimeout(async () => {
+        try {
+          await Promise.all([
+            cache.getOrSet('products:categories', 15000, () => ProductService.getCategories()),
+            cache.getOrSet('products:filters:all', 15000, () => ProductService.getFilters('all')),
+            cache.getOrSet(`products:list:${JSON.stringify({ category: 'all', page: '1', limit: '10' })}`, 15000, () => ProductService.getProducts({ category: 'all', page: '1', limit: '10' })),
+            cache.getOrSet('admin:stats', 5000, () => AdminRepository.getDashboardStats())
+          ]);
+        } catch (_) {}
+      }, 1500).unref();
       setInterval(() => {
         AnalyticsService.runDailyAggregation().catch(err => logger.warn(`[Analytics Cron] ${err.message}`));
       }, 15 * 60 * 1000).unref();

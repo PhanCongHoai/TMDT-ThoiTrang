@@ -48,7 +48,7 @@ function calculateRecommendedSize(text) {
 
 function detectIntent(lowerMsg, hasImage) {
   if (hasImage) return 'PHOTO_STYLING';
-  if (/(đơn hàng|kiểm tra đơn|trạng thái đơn|vận chuyển|aur-[a-z0-9-]+)/i.test(lowerMsg)) return 'ORDER_TRACKING';
+  if (/(đơn hàng|kiểm tra đơn|trạng thái đơn|vận chuyển|aur-[a-z0-9-]+|\bdh[a-z0-9-]{4,}\b)/i.test(lowerMsg)) return 'ORDER_TRACKING';
   if (/(size|kích cỡ|kích thước|chiều cao|cân nặng|\d{2,3}\s*(?:kg|cm)|1m\d{2})/i.test(lowerMsg)) return 'SIZE_GUIDE';
   if (/(mã giảm|voucher|coupon|ưu đãi|khuyến mãi|giảm giá|mã vip)/i.test(lowerMsg)) return 'COUPON_REQUEST';
   if (/(hot|bán chạy|nổi bật|best\s*seller)/i.test(lowerMsg)) return 'BESTSELLER_QUERY';
@@ -70,8 +70,8 @@ async function callGeminiIfConfigured({ message, historyMessages, catalogProduct
   const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim();
   if (!apiKey) return null;
 
-  const preferred = (process.env.GEMINI_MODEL || 'gemini-flash-latest').trim();
-  const modelCandidates = [...new Set([preferred, 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview'])];
+  const preferred = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const modelCandidates = [...new Set([preferred, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'])];
   const catalogContext = catalogProducts.map(p =>
     `- ID ${p.id}: "${p.name}" | Danh mục: ${p.category} | Giá: ${Number(p.price).toLocaleString('vi-VN')} ₫ | Chất liệu: ${p.material || 'Cao cấp'} | Phom: ${p.fit || 'Chuẩn Atelier'}`
   ).join('\n');
@@ -91,7 +91,7 @@ Nguyên tắc trả lời:
 1. Trả lời bằng tiếng Việt trang nhã, súc tích (tối đa 4-5 câu), chuyên nghiệp.
 2. CHỈ được gợi ý tên sản phẩm, giá và mã giảm giá CÓ THẬT trong dữ liệu bên dưới; tuyệt đối không tự bịa sản phẩm hay mã giảm giá ngoài danh sách.
 3. Bảng size chuẩn AURALIÈ: S (42–50kg, 1m55–1m63), M (51–59kg, 1m62–1m70), L (60–68kg, 1m68–1m75), XL (>68kg); giày EU 36–43.
-4. Chính sách: Miễn phí giao hàng toàn quốc đơn từ 5.000.000 ₫, đổi trả trong 7 ngày tại showroom Đồng Khởi Q.1 TP.HCM, thanh toán COD / chuyển khoản QR SePay.
+4. Chính sách: Phí giao hàng được tính theo biểu phí GHN dựa trên địa chỉ, khối lượng và dịch vụ; hệ thống hiển thị phí trước khi đặt hàng. Đổi trả trong 7 ngày tại showroom Đồng Khởi Q.1 TP.HCM, thanh toán COD / chuyển khoản QR SePay.
 
 Ngữ cảnh hiện tại:
 ${userContext}
@@ -183,7 +183,7 @@ class AiChatService {
 
       const matchedCategories = CATEGORY_HINTS.filter(h => h.terms.some(t => lowerMsg.includes(t))).map(h => h.slug);
       const matchedKeywords = FEATURE_KEYWORDS.filter(k => lowerMsg.includes(k));
-      const orderCodeMatch = cleanMsg.match(/\bAUR-[A-Z0-9-]+\b/i);
+      const orderCodeMatch = cleanMsg.match(/\b(?:AUR-[A-Z0-9-]+|DH[A-Z0-9-]{4,})\b/i);
 
       const [matchedProducts, bestSellers, activeCoupons, userSummary, recentOrders] = await Promise.all([
         AiChatRepository.findMatchingProducts({ categorySlugs: matchedCategories, keywords: matchedKeywords, limit: 4 }),

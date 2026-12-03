@@ -64,12 +64,22 @@ class ReviewRepository {
     };
   }
 
-  static async create({ productId, userName, userEmail, rating, comment, variantInfo }) {
+  static async findByUserAndProduct(userId, productId) {
+    const result = await query(`
+      SELECT TOP (1) id
+      FROM product_reviews
+      WHERE user_id = @userId AND product_id = @productId
+    `, { userId, productId });
+    return result.recordset[0] || null;
+  }
+
+  static async create({ productId, userId, userName, userEmail, rating, comment, variantInfo }) {
     await query(`
-      INSERT INTO product_reviews (product_id, user_name, user_email, rating, comment, variant_info, is_verified_buyer)
-      VALUES (@productId, @userName, @userEmail, @rating, @comment, @variantInfo, 1)
+      INSERT INTO product_reviews (product_id, user_id, user_name, user_email, rating, comment, variant_info, is_verified_buyer)
+      VALUES (@productId, @userId, @userName, @userEmail, @rating, @comment, @variantInfo, 1)
     `, {
       productId: Number(productId) || 1,
+      userId: Number(userId),
       userName,
       userEmail: userEmail || '',
       rating: Number(rating) || 5,
@@ -92,13 +102,45 @@ class ReviewRepository {
     return result.recordset.length > 0;
   }
 
-  static async like(id) {
+  static async like(id, userId) {
     const reviewId = Number(id);
-    if (!Number.isInteger(reviewId) || reviewId < 1 || reviewId > 2147483647) return false;
-    const result = await query(
-      'UPDATE product_reviews SET helpful_count = ISNULL(helpful_count, 0) + 1 WHERE id = @id', { id: reviewId }
-    );
-    return result.rowsAffected[0] > 0;
+    const accountId = Number(userId);
+    if (!Number.isInteger(reviewId) || reviewId < 1 || reviewId > 2147483647
+      || !Number.isInteger(accountId) || accountId < 1) {
+      return { reviewExists: false, alreadyLiked: false, inserted: false, helpfulCount: 0 };
+    }
+    const result = await query(`
+      DECLARE @reviewExists BIT = CASE WHEN EXISTS (
+        SELECT 1 FROM product_reviews WHERE id = @reviewId
+      ) THEN 1 ELSE 0 END;
+      DECLARE @alreadyLiked BIT = 0;
+      DECLARE @inserted BIT = 0;
+
+      IF @reviewExists = 1 AND EXISTS (
+        SELECT 1 FROM review_likes WHERE review_id = @reviewId AND user_id = @userId
+      ) SET @alreadyLiked = 1;
+
+      IF @reviewExists = 1 AND @alreadyLiked = 0
+      BEGIN
+        BEGIN TRY
+          INSERT INTO review_likes (review_id, user_id) VALUES (@reviewId, @userId);
+          UPDATE product_reviews
+          SET helpful_count = ISNULL(helpful_count, 0) + 1
+          WHERE id = @reviewId;
+          SET @inserted = 1;
+        END TRY
+        BEGIN CATCH
+          IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
+          SET @alreadyLiked = 1;
+        END CATCH;
+      END;
+
+      SELECT @reviewExists AS reviewExists,
+             @alreadyLiked AS alreadyLiked,
+             @inserted AS inserted,
+             (SELECT ISNULL(helpful_count, 0) FROM product_reviews WHERE id = @reviewId) AS helpfulCount;
+    `, { reviewId, userId: accountId });
+    return result.recordset[0] || { reviewExists: false, alreadyLiked: false, inserted: false, helpfulCount: 0 };
   }
 
   static async findAllForAdmin({ page, limit } = {}) {

@@ -19,8 +19,7 @@ const ALLOWED_TRANSITIONS = {
     ORDER_STATUS.CANCELLED
   ],
   [ORDER_STATUS.SHIPPED]: [
-    ORDER_STATUS.COMPLETED,
-    ORDER_STATUS.CANCELLED // Trường hợp khách từ chối nhận, hoàn kho
+    ORDER_STATUS.COMPLETED
   ],
   [ORDER_STATUS.COMPLETED]: [], // Trạng thái kết thúc - Không cho phép chuyển ngược
   [ORDER_STATUS.CANCELLED]: []  // Trạng thái hủy - Tồn kho đã hoàn, không cho phép kích hoạt lại
@@ -50,10 +49,11 @@ class OrderStateMachine {
 
     // Kiểm tra quy tắc nghiệp vụ đặc thù
     if (order) {
-      // 1. Không cho phép chuyển sang SHIPPED hoặc COMPLETED nếu đơn thanh toán online (VISA / SePay) mà chưa thanh toán
-      if ([ORDER_STATUS.SHIPPED, ORDER_STATUS.COMPLETED].includes(newStatus)) {
+      // 1. Đơn online chưa thanh toán không được đi vào bất kỳ bước xử lý/xuất kho nào.
+      // Frontend có thể bị bỏ qua nên quy tắc này phải được bảo vệ ở backend.
+      if ([ORDER_STATUS.CONFIRMED, ORDER_STATUS.PROCESSING, ORDER_STATUS.SHIPPED, ORDER_STATUS.COMPLETED].includes(newStatus)) {
         if (order.payment_method !== PAYMENT_METHOD.COD && order.payment_status !== PAYMENT_STATUS.PAID) {
-          const err = new Error(`Đơn hàng (${order.payment_method}) chưa thanh toán (Trạng thái: ${order.payment_status}), không thể xuất kho hoặc hoàn thành.`);
+          const err = new Error(`Đơn hàng (${order.payment_method}) chưa thanh toán (Trạng thái: ${order.payment_status}), không thể xác nhận, chuẩn bị hàng hoặc giao hàng.`);
           err.statusCode = 400;
           throw err;
         }
@@ -75,4 +75,3 @@ module.exports = {
   OrderStateMachine,
   ALLOWED_TRANSITIONS
 };
-

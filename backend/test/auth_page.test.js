@@ -30,7 +30,9 @@ async function page(sessionStorage = storage()) {
   };
   const context = vm.createContext({
     document, sessionStorage, localStorage: storage(), window: { location: { href: '' } },
-    fetch: (url, options) => fetch(`http://127.0.0.1:3000${url}`, options)
+    fetch: (url, options) => fetch(`http://127.0.0.1:3000${url}`, options),
+    setInterval,
+    clearInterval
   });
   vm.runInContext(script, context);
   context.showLuxuryAlert = options => alerts.push(options);

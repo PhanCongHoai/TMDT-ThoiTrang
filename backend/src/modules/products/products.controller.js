@@ -1,12 +1,18 @@
 const ProductService = require('./products.service');
 const ProductRepository = require('./products.repository');
 const ApiResponse = require('../../utils/response');
+const cache = require('../../utils/memoryCache');
 
 class ProductController {
   static async getFilters(req, res, next) {
     try {
       const { category } = req.query;
-      return ApiResponse.success(res, await ProductService.getFilters(category), 'Đã tải bộ lọc');
+      const data = await cache.getOrSet(
+        `products:filters:${category || 'all'}`,
+        15000,
+        () => ProductService.getFilters(category)
+      );
+      return ApiResponse.success(res, data, 'Đã tải bộ lọc');
     } catch (error) {
       next(error);
     }
@@ -25,7 +31,7 @@ class ProductController {
           || (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
         return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
       }
-      const result = await ProductService.getProducts({
+      const filters = {
         category,
         search,
         tag,
@@ -39,7 +45,12 @@ class ProductController {
         minPrice,
         maxPrice,
         sort
-      });
+      };
+      const result = await cache.getOrSet(
+        `products:list:${JSON.stringify(filters)}`,
+        15000,
+        () => ProductService.getProducts(filters)
+      );
       return ApiResponse.success(res, result.items, 'Lấy danh sách sản phẩm thành công', 200, {
         total: result.pagination.total,
         pagination: result.pagination
@@ -138,6 +149,7 @@ class ProductController {
         images
       });
 
+      cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
       return ApiResponse.success(res, result, `Đã thêm sản phẩm "${trimmedName}" thành công vào Cơ Sở Dữ Liệu!`, 201);
     } catch (err) {
       next(err);
@@ -148,6 +160,7 @@ class ProductController {
     try {
       const { id } = req.params;
       await ProductService.deleteProduct(id);
+      cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
       return ApiResponse.success(res, null, `Đã xóa/ẩn sản phẩm #${id} khỏi hệ thống thành công!`);
     } catch (err) {
       next(err);
@@ -156,7 +169,7 @@ class ProductController {
 
   static async getCategories(req, res, next) {
     try {
-      const categories = await ProductService.getCategories();
+      const categories = await cache.getOrSet('products:categories', 15000, () => ProductService.getCategories());
       return ApiResponse.success(res, categories, 'Lấy danh mục thành công', 200, {
         total: categories.length
       });

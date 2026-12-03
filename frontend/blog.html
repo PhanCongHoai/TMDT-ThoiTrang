@@ -18,7 +18,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> AURALIÈ JOURNAL - ẤN PHẨM MÙA THU 2026 CHÍNH THỨC PHÁT HÀNH</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Miễn Phí Vận Chuyển Hỏa Tốc Đơn Trên 5.000.000đ</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -292,40 +292,8 @@
         <!-- Trending Articles Widget -->
         <div class="blog-sidebar-widget">
           <h3 class="widget-title"><i class="fa-solid fa-fire" style="color: var(--accent-gold);"></i> Đọc Nhiều Nhất</h3>
-          <div style="display: flex; flex-direction: column; gap: 0.8rem;">
-            
-            <a href="blog-detail.html" class="sidebar-trending-item">
-              <img src="assets/card_1.jpg" alt="Power Dressing" class="sidebar-trending-img">
-              <div>
-                <h4 class="sidebar-trending-title">AURALIÈ Autumn Runway 2026: Power Dressing</h4>
-                <span style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-regular fa-eye"></i> 12.4k lượt đọc</span>
-              </div>
-            </a>
-
-            <a href="blog-detail.html" class="sidebar-trending-item">
-              <img src="assets/card_2.jpg" alt="Lụa Mulberry" class="sidebar-trending-img">
-              <div>
-                <h4 class="sidebar-trending-title">Bảo Vật Lụa Tơ Tằm Mulberry 100% Cắt May</h4>
-                <span style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-regular fa-eye"></i> 9.8k lượt đọc</span>
-              </div>
-            </a>
-
-            <a href="blog-detail.html" class="sidebar-trending-item">
-              <img src="assets/card_3.jpg" alt="Chăm sóc lụa" class="sidebar-trending-img">
-              <div>
-                <h4 class="sidebar-trending-title">5 Quy Tắc Giữ Đầm Lụa Haute Couture Như Mới</h4>
-                <span style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-regular fa-eye"></i> 8.1k lượt đọc</span>
-              </div>
-            </a>
-
-            <a href="blog-detail.html" class="sidebar-trending-item">
-              <img src="assets/card_5.jpg" alt="VIP Lounge" class="sidebar-trending-img">
-              <div>
-                <h4 class="sidebar-trending-title">Khám Phá Lounge May Đo Riêng Cho VIP</h4>
-                <span style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-regular fa-eye"></i> 6.5k lượt đọc</span>
-              </div>
-            </a>
-
+          <div id="blog-trending-list" style="display: flex; flex-direction: column; gap: 0.8rem;">
+            <p style="font-size:0.85rem;color:var(--text-muted);margin:0;">Đang tải bài viết nổi bật...</p>
           </div>
         </div>
 
@@ -417,6 +385,10 @@
 
   <!-- Application JS -->
   <script src="js/commerce.js"></script>
+  <script src="js/storefront-alerts.js"></script>
+  <script src="js/storefront-journal.js"></script>
+  <script src="js/storefront-lookbook.js"></script>
+  <script src="js/storefront-chatbot.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

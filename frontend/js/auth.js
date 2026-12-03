@@ -45,6 +45,7 @@ window.saveAuthSession = function (token, user) {
   localStorage.setItem('userId', String(user.id));
   // Đảm bảo KHÔNG lưu password plaintext
   localStorage.removeItem('savedUserPassword');
+  window.AuralieCartStorage?.migrateToUser(user);
   if (window.AuralieTracking && typeof window.AuralieTracking.onUserAuthenticated === 'function') {
     window.AuralieTracking.onUserAuthenticated();
   }
@@ -54,6 +55,7 @@ window.saveAuthSession = function (token, user) {
  * Đăng xuất — xóa token và chuyển về login
  */
 window.logout = function () {
+  window.AuralieCartStorage?.migrateActiveLegacyCart();
   if (window.AuralieTracking && typeof window.AuralieTracking.track === 'function') {
     window.AuralieTracking.track('logout');
   }

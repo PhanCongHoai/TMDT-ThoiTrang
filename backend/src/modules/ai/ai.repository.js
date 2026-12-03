@@ -288,6 +288,7 @@ class AiChatRepository {
       SELECT TOP (@limit) code, discount_type, discount_value, min_order_amount, max_discount_amount, expiry_date
       FROM coupons
       WHERE is_active = 1
+        AND UPPER(code) NOT LIKE 'TEST%'
         AND (expiry_date IS NULL OR expiry_date >= SYSDATETIME())
         AND (usage_limit IS NULL OR used_count < usage_limit)
       ORDER BY discount_value DESC, id ASC

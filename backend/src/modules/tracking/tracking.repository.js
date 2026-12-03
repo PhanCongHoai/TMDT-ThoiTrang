@@ -46,7 +46,12 @@ class TrackingRepository {
       WHEN MATCHED THEN
         UPDATE SET
           last_activity_at = SYSUTCDATETIME(),
-          user_id = COALESCE(@userId, target.user_id)
+          ended_at = NULL,
+          user_id = COALESCE(@userId, target.user_id),
+          traffic_source = COALESCE(target.traffic_source, @trafficSource),
+          utm_source = COALESCE(target.utm_source, @utmSource),
+          utm_medium = COALESCE(target.utm_medium, @utmMedium),
+          utm_campaign = COALESCE(target.utm_campaign, @utmCampaign)
       WHEN NOT MATCHED THEN
         INSERT (
           session_id, user_id, anonymous_id, started_at, last_activity_at,
@@ -91,14 +96,18 @@ class TrackingRepository {
   /**
    * Liên kết lịch sử anonymous_id với user_id sau khi khách đăng nhập
    */
-  static async linkAnonymousToUser(anonymousId, userId) {
+  static async linkAnonymousToUser(anonymousId, userId, userEmail = null) {
     if (!anonymousId || !userId) return;
     await query(`
       UPDATE user_sessions SET user_id = @userId WHERE anonymous_id = @anonymousId AND user_id IS NULL;
       UPDATE user_events SET user_id = @userId WHERE anonymous_id = @anonymousId AND user_id IS NULL;
       UPDATE user_search_history SET user_id = @userId WHERE anonymous_id = @anonymousId AND user_id IS NULL;
       UPDATE product_interactions SET user_id = @userId WHERE anonymous_id = @anonymousId AND user_id IS NULL;
-    `, { anonymousId, userId });
+      UPDATE abandoned_carts
+      SET user_id = @userId,
+          user_email = COALESCE(user_email, @userEmail)
+      WHERE anonymous_id = @anonymousId AND user_id IS NULL;
+    `, { anonymousId, userId, userEmail: userEmail || null });
   }
 
   /**

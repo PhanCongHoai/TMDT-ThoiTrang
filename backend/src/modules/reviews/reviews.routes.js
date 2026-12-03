@@ -7,7 +7,7 @@ const { verifyToken, requireAdmin } = require('../../middlewares/auth.middleware
 router.get('/products/:id/reviews', ReviewController.getProductReviews);
 router.get('/products/:id/reviews/eligibility', verifyToken, ReviewController.checkEligibility);
 router.post('/reviews', verifyToken, ReviewController.createReview);
-router.post('/reviews/:id/like', ReviewController.likeReview);
+router.post('/reviews/:id/like', verifyToken, ReviewController.likeReview);
 
 // Admin-only endpoints
 router.get('/admin/reviews', verifyToken, requireAdmin, ReviewController.getAdminReviews);

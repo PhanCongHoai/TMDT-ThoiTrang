@@ -131,9 +131,9 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 7. Thêm Đơn Hàng Mẫu (Orders từ Admin Dashboard & Khách VIP)
 INSERT INTO orders (id, user_id, order_code, total_amount, discount_amount, shipping_fee, shipping_address, phone_number, payment_method, payment_status, tracking_code, status, created_at) VALUES
-(1, 2, 'AUR-2026-992', 18900000.00, 3000000.00, 0, 'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', '0908888999', 'VNPAY_QR', 'PAID', 'GHN-VN-99210088', 'SHIPPED', CURRENT_TIMESTAMP - INTERVAL '2 days'),
-(2, 3, 'AUR-2026-781', 18900000.00, 0, 0, 'Villa Golden River Aqua 1, Q.1, TP.HCM', '0912345678', 'VISA', 'PAID', 'VNPOST-77123991', 'COMPLETED', CURRENT_TIMESTAMP - INTERVAL '5 days'),
-(3, 4, 'AUR-2026-554', 25000000.00, 1000000.00, 0, 'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', '0933112233', 'VISA', 'PAID', 'GHN-VN-55409122', 'PROCESSING', CURRENT_TIMESTAMP - INTERVAL '1 days'),
+(1, 2, 'AUR-2026-992', 18900000.00, 3000000.00, 0, 'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', '0908888999', 'SEPAY_QR', 'PAID', 'GHN-VN-99210088', 'SHIPPED', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+(2, 3, 'AUR-2026-781', 18900000.00, 0, 0, 'Villa Golden River Aqua 1, Q.1, TP.HCM', '0912345678', 'SEPAY_QR', 'PAID', 'VNPOST-77123991', 'COMPLETED', CURRENT_TIMESTAMP - INTERVAL '5 days'),
+(3, 4, 'AUR-2026-554', 25000000.00, 1000000.00, 0, 'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', '0933112233', 'SEPAY_QR', 'PAID', 'GHN-VN-55409122', 'PROCESSING', CURRENT_TIMESTAMP - INTERVAL '1 days'),
 (4, 5, 'AUR-2026-102', 12500000.00, 0, 0, 'Khu Biệt Thự Thảo Điền, Q.2, TP.HCM', '0977665544', 'COD', 'UNPAID', 'GHN-VN-10287411', 'PENDING', CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 
@@ -209,9 +209,9 @@ INSERT INTO inventory_imports (id, batch_code, supplier_name, total_quantity, to
 (3, 'IMP-BATCH-2026-003', 'Xưởng Lụa Tơ Tằm Bảo Lộc (Việt Nam)', 200, 320000000.00, 'Admin Executive', 'Lụa tơ tằm Mulberry 100% nguyên bản dệt đầm dạ hội')
 ON CONFLICT (id) DO NOTHING;
 
--- 18. Thêm Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - VNPAY, VISA, COD)
+-- 18. Thêm Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - SePay QR, COD)
 INSERT INTO payment_transactions (id, transaction_code, order_id, payment_method, amount, gateway_response_code, status) VALUES
-(1, 'VNPAY-TRANS-99882211', 1, 'VNPAY_QR', 18900000.00, '00', 'SUCCESS'),
-(2, 'VISA-TRANS-77112233', 2, 'VISA', 18900000.00, '00', 'SUCCESS'),
-(3, 'VISA-TRANS-55449911', 3, 'VISA', 25000000.00, '00', 'SUCCESS')
+(1, 'SEPAY-TRANS-99882211', 1, 'SEPAY_QR', 18900000.00, '00', 'SUCCESS'),
+(2, 'SEPAY-TRANS-77112233', 2, 'SEPAY_QR', 18900000.00, '00', 'SUCCESS'),
+(3, 'SEPAY-TRANS-55449911', 3, 'SEPAY_QR', 25000000.00, '00', 'SUCCESS')
 ON CONFLICT (id) DO NOTHING;

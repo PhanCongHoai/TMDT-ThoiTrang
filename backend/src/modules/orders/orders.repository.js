@@ -51,7 +51,10 @@ class OrderRepository {
     if (!code) return null;
     const res = await query(`
       SELECT * FROM coupons 
-      WHERE code = @code AND is_active = 1
+      WHERE code = @code
+        AND is_active = 1
+        AND (expiry_date IS NULL OR expiry_date >= SYSUTCDATETIME())
+        AND (usage_limit IS NULL OR ISNULL(used_count, 0) < usage_limit)
     `, { code: String(code).trim().toUpperCase() });
     return res.recordset[0] || null;
   }
@@ -528,8 +531,10 @@ class OrderRepository {
     }
 
     if (endDate && endDate.trim()) {
-      baseWhereClauses.push('o.created_at <= @endDate');
-      req.input('endDate', sql.DateTime2, new Date(endDate));
+      const end = new Date(endDate);
+      end.setDate(end.getDate() + 1);
+      baseWhereClauses.push('o.created_at < @endDate');
+      req.input('endDate', sql.DateTime2, end);
     }
 
     const baseWhereSql = baseWhereClauses.join(' AND ');
@@ -625,7 +630,7 @@ class OrderRepository {
   /**
    * Cập nhật trạng thái đơn hàng (Admin) - Ghi lịch sử trạng thái, mốc hoàn tất và thu tiền COD
    */
-  static async updateStatus(id, status, actor = null) {
+  static async updateStatus(id, status, actor = null, trackingCode = null) {
     const pool = await poolPromise;
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
@@ -646,11 +651,13 @@ class OrderRepository {
       await new sql.Request(transaction)
         .input('id', sql.Int, id)
         .input('status', sql.NVarChar(30), status)
+        .input('trackingCode', sql.NVarChar(50), trackingCode ? String(trackingCode).trim() : null)
         .input('isCompleting', sql.Bit, isCompleting ? 1 : 0)
         .input('collectCod', sql.Bit, shouldCollectCod ? 1 : 0)
         .query(`
           UPDATE orders
           SET status = @status,
+              tracking_code = COALESCE(NULLIF(@trackingCode, N''), tracking_code),
               completed_at = CASE WHEN @isCompleting = 1 THEN COALESCE(completed_at, SYSDATETIME()) ELSE completed_at END,
               payment_status = CASE WHEN @collectCod = 1 THEN N'PAID' ELSE payment_status END,
               paid_at = CASE WHEN @collectCod = 1 THEN COALESCE(paid_at, SYSDATETIME()) ELSE paid_at END

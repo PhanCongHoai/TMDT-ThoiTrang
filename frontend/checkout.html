@@ -17,7 +17,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Miễn Phí Vận Chuyển Hỏa Tốc Đơn Trên 5.000.000đ</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -180,16 +180,6 @@
                 </div>
               </div>
 
-              <!-- VISA -->
-              <div class="payment-method-card" data-method="VISA">
-                <div class="payment-method-info">
-                  <div class="payment-method-icon"><i class="fa-brands fa-cc-visa"></i></div>
-                  <div>
-                    <div class="payment-method-name">Thẻ Tín Dụng Quốc Tế</div>
-                    <div class="payment-method-tag">Visa, MasterCard, JCB cao cấp</div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -202,7 +192,7 @@
           <h2 class="widget-title">Tóm tắt đơn hàng</h2>
           <div class="checkout-total-row"><span>Tạm tính</span><strong id="checkout-subtotal">0 ₫</strong></div>
           <div class="checkout-total-row"><span>Giảm giá</span><strong id="checkout-discount">0 ₫</strong></div>
-          <div class="checkout-total-row"><span>Vận chuyển</span><span>Miễn phí</span></div>
+          <div class="checkout-total-row"><span>Vận chuyển</span><span id="checkout-shipping-fee">Tính theo GHN</span></div>
           <div class="checkout-total-row checkout-grand-total"><span>Tổng thanh toán</span><strong id="checkout-total">0 ₫</strong></div>
           <label for="coupon-code-input">Mã ưu đãi</label>
           <div class="checkout-coupon"><input id="coupon-code-input" placeholder="Nhập mã ưu đãi"><button type="button" id="apply-coupon-btn" class="btn-primary-luxury">Áp dụng</button></div>
@@ -268,6 +258,10 @@
 
   <script type="module" src="js/services/tracking/trackingService.js"></script>
   <script src="js/commerce.js"></script>
+  <script src="js/storefront-alerts.js"></script>
+  <script src="js/storefront-journal.js"></script>
+  <script src="js/storefront-lookbook.js"></script>
+  <script src="js/storefront-chatbot.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

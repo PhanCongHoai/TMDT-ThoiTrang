@@ -20,6 +20,7 @@ class Request {
     if(sql.includes('INSERT INTO product_variants')){const id=100+state.variants.length;state.variants.push({id,product_id:p.productId,size:p.size,color:p.color,stock_quantity:p.quantity});return{recordset:[{id}]};}
     if(sql.includes('UPDATE product_variants')){const v=state.variants.find(x=>x.id===p.variantId&&x.stock_quantity===p.before);if(v)v.stock_quantity=p.quantity;return{rowsAffected:[v?1:0]};}
     if(sql.includes('INSERT INTO inventory_imports')){if(failLog)throw Error('Simulated log failure');state.logs.push({batch_code:p.batchCode,total_quantity:p.quantity,notes:p.notes});return{recordset:[]};}
+    if(sql.includes('INSERT INTO dbo.inventory_movements'))return{recordset:[]};
     throw Error('Unexpected SQL');
   }
 }

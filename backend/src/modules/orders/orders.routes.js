@@ -61,20 +61,6 @@ router.post(
 router.get('/sepay/config', OrderController.getSepayConfig);
 router.post('/sepay/webhook', OrderController.sepayWebhook);
 
-// SePay Simulate endpoint (Development & Admin only, blocked in production)
-router.post(
-  '/sepay/simulate-payment',
-  (req, res, next) => {
-    if (process.env.NODE_ENV === 'production') {
-      return ApiResponse.error(res, 'API Giả lập thanh toán bị vô hiệu hóa hoàn toàn trên môi trường Production.', 403);
-    }
-    next();
-  },
-  verifyToken,
-  requireAdmin,
-  OrderController.simulateSepayPayment
-);
-
 // Admin-only endpoints
 router.get('/orders', verifyToken, requireAdmin, OrderController.getAllOrders);
 router.put('/orders/:id/status', verifyToken, requireAdmin, OrderController.updateStatus);

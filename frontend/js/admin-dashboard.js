@@ -32,6 +32,8 @@
     if (params.status && params.status !== 'ALL') query.set('status', params.status);
     if (params.paymentStatus) query.set('paymentStatus', params.paymentStatus);
     if (params.paymentMethod) query.set('paymentMethod', params.paymentMethod);
+    if (params.startDate) query.set('startDate', params.startDate);
+    if (params.endDate) query.set('endDate', params.endDate);
     return request(`/api/v1/orders?${query.toString()}`, { responseEnvelope: true });
   }
 
@@ -529,7 +531,7 @@
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
         <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
-        <label>Phương thức<select name="method"><option value="">Tất cả</option><option value="SEPAY_QR">SePay QR</option><option value="COD">COD</option><option value="VISA">VISA</option></select></label>
+        <label>Phương thức<select name="method"><option value="">Tất cả</option><option value="SEPAY_QR">SePay QR</option><option value="COD">COD</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem dòng tiền</button>
       <div data-report-output aria-live="polite"></div>`, form => {
@@ -591,8 +593,29 @@
           const s = data.summary;
           output.innerHTML = `<p><strong>Dự kiến:</strong> ${currency(s.totalExpected)} · <strong>Thực nhận:</strong> ${currency(s.totalReceived)} · <strong>Chênh lệch:</strong> ${currency(s.totalDiscrepancy)}</p>
             ${table(['Mã tham chiếu', 'Mã đơn', 'Nguồn', 'Dự kiến', 'Thực nhận', 'Chênh lệch', 'Trạng thái', 'Mã GD'],
-            data.items.map(r => [r.reference_code, r.order_code || '—', r.record_source, currency(r.expected_amount), currency(r.received_amount), currency(r.discrepancy), r.reconciliation_status, r.transaction_codes || '—']))}
+            data.items.map(r => [r.reference_code, r.order_code || '—', r.record_source, currency(r.expected_amount), currency(r.received_amount), currency(r.discrepancy), r.reconciliation_status, r.transaction_codes || '—']),
+            index => data.items[index].unmatched_id
+              ? `<button type="button" class="admin-action-btn" data-reconcile-id="${Number(data.items[index].unmatched_id)}">Gắn vào đơn</button>` : '—')}
             <div id="reconciliation-pagination" class="store-pagination-bar"></div>`;
+          output.querySelectorAll('[data-reconcile-id]').forEach(button => {
+            button.onclick = async () => {
+              const item = data.items.find(row => Number(row.unmatched_id) === Number(button.dataset.reconcileId));
+              if (!item || button.disabled) return;
+              const values = await Commerce.dialog('Gắn giao dịch SePay vào đơn', `
+                <p>Giao dịch <strong>${Commerce.escape(item.reference_code)}</strong> trị giá <strong>${currency(item.received_amount)}</strong> sẽ được ghi nhận vào đơn.</p>
+                <label>Mã đơn hàng<input name="orderCode" required maxlength="50" placeholder="VD: AUR-2026-0001"></label>`, 'Gắn giao dịch');
+              if (!values?.orderCode) return;
+              button.disabled = true;
+              try {
+                await request(`/api/v1/admin/reports/payment-reconciliation/unmatched/${Number(item.unmatched_id)}/resolve`, {
+                  method: 'POST', body: JSON.stringify({ matchedStatus: 'MATCHED', matchedOrderCode: values.orderCode })
+                });
+                await refresh(reconPage);
+                await Commerce.notify('Đã ghi nhận giao dịch và cập nhật trạng thái thanh toán của đơn.');
+              } catch (error) { await Commerce.notify(error.message); }
+              finally { button.disabled = false; }
+            };
+          });
           Commerce.renderPagination(output.querySelector('#reconciliation-pagination'), data.pagination, nextPage => void refresh(nextPage), 'bản ghi');
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p>`;
@@ -611,10 +634,27 @@
         <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="CONFIRMED">Đã xác nhận</option><option value="PENDING">Chờ duyệt</option><option value="REJECTED">Từ chối</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
+      <button type="button" class="review-pill" data-create-refund>Tạo yêu cầu hoàn tiền</button>
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
+      const createButton = form.querySelector('[data-create-refund]');
       let refundsPage = 1;
+      createButton.onclick = async () => {
+        const values = await Commerce.dialog('Tạo yêu cầu hoàn tiền', `
+          <p>Yêu cầu mới sẽ ở trạng thái <strong>Chờ duyệt</strong>. Chỉ xác nhận sau khi đã chuyển tiền thực tế cho khách.</p>
+          <label>Mã đơn hàng<input name="orderId" type="number" min="1" required></label>
+          <label>Số tiền hoàn<input name="amount" type="number" min="1" step="1" required></label>
+          <label>Lý do<textarea name="reason" maxlength="500" required placeholder="Ví dụ: Khách trả hàng, hoàn phần chuyển dư..."></textarea></label>`, 'Tạo yêu cầu');
+        if (!values) return;
+        try {
+          await request('/api/v1/admin/reports/refunds', { method: 'POST', body: JSON.stringify({
+            orderId: Number(values.orderId), amount: Number(values.amount), reason: values.reason, status: 'PENDING'
+          }) });
+          await refresh(refundsPage);
+          await Commerce.notify('Đã tạo yêu cầu hoàn tiền ở trạng thái chờ duyệt.');
+        } catch (error) { await Commerce.notify(error.message); }
+      };
       async function refresh(page = 1) {
         refundsPage = Math.max(1, Number(page) || 1);
         const params = {

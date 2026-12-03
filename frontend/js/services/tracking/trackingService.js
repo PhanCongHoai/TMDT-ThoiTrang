@@ -109,7 +109,7 @@ const AuralieTracking = {
 
     const banner = document.createElement('div');
     banner.id = 'auralie-consent-banner';
-    banner.style.cssText = 'position:fixed;bottom:16px;left:16px;right:16px;max-width:560px;background:#111;color:#fff;padding:16px 20px;border:1px solid rgba(212,175,55,0.45);border-radius:10px;z-index:9999;box-shadow:0 12px 32px rgba(0,0,0,0.35);font-size:13px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;';
+    banner.className = 'auralie-consent-banner';
     banner.innerHTML = `
       <div style="flex:1;min-width:240px;line-height:1.45;">
         <strong style="color:#d4af37;">AURALIÈ Privacy:</strong> Chúng tôi sử dụng dữ liệu tương tác để cải thiện gợi ý trang phục & trải nghiệm mua sắm.

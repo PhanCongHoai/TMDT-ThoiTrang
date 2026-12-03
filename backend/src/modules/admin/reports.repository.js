@@ -1,6 +1,7 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+const OrderRepository = require('../orders/orders.repository');
 
 const { periodExpressions: PERIOD_EXPRESSIONS } = require('./report-period');
 
@@ -64,7 +65,7 @@ class AdminReportsRepository {
   static async getCashFlowReport({ period = 'month', from, to, method, type = 'ALL', page, limit } = {}) {
     const filters = validateReportFilters({ period, from, to });
     const pg = parsePagination({ page, limit }, 10, 100);
-    const allowedMethods = ['SEPAY_QR', 'COD', 'VISA', 'VNPAY_QR'];
+    const allowedMethods = ['SEPAY_QR', 'COD'];
     const cleanMethod = method ? String(method).trim().toUpperCase() : null;
     if (cleanMethod && !allowedMethods.includes(cleanMethod)) {
       throw createHttpError('Phương thức thanh toán lọc không hợp lệ.');
@@ -356,6 +357,57 @@ class AdminReportsRepository {
     if (!['MATCHED', 'IGNORED'].includes(matchedStatus)) {
       throw createHttpError('Trạng thái xử lý phải là MATCHED hoặc IGNORED.');
     }
+    const unmatchedRes = await query(`
+      SELECT * FROM dbo.sepay_unmatched_transactions WHERE id = @id
+    `, { id: unmatchedId });
+    const unmatched = unmatchedRes.recordset[0];
+    if (!unmatched) {
+      throw createHttpError('Không tìm thấy giao dịch chưa khớp.', 404);
+    }
+
+    if (matchedStatus === 'MATCHED') {
+      const orderCode = String(matchedOrderCode || '').trim().toUpperCase();
+      if (!orderCode) throw createHttpError('Cần nhập mã đơn hàng để gắn giao dịch.');
+      const orderRes = await query(`
+        SELECT id, order_code, status, payment_method, payment_status, total_amount
+        FROM orders WHERE order_code = @orderCode
+      `, { orderCode });
+      const order = orderRes.recordset[0];
+      if (!order) throw createHttpError(`Không tìm thấy đơn hàng ${orderCode}.`, 404);
+      if (order.payment_method !== 'SEPAY_QR') throw createHttpError('Chỉ được gắn giao dịch SePay vào đơn thanh toán SePay.');
+
+      const paidRes = await query(`
+        SELECT COALESCE(SUM(amount), 0) AS total_paid
+        FROM payment_transactions
+        WHERE order_id = @orderId AND status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')
+      `, { orderId: order.id });
+      const totalPaid = Number(paidRes.recordset[0]?.total_paid || 0) + Number(unmatched.amount || 0);
+      const totalAmount = Number(order.total_amount || 0);
+      const isLate = order.status === 'CANCELLED';
+      const paymentStatus = isLate ? null : (totalPaid >= totalAmount ? 'PAID' : 'PARTIALLY_PAID');
+      const nextStatus = isLate ? null : (totalPaid >= totalAmount ? 'CONFIRMED' : 'PENDING');
+      const txStatus = isLate ? 'LATE_PAYMENT' : (totalPaid > totalAmount ? 'OVERPAYMENT_OR_EXTRA' : 'SUCCESS');
+      const recorded = await OrderRepository.recordPaymentAndProcessOrder({
+        orderId: order.id,
+        transactionCode: unmatched.transaction_code,
+        paymentMethod: 'SEPAY_QR',
+        amount: Number(unmatched.amount),
+        gatewayResponseCode: '00',
+        txStatus,
+        newPaymentStatus: paymentStatus,
+        newOrderStatus: nextStatus
+      });
+      if (!recorded?.duplicate) {
+        await query(`
+          UPDATE dbo.sepay_unmatched_transactions
+          SET matched_status = N'MATCHED', matched_order_code = @matchedOrderCode,
+              matched_by = @matchedBy, matched_at = SYSUTCDATETIME()
+          WHERE id = @id
+        `, { id: unmatchedId, matchedOrderCode: orderCode, matchedBy: actor?.id || null });
+      }
+      return { ...unmatched, matched_status: 'MATCHED', matched_order_code: orderCode, payment: recorded };
+    }
+
     const res = await query(`
       UPDATE dbo.sepay_unmatched_transactions
       SET matched_status = @matchedStatus,
@@ -370,9 +422,6 @@ class AdminReportsRepository {
       matchedOrderCode: matchedOrderCode ? String(matchedOrderCode).trim().toUpperCase() : null,
       matchedBy: actor?.id || null
     });
-    if (!res.recordset.length) {
-      throw createHttpError('Không tìm thấy giao dịch chưa khớp.', 404);
-    }
     return res.recordset[0];
   }
 
@@ -559,7 +608,7 @@ class AdminReportsRepository {
   /**
    * Tạo bản ghi hoàn tiền (toàn phần hoặc 1 phần)
    */
-  static async createRefundRecord({ orderId, orderItemId = null, paymentTransactionId = null, amount, reason, status = 'CONFIRMED' } = {}, actor = null) {
+  static async createRefundRecord({ orderId, orderItemId = null, paymentTransactionId = null, amount, reason, status = 'PENDING' } = {}, actor = null) {
     const cleanOrderId = parsePositiveInt(orderId, 'Mã đơn hàng');
     if (!cleanOrderId) throw createHttpError('Vui lòng chọn đơn hàng cần hoàn tiền.');
     const cleanItemId = parsePositiveInt(orderItemId, 'Mã dòng sản phẩm');
@@ -571,9 +620,9 @@ class AdminReportsRepository {
     if (!reason || typeof reason !== 'string' || !reason.trim()) {
       throw createHttpError('Vui lòng nhập lý do hoàn tiền.');
     }
-    const cleanStatus = String(status || 'CONFIRMED').trim().toUpperCase();
-    if (!['PENDING', 'CONFIRMED'].includes(cleanStatus)) {
-      throw createHttpError('Trạng thái khởi tạo hoàn tiền phải là PENDING hoặc CONFIRMED.');
+    const cleanStatus = String(status || 'PENDING').trim().toUpperCase();
+    if (cleanStatus !== 'PENDING') {
+      throw createHttpError('Yêu cầu hoàn tiền mới phải bắt đầu ở trạng thái PENDING và cần được xác nhận sau khi chuyển tiền.');
     }
 
     const pool = await poolPromise;

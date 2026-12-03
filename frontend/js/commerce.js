@@ -2,10 +2,26 @@
 (() => {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const token = () => sessionStorage.getItem('auralie_token');
-  async function request(url, { responseEnvelope = false, ...options } = {}) {
+  async function request(url, { responseEnvelope = false, _retried = false, ...options } = {}) {
     const response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...(token() ? { Authorization: `Bearer ${token()}` } : {}), ...options.headers } });
-    const result = await response.json();
-    if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Không thể thực hiện yêu cầu.');
+    const rawText = await response.text();
+    let result = null;
+    if (rawText) {
+      try {
+        result = JSON.parse(rawText);
+      } catch {
+        result = null;
+      }
+    }
+    if (!result && !_retried && [502, 503, 504].includes(response.status)) {
+      await new Promise(resolve => setTimeout(resolve, 700));
+      return request(url, { responseEnvelope, _retried: true, ...options });
+    }
+    if (!response.ok || !result || result.status !== 'success') {
+      const error = new Error(result?.message || (response.status >= 500 ? 'Máy chủ đang khởi động lại, vui lòng thử lại sau giây lát.' : 'Không thể thực hiện yêu cầu.'));
+      error.status = response.status;
+      throw error;
+    }
     return responseEnvelope ? result : result.data;
   }
   function dialog(title, content, confirmText = 'Tiếp tục', setup = () => {}, cancelText = 'Quay lại') {
@@ -52,11 +68,11 @@
     location.href = 'login.html';
   }
 
-  async function requireUser(returnTo = 'cart.html') {
+  async function requireUser(returnTo = 'cart.html', action = 'thêm sản phẩm vào giỏ hàng và thanh toán') {
     try { if (token()) return await request('/api/v1/auth/me'); } catch (error) { /* Request login again. */ }
     sessionStorage.removeItem('auralie_token');
     sessionStorage.removeItem('auralie_user');
-    const answer = await dialog('Yêu cầu đăng nhập', '<p>Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng và thanh toán.</p>', 'Đăng nhập');
+    const answer = await dialog('Yêu cầu đăng nhập', `<p>Vui lòng đăng nhập để ${escape(action)}.</p>`, 'Đăng nhập');
     if (answer) redirectToLogin(returnTo);
     return null;
   }
@@ -133,6 +149,8 @@
   }
   function cartChanged() {
     window.appliedCouponDiscount = 0;
+    shippingQuote = null;
+    shippingQuoteError = '';
     saveDraft();
     void refreshCoupon();
   }
@@ -173,15 +191,23 @@
     }).catch(error => { divisionsPromise = null; throw error; });
     return divisionsPromise;
   }
+  let ghnProvincesPromise;
+  function loadGhnProvinces() {
+    if (!ghnProvincesPromise) ghnProvincesPromise = request('/api/v1/shipping/provinces')
+      .then(data => Array.isArray(data) && data.length ? data : Promise.reject(new Error('GHN không trả về danh sách tỉnh hợp lệ.')))
+      .catch(error => { ghnProvincesPromise = null; throw error; });
+    return ghnProvincesPromise;
+  }
   function addressFields(current = {}) {
     const id = `address-${crypto.randomUUID()}`;
     return `<div class="address-picker" data-picker-id="${id}">
+      <div class="address-suggestion-field"><label>Quận / Huyện<input name="district" autocomplete="shipping address-level2" required readonly aria-disabled="true" placeholder="Chọn tỉnh / thành phố trước" value="${escape(current.district || '')}"></label></div>
       <div class="address-suggestion-field"><label>Tỉnh / Thành phố<input name="province" autocomplete="shipping address-level1" required placeholder="Gõ để tìm tỉnh / thành phố" value="${escape(current.province || '')}"></label>
         <span class="address-province-error" id="${id}-province-error" role="status" hidden>Vui lòng chọn tỉnh/thành phố trước</span></div>
       <div class="address-suggestion-field"><label>Phường / Xã<input name="ward" autocomplete="shipping address-level2" required readonly aria-disabled="true" placeholder="Chọn tỉnh / thành phố trước" value="${escape(current.ward || '')}"></label></div>
       <div class="address-suggestion-field"><label>Đường<input name="street" autocomplete="shipping address-line1" required placeholder="Tìm đường đã lưu hoặc nhập tên đường" value="${escape(current.street || '')}"></label></div>
       <label>Số nhà / Tòa nhà / Căn hộ<input name="houseNumber" autocomplete="shipping address-line2" required placeholder="Ví dụ: Số 25, căn hộ A12" value="${escape(current.houseNumber || '')}"></label>
-      <input type="hidden" name="provinceCode"><input type="hidden" name="wardCode"><input type="hidden" name="address">
+      <input type="hidden" name="provinceCode"><input type="hidden" name="districtId"><input type="hidden" name="wardCode"><input type="hidden" name="address">
       ${current.address && !current.provinceCode ? `<p class="address-legacy">Địa chỉ trước đây: ${escape(current.address)}. Vui lòng chọn lại tỉnh và phường/xã để lưu theo từng mục.</p>` : ''}
       <p class="address-picker-status" role="status">Đang tải danh sách tỉnh / thành phố…</p>
     </div>`;
@@ -265,7 +291,102 @@
     if (document.activeElement === input) render();
   }
 
+  async function mountGhnAddressPicker(form, user, current = {}) {
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    const picker = form.querySelector('.address-picker');
+    const status = picker.querySelector('.address-picker-status');
+    const provinceInput = form.elements.province;
+    const districtInput = form.elements.district;
+    const wardInput = form.elements.ward;
+    const streetInput = form.elements.street;
+    const provinceError = picker.querySelector('.address-province-error');
+    let provinces = [];
+    let districts = [];
+    let wards = [];
+    let streets = [];
+    const findProvince = () => provinces.find(row => normalizeName(row.name) === normalizeName(provinceInput.value));
+    const findDistrict = () => districts.find(row => normalizeName(row.name) === normalizeName(districtInput.value));
+    const findWard = () => wards.find(row => normalizeName(row.name) === normalizeName(wardInput.value));
+    const syncAddress = () => {
+      const province = findProvince();
+      const district = findDistrict();
+      const ward = findWard();
+      form.elements.provinceCode.value = province?.id || '';
+      form.elements.districtId.value = district?.id || '';
+      form.elements.wardCode.value = ward?.code || '';
+      form.elements.address.value = province && district && ward
+        ? [form.elements.houseNumber.value.trim(), form.elements.street.value.trim(), ward.name, district.name, province.name].filter(Boolean).join(', ')
+        : '';
+      provinceInput.setCustomValidity(province ? '' : 'Chọn tỉnh/thành phố trong danh sách GHN.');
+      districtInput.setCustomValidity(district ? '' : 'Chọn quận/huyện trong danh sách GHN.');
+      wardInput.setCustomValidity(ward ? '' : 'Chọn phường/xã trong danh sách GHN.');
+      streets = [...new Set(savedAddresses(user)
+        .filter(entry => Number(entry.districtId) === Number(district?.id) && String(entry.wardCode) === String(ward?.code))
+        .map(entry => entry.street).filter(Boolean))];
+    };
+    const loadDistricts = async provinceId => {
+      districts = await request(`/api/v1/shipping/districts?provinceId=${encodeURIComponent(provinceId)}`);
+      districtInput.readOnly = false;
+      districtInput.setAttribute('aria-disabled', 'false');
+    };
+    const loadWards = async districtId => {
+      wards = await request(`/api/v1/shipping/wards?districtId=${encodeURIComponent(districtId)}`);
+      wardInput.readOnly = false;
+      wardInput.setAttribute('aria-disabled', 'false');
+    };
+    try {
+      provinces = await loadGhnProvinces();
+      const pickerId = picker.dataset.pickerId;
+      mountAddressSuggestions(provinceInput, pickerId + '-provinces', () => provinces.map(row => row.name));
+      mountAddressSuggestions(districtInput, pickerId + '-districts', () => districts.map(row => row.name));
+      mountAddressSuggestions(wardInput, pickerId + '-wards', () => wards.map(row => row.name));
+      mountAddressSuggestions(streetInput, pickerId + '-streets', () => streets);
+      provinceInput.addEventListener('input', async () => {
+        const province = findProvince();
+        districtInput.value = '';
+        wardInput.value = '';
+        districts = [];
+        wards = [];
+        districtInput.readOnly = !province;
+        wardInput.readOnly = true;
+        if (province) await loadDistricts(province.id);
+        syncAddress();
+      });
+      districtInput.addEventListener('input', async () => {
+        const district = findDistrict();
+        wardInput.value = '';
+        wards = [];
+        wardInput.readOnly = !district;
+        if (district) await loadWards(district.id);
+        syncAddress();
+      });
+      for (const field of ['ward', 'street', 'houseNumber']) form.elements[field].addEventListener('input', syncAddress);
+      if (current.provinceCode) {
+        const province = provinces.find(row => Number(row.id) === Number(current.provinceCode));
+        if (province) {
+          provinceInput.value = province.name;
+          await loadDistricts(province.id);
+          const district = districts.find(row => Number(row.id) === Number(current.districtId));
+          if (district) {
+            districtInput.value = district.name;
+            await loadWards(district.id);
+          }
+        }
+      }
+      syncAddress();
+      status.textContent = 'Chọn địa chỉ theo dữ liệu GHN để hệ thống tính phí giao hàng thực tế.';
+      submit.disabled = false;
+      return true;
+    } catch (error) {
+      status.textContent = error.message;
+      return false;
+    }
+  }
+
   async function mountAddressPicker(form, user, current = {}) {
+    return mountGhnAddressPicker(form, user, current);
+    /* Legacy local-address picker retained below for rollback compatibility. */
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     const picker = form.querySelector('.address-picker');
@@ -326,6 +447,7 @@
       fullName: 'Nhập họ tên người nhận, tối đa 100 ký tự.',
       phone: 'Nhập số điện thoại bắt đầu bằng 0 hoặc +84, theo sau là 8–11 chữ số.',
       province: 'Chọn tỉnh / thành phố trong danh sách gợi ý.',
+      district: 'Chọn quận / huyện trong danh sách gợi ý.',
       ward: 'Chọn phường / xã thuộc tỉnh / thành phố đã chọn.',
       street: 'Nhập tên đường hoặc chọn từ gợi ý.',
       houseNumber: 'Nhập số nhà, tên tòa nhà hoặc số căn hộ.'
@@ -382,7 +504,47 @@
   let validateShippingForm;
   let checkoutEntries = [];
   let checkoutAddressIndex = 0;
+  let shippingQuote = null;
+  let shippingQuoteError = '';
+  let shippingQuoteRequest = 0;
   const addressKey = entry => JSON.stringify([entry.fullName, entry.phone, entry.address]);
+  async function refreshShippingQuote(paymentMethod = readDraft().paymentMethod || 'SEPAY_QR', address = checkoutEntries[checkoutAddressIndex]) {
+    const requestId = ++shippingQuoteRequest;
+    const items = selectedItems();
+    const districtId = address?.districtId;
+    const wardCode = address?.wardCode;
+    if (!districtId || !wardCode || !items.length) {
+      shippingQuote = null;
+      shippingQuoteError = items.length ? 'Vui lòng chọn địa chỉ GHN đầy đủ để tính phí.' : '';
+      renderCheckoutSummary();
+      return null;
+    }
+    const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.qty || 1), 0);
+    const discount = Math.min(subtotal, window.appliedCouponDiscount || 0);
+    shippingQuote = null;
+    shippingQuoteError = '';
+    renderCheckoutSummary();
+    try {
+      const result = await request('/api/v1/shipping/quote', {
+        method: 'POST',
+        body: JSON.stringify({
+          toDistrictId: Number(districtId),
+          toWardCode: String(wardCode),
+          items: items.map(item => ({ quantity: Number(item.qty || 1) })),
+          codAmount: paymentMethod === 'COD' ? Math.max(0, subtotal - discount) : 0
+        })
+      });
+      if (requestId !== shippingQuoteRequest) return null;
+      shippingQuote = Number(result.shippingFee);
+      shippingQuoteError = '';
+    } catch (error) {
+      if (requestId !== shippingQuoteRequest) return null;
+      shippingQuote = null;
+      shippingQuoteError = 'Chưa thể tính phí vận chuyển. Vui lòng kiểm tra lại địa chỉ hoặc thử lại.';
+    }
+    renderCheckoutSummary();
+    return shippingQuote;
+  }
   function renderDeliveryCard() {
     const entry = checkoutEntries[checkoutAddressIndex];
     if (!entry) return;
@@ -391,6 +553,7 @@
       <div class="delivery-location"><span class="delivery-label">Địa chỉ giao hàng</span><p>${escape(entry.address)}</p></div>
       <div class="delivery-actions"><button type="button" id="change-delivery-address">Thay đổi</button><a class="checkout-edit-address" href="shipping.html?checkout=1&addressIndex=${checkoutAddressIndex}">Sửa địa chỉ</a></div>
     </div>`;
+    void refreshShippingQuote(readDraft().paymentMethod || 'SEPAY_QR', entry);
     document.getElementById('change-delivery-address').onclick = async () => {
       const result = await dialog('Chọn địa chỉ nhận hàng', `<div class="address-book-list">${checkoutEntries.map((address, i) => `<label class="address-book-option"><input type="radio" name="addressIndex" value="${i}" ${i === checkoutAddressIndex ? 'checked' : ''} required><span class="address-book-content"><span class="address-book-person"><strong>${escape(address.fullName)}</strong><span>${escape(address.phone)}</span></span><span class="address-book-location">${escape(address.address)}</span>${i === checkoutAddressIndex ? '<span class="address-book-badge">Đang sử dụng</span>' : ''}</span></label>`).join('')}</div><a class="address-book-add" href="shipping.html?checkout=1&new=1"><span aria-hidden="true">＋</span> Thêm địa chỉ mới</a>`, 'Giao đến địa chỉ này');
       if (result && checkoutEntries[Number(result.addressIndex)]) {
@@ -405,8 +568,7 @@
     if (!button || button.dataset.submitting === '1') return;
     const methods = {
       SEPAY_QR: ['fa-solid fa-qrcode', 'Thanh toán qua SePay'],
-      COD: ['fa-solid fa-money-bill-wave', 'THANH TOÁN', 'KHI NHẬN HÀNG'],
-      VISA: ['fa-brands fa-cc-visa', 'Thanh toán thẻ quốc tế', 'Visa / Mastercard']
+      COD: ['fa-solid fa-money-bill-wave', 'THANH TOÁN', 'KHI NHẬN HÀNG']
     };
     const method = readDraft().paymentMethod;
     const [icon, label, detail] = methods[Object.hasOwn(methods, method) ? method : 'SEPAY_QR'];
@@ -421,10 +583,17 @@
     const money = amount => Number(amount).toLocaleString('vi-VN') + ' ₫';
     const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.qty || 1), 0);
     const discount = Math.min(subtotal, window.appliedCouponDiscount || 0);
+    const shippingFee = Number.isFinite(shippingQuote) ? shippingQuote : null;
     container.innerHTML = items.length ? items.map(item => `<div class="checkout-line">${item.img ? `<img src="${escape(item.img)}" alt="">` : '<span class="product-image-placeholder" aria-label="Chưa có ảnh sản phẩm"></span>'}<div><strong>${escape(item.name)}</strong><p>${escape(item.size || '')} / ${escape(item.color || '')} · Số lượng: ${Number(item.qty || 1)}</p><p>${money(Number(item.price) * Number(item.qty || 1))}</p></div></div>`).join('') : '<p>Chưa chọn sản phẩm để thanh toán. <a href="cart.html">Quay lại giỏ hàng</a></p>';
     document.getElementById('checkout-subtotal').textContent = money(subtotal);
     document.getElementById('checkout-discount').textContent = '-' + money(discount);
-    document.getElementById('checkout-total').textContent = money(Math.max(0, subtotal - discount));
+    const shippingElement = document.getElementById('checkout-shipping-fee');
+    if (shippingElement) shippingElement.textContent = shippingFee === null
+      ? (shippingQuoteError ? 'Chưa thể tính phí vận chuyển' : 'Đang tính phí GHN…')
+      : money(shippingFee);
+    document.getElementById('checkout-total').textContent = shippingFee === null
+      ? '—'
+      : money(Math.max(0, subtotal - discount + shippingFee));
     document.getElementById('coupon-status').textContent = window.couponMessage || '';
     const button = document.getElementById('btn-proceed-checkout');
     if (button.dataset.submitting !== '1') {
@@ -521,6 +690,9 @@
       localStorage.setItem(key(user), JSON.stringify([shipping, ...remaining].slice(0, 10)));
     } else shipping = checkoutEntries[checkoutAddressIndex];
     if (!shipping) throw new Error('Vui lòng chọn địa chỉ nhận hàng.');
+    if (!Number(shipping.districtId) || !String(shipping.wardCode || '').trim()) {
+      throw new Error('Vui lòng chọn lại địa chỉ theo danh sách GHN để tính phí vận chuyển chính xác.');
+    }
 
     const repaired = new Map();
     let needsConfirmation = false;
@@ -544,6 +716,8 @@
       return null;
     }
     if (initialSignature !== selectionSignature()) throw new Error('Giỏ hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
+    const quotedShippingFee = await refreshShippingQuote(paymentMethod, shipping);
+    if (quotedShippingFee === null) throw new Error(shippingQuoteError || 'Vui lòng chọn địa chỉ GHN để tính phí vận chuyển.');
     saveDraft({ paymentMethod });
     return { ...shipping, paymentMethod, userId: user.id, cartItems: initialItems };
   }
@@ -696,6 +870,6 @@
     });
   }
 
-  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, readDraft, saveDraft, restoreDraft, refreshCoupon, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary, renderPagination };
+  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, readDraft, saveDraft, restoreDraft, refreshCoupon, refreshShippingQuote, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary, renderPagination };
   document.addEventListener('DOMContentLoaded', () => { shippingPage(); });
 })();

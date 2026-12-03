@@ -95,7 +95,8 @@ async function run() {
   // 5. Cached AI Forecast & Model Performance
   console.log('\n[5/6] AI Forecasting: Cached Forecast & Model Lifecycle...');
   const fc7 = await AnalyticsService.getCachedForecasts(7);
-  assert.ok(fc7.items.length >= 20, 'Phải có dự báo cho 20 sản phẩm');
+  assert.strictEqual(fc7.items.length, 10, 'Trang đầu mặc định trả 10 sản phẩm dự báo');
+  assert.ok(fc7.summary.totalProducts >= 20, 'Phải có dự báo cho 20 sản phẩm');
   const perf = await AnalyticsService.getModelPerformance();
   assert.ok(perf.versions.some(v => v.is_production), 'Phải có model production đang hoạt động');
   console.log('  -> AI Forecast & Lifecycle: PASSED');

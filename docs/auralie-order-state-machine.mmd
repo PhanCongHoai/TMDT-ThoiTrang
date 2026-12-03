@@ -1,0 +1,36 @@
+stateDiagram-v2
+    direction LR
+
+    [*] --> PENDING : createOrder() / trừ tồn; SEPAY_QR giữ 15 phút [UNPAID]
+    PENDING --> PENDING : [same status] / no-op (hợp lệ)
+    PENDING --> CONFIRMED : adminConfirm() / xác nhận đơn
+    PENDING --> CANCELLED : cancelOrder() [customer hoặc admin] / hoàn tồn kho (1 lần)
+    PENDING --> CANCELLED : autoCleanupExpired() [SEPAY_QR quá 15 phút & chưa PAID] / giải phóng giữ hàng & hoàn tồn kho
+
+    CONFIRMED --> PROCESSING : adminProcess() / chuẩn bị hàng
+    CONFIRMED --> SHIPPED : adminShip() [COD hoặc Payment == PAID] / giao vận chuyển
+    CONFIRMED --> CANCELLED : cancelOrder() [customer/admin hợp lệ] / hoàn tồn kho (1 lần)
+
+    PROCESSING --> SHIPPED : adminShip() [COD hoặc Payment == PAID] / bàn giao đơn vị vận chuyển
+    PROCESSING --> CANCELLED : cancelOrder() [admin/hợp lệ] / hoàn tồn kho (1 lần)
+
+    SHIPPED --> COMPLETED : adminComplete() [COD đã thu hoặc Payment == PAID] / hoàn tất đơn, mở quyền Review
+    SHIPPED --> CANCELLED : cancelOrder() [admin/hủy giao] / hoàn tồn kho (1 lần)
+
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+
+    note right of PENDING
+      SEPAY_QR: giữ tồn kho tối đa 15 phút.
+      Payment: UNPAID, PARTIALLY_PAID,
+      PAID, REFUNDED.
+    end note
+
+    note right of SHIPPED
+      Online VISA/SEPAY_QR với
+      UNPAID hoặc PARTIALLY_PAID:
+      chặn SHIPPED/COMPLETED,
+      trả lỗi HTTP 400/409.
+      currentStatus == nextStatus:
+      no-op hợp lệ.
+    end note

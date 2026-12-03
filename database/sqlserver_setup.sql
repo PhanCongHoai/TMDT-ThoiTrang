@@ -30,6 +30,7 @@ IF OBJECT_ID(N'order_status_history', N'U') IS NOT NULL DROP TABLE order_status_
 IF OBJECT_ID(N'sepay_checkout_transfers', N'U') IS NOT NULL DROP TABLE sepay_checkout_transfers;
 IF OBJECT_ID(N'sepay_checkout_sessions', N'U') IS NOT NULL DROP TABLE sepay_checkout_sessions;
 IF OBJECT_ID(N'payment_transactions', N'U') IS NOT NULL DROP TABLE payment_transactions;
+IF OBJECT_ID(N'review_likes', N'U') IS NOT NULL DROP TABLE review_likes;
 IF OBJECT_ID(N'inventory_imports', N'U') IS NOT NULL DROP TABLE inventory_imports;
 IF OBJECT_ID(N'abandoned_carts', N'U') IS NOT NULL DROP TABLE abandoned_carts;
 IF OBJECT_ID(N'ai_image_embeddings', N'U') IS NOT NULL DROP TABLE ai_image_embeddings;
@@ -138,7 +139,7 @@ CREATE TABLE orders (
     shipping_fee DECIMAL(18, 2) DEFAULT 0,
     shipping_address NVARCHAR(MAX) NOT NULL,
     phone_number NVARCHAR(20) NOT NULL,
-    payment_method NVARCHAR(30) DEFAULT N'COD', -- COD, VNPAY_QR, VISA
+    payment_method NVARCHAR(30) DEFAULT N'COD', -- COD, SEPAY_QR
     payment_status NVARCHAR(30) DEFAULT N'UNPAID', -- UNPAID, PAID, REFUNDED
     tracking_code NVARCHAR(50),
     status NVARCHAR(30) DEFAULT N'PENDING', -- PENDING, PROCESSING, SHIPPED, COMPLETED, CANCELLED
@@ -178,6 +179,7 @@ CREATE TABLE coupons (
 CREATE TABLE product_reviews (
     id INT IDENTITY(1,1) PRIMARY KEY,
     product_id INT NOT NULL,
+    user_id INT NULL,
     user_name NVARCHAR(100) NOT NULL,
     user_email NVARCHAR(150),
     rating INT CHECK (rating >= 1 AND rating <= 5),
@@ -188,7 +190,18 @@ CREATE TABLE product_reviews (
     is_verified_buyer BIT DEFAULT 1,
     helpful_count INT DEFAULT 0,
     created_at DATETIME2 DEFAULT GETDATE(),
-    CONSTRAINT FK_Reviews_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    CONSTRAINT FK_Reviews_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT FK_ProductReviews_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- 10b. Mỗi tài khoản chỉ được đánh dấu một đánh giá là hữu ích một lần
+CREATE TABLE review_likes (
+    review_id INT NOT NULL,
+    user_id INT NOT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT PK_ReviewLikes PRIMARY KEY (review_id, user_id),
+    CONSTRAINT FK_ReviewLikes_Reviews FOREIGN KEY (review_id) REFERENCES product_reviews(id) ON DELETE CASCADE,
+    CONSTRAINT FK_ReviewLikes_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 -- 11. Bảng Danh Sách Yêu Thích (Wishlists)
@@ -279,12 +292,12 @@ CREATE TABLE inventory_imports (
     created_at DATETIME2 DEFAULT GETDATE()
 );
 
--- 18. Bảng Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - VNPAY, VISA, COD)
+-- 18. Bảng Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - SePay QR, COD)
 CREATE TABLE payment_transactions (
     id INT IDENTITY(1,1) PRIMARY KEY,
     transaction_code NVARCHAR(64) NOT NULL UNIQUE,
     order_id INT NOT NULL,
-    payment_method NVARCHAR(30) NOT NULL, -- VNPAY_QR, VISA, COD
+    payment_method NVARCHAR(30) NOT NULL, -- SEPAY_QR, COD
     amount DECIMAL(18, 2) NOT NULL,
     gateway_response_code NVARCHAR(20) DEFAULT N'00',
     status NVARCHAR(30) DEFAULT N'SUCCESS', -- SUCCESS, FAILED, PENDING, REFUNDED
@@ -513,9 +526,9 @@ GO
 -- 7. Orders (Các đơn hàng thực tế của khách hàng từ Admin Dashboard & Profile)
 SET IDENTITY_INSERT orders ON;
 INSERT INTO orders (id, user_id, order_code, total_amount, discount_amount, shipping_fee, shipping_address, phone_number, payment_method, payment_status, tracking_code, status, created_at) VALUES
-(1, 2, N'AUR-2026-992', 18900000.00, 3000000.00, 0, N'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', N'0908888999', N'VNPAY_QR', N'PAID', N'GHN-VN-99210088', N'SHIPPED', DATEADD(DAY, -2, GETDATE())),
-(2, 3, N'AUR-2026-781', 18900000.00, 0, 0, N'Villa Golden River Aqua 1, Q.1, TP.HCM', N'0912345678', N'VISA', N'PAID', N'VNPOST-77123991', N'COMPLETED', DATEADD(DAY, -5, GETDATE())),
-(3, 4, N'AUR-2026-554', 25000000.00, 1000000.00, 0, N'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', N'0933112233', N'VISA', N'PAID', N'GHN-VN-55409122', N'PROCESSING', DATEADD(DAY, -1, GETDATE())),
+(1, 2, N'AUR-2026-992', 18900000.00, 3000000.00, 0, N'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', N'0908888999', N'SEPAY_QR', N'PAID', N'GHN-VN-99210088', N'SHIPPED', DATEADD(DAY, -2, GETDATE())),
+(2, 3, N'AUR-2026-781', 18900000.00, 0, 0, N'Villa Golden River Aqua 1, Q.1, TP.HCM', N'0912345678', N'SEPAY_QR', N'PAID', N'VNPOST-77123991', N'COMPLETED', DATEADD(DAY, -5, GETDATE())),
+(3, 4, N'AUR-2026-554', 25000000.00, 1000000.00, 0, N'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', N'0933112233', N'SEPAY_QR', N'PAID', N'GHN-VN-55409122', N'PROCESSING', DATEADD(DAY, -1, GETDATE())),
 (4, 5, N'AUR-2026-102', 12500000.00, 0, 0, N'Khu Biệt Thự Thảo Điền, Q.2, TP.HCM', N'0977665544', N'COD', N'UNPAID', N'GHN-VN-10287411', N'PENDING', GETDATE());
 SET IDENTITY_INSERT orders OFF;
 GO
@@ -612,12 +625,12 @@ INSERT INTO inventory_imports (id, batch_code, supplier_name, total_quantity, to
 SET IDENTITY_INSERT inventory_imports OFF;
 GO
 
--- 18. Payment Transactions (Giao dịch VNPAY, VISA, COD)
+-- 18. Payment Transactions (Giao dịch SePay QR, COD)
 SET IDENTITY_INSERT payment_transactions ON;
 INSERT INTO payment_transactions (id, transaction_code, order_id, payment_method, amount, gateway_response_code, status) VALUES
-(1, N'VNPAY-TRANS-99882211', 1, N'VNPAY_QR', 18900000.00, N'00', N'SUCCESS'),
-(2, N'VISA-TRANS-77112233', 2, N'VISA', 18900000.00, N'00', N'SUCCESS'),
-(3, N'VISA-TRANS-55449911', 3, N'VISA', 25000000.00, N'00', N'SUCCESS');
+(1, N'SEPAY-TRANS-99882211', 1, N'SEPAY_QR', 18900000.00, N'00', N'SUCCESS'),
+(2, N'SEPAY-TRANS-77112233', 2, N'SEPAY_QR', 18900000.00, N'00', N'SUCCESS'),
+(3, N'SEPAY-TRANS-55449911', 3, N'SEPAY_QR', 25000000.00, N'00', N'SUCCESS');
 SET IDENTITY_INSERT payment_transactions OFF;
 GO
 

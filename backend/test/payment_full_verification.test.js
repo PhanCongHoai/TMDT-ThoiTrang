@@ -57,6 +57,28 @@ async function runPaymentTests() {
       VALUES (@name, @email, 'test_hash', 2, 'SILVER VIP', 0, 0)
     `);
   const testUser = userRes.recordset[0];
+  let createdHackerUserId = null;
+  const otherCustomerRes = await pool.request()
+    .input('excludeId', testUser.id)
+    .query(`
+      SELECT TOP 1 u.id, u.email, u.full_name
+      FROM users u JOIN roles r ON r.id = u.role_id
+      WHERE r.role_name = 'CUSTOMER' AND u.id <> @excludeId AND COALESCE(u.is_active, 1) = 1
+      ORDER BY u.id
+    `);
+  let hackerUser = otherCustomerRes.recordset[0];
+  if (!hackerUser) {
+    const hackerInsert = await pool.request()
+      .input('name', `Hacker_${testSuffix}`)
+      .input('email', `hacker_${testSuffix}@auralie.local`)
+      .query(`
+        INSERT INTO users (full_name, email, password_hash, role_id, vip_tier, vip_points, total_spent)
+        OUTPUT INSERTED.id, INSERTED.email, INSERTED.full_name
+        VALUES (@name, @email, 'test_hash', 2, 'SILVER VIP', 0, 0)
+      `);
+    hackerUser = hackerInsert.recordset[0];
+    createdHackerUserId = hackerUser.id;
+  }
   const userToken = jwt.sign(
     { id: testUser.id, email: testUser.email, role: 'CUSTOMER', fullName: testUser.full_name },
     JWT_SECRET,
@@ -83,6 +105,7 @@ async function runPaymentTests() {
   let sepayOrderCode = null;
   let sepayOrderId = null;
   let codOrderCode = null;
+  let cancelSepayOrderCode = null;
   let sepayTotalAmount = 0;
 
   try {
@@ -119,7 +142,21 @@ async function runPaymentTests() {
         `Status: ${res.status}, Báo lỗi: "${res.data?.message}"`);
     }
 
-    // TC_PAY_03: Từ chối đặt hàng khi số lượng vượt quá tồn kho thực tế
+    // TC_PAY_00: VISA đã bị loại khỏi danh sách phương thức thanh toán
+    {
+      const res = await post('/orders', {
+        fullName: testUser.full_name,
+        phone: '0912345678',
+        address: '123 Le Loi, Q1, TP.HCM',
+        paymentMethod: 'VISA',
+        cartItems: [{ id: activeProduct.product_id, variantId: activeProduct.variant_id, qty: 1 }]
+      }, userToken);
+      const pass = res.status === 400 && res.data?.status === 'error';
+      record('TC_PAY_00', 'Từ chối phương thức VISA đã bị gỡ bỏ', pass,
+        `Status: ${res.status}, Báo lỗi: "${res.data?.message}"`);
+    }
+
+    // TC_PAY_04: Từ chối đặt hàng khi số lượng vượt quá tồn kho thực tế
     {
       const excessiveQty = (activeProduct.stock_quantity || 5) + 10;
       const res = await post('/orders', {
@@ -188,7 +225,7 @@ async function runPaymentTests() {
 
     // TC_PAY_06: Kiểm tra trạng thái thanh toán ban đầu của đơn SePay (Client Polling)
     {
-      const res = await get(`/orders/${sepayOrderCode}/payment-status`);
+      const res = await get(`/orders/${sepayOrderCode}/payment-status`, userToken);
       const pass = res.status === 200 && res.data?.status === 'success' && res.data?.data?.isPaid === false && res.data?.data?.paymentStatus === 'UNPAID';
       record('TC_PAY_06', 'Kiểm tra trạng thái thanh toán thời gian thực: Đơn chưa thanh toán (Polling UNPAID)', pass,
         `Status: ${res.status}, PaymentStatus: ${res.data?.data?.paymentStatus}, isPaid: ${res.data?.data?.isPaid}`);
@@ -231,7 +268,7 @@ async function runPaymentTests() {
 
     // TC_PAY_09: Kiểm tra trạng thái đơn sau khi nhận Webhook SePay
     {
-      const res = await get(`/orders/${sepayOrderCode}/payment-status`);
+      const res = await get(`/orders/${sepayOrderCode}/payment-status`, userToken);
       const pass = res.status === 200 && res.data?.data?.isPaid === true && res.data?.data?.paymentStatus === 'PAID' && res.data?.data?.status === 'CONFIRMED';
       record('TC_PAY_09', 'Xác nhận trạng thái đơn hàng sau thanh toán: isPaid = true, Status = CONFIRMED', pass,
         `Status: ${res.status}, PaymentStatus: ${res.data?.data?.paymentStatus}, OrderStatus: ${res.data?.data?.status}`);
@@ -260,7 +297,21 @@ async function runPaymentTests() {
 
     // TC_PAY_11: Khách hàng hủy đơn hàng chưa thanh toán thành công và hoàn trả kho
     {
-      const res = await post(`/orders/${sepayOrderId}/cancel`, {
+      const pendingRes = await post('/orders', {
+        fullName: testUser.full_name,
+        phone: '0912345678',
+        address: '123 Le Loi, Q1, TP.HCM',
+        paymentMethod: 'SEPAY_QR',
+        cartItems: [{
+          id: activeProduct.product_id,
+          variantId: activeProduct.variant_id,
+          size: activeProduct.size,
+          color: activeProduct.color,
+          qty: 1
+        }]
+      }, userToken);
+      cancelSepayOrderCode = pendingRes.data?.data?.orderCode;
+      const res = await post(`/orders/${cancelSepayOrderCode}/cancel`, {
         reason: 'Khách hàng thay đổi ý định'
       }, userToken);
       const pass = res.status === 200 && res.data?.status === 'success';
@@ -271,7 +322,7 @@ async function runPaymentTests() {
     // TC_PAY_12: Chặn khách hàng khác hủy trộm đơn (Chống lỗ hổng IDOR - Insecure Direct Object Reference)
     {
       const hackerToken = jwt.sign(
-        { id: 8888, email: 'hacker@auralie.local', role: 'CUSTOMER', fullName: 'Hacker' },
+        { id: hackerUser.id, email: hackerUser.email, role: 'CUSTOMER', fullName: hackerUser.full_name },
         JWT_SECRET,
         { expiresIn: '1h' }
       );
@@ -293,13 +344,27 @@ async function runPaymentTests() {
   } finally {
     // Dọn dẹp dữ liệu test
     if (testUser?.id) {
-      await pool.request().input('uid', testUser.id).query(`
+      const cleanupRequest = pool.request()
+        .input('uid', testUser.id)
+        .input('sepayCode', sepayOrderCode)
+        .input('cancelCode', cancelSepayOrderCode)
+        .input('codCode', codOrderCode);
+      await cleanupRequest.query(`
         DELETE FROM user_events WHERE user_id = @uid;
+        DELETE FROM sepay_checkout_transfers WHERE checkout_code = @sepayCode;
+        DELETE FROM sepay_checkout_sessions WHERE code = @sepayCode;
+        DELETE FROM sepay_checkout_transfers WHERE checkout_code = @cancelCode;
+        DELETE FROM sepay_checkout_sessions WHERE code = @cancelCode;
+        DELETE FROM inventory_movements WHERE source_ref IN (@sepayCode, @cancelCode, @codCode);
+        DELETE FROM order_status_history WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
         DELETE FROM payment_transactions WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
         DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
         DELETE FROM orders WHERE user_id = @uid;
         DELETE FROM users WHERE id = @uid;
       `);
+    }
+    if (createdHackerUserId) {
+      await pool.request().input('uid', createdHackerUserId).query('DELETE FROM users WHERE id = @uid');
       console.log(`[Dọn dẹp DB] Đã xóa đơn hàng & tài khoản kiểm thử #${testUser.id}`);
     }
     await pool.close();

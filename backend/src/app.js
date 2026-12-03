@@ -23,6 +23,7 @@ const aiRoutes = require('./modules/ai/ai.routes');
 const trackingRoutes = require('./modules/tracking/tracking.routes');
 const analyticsRoutes = require('./modules/analytics/analytics.routes');
 const recommendationRoutes = require('./modules/recommendations/recommendations.routes');
+const shippingRoutes = require('./modules/shipping/shipping.routes');
 
 const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY) : 'loopback');
@@ -101,6 +102,7 @@ app.use('/api/tracking', trackingRoutes);
 app.use('/api/admin', analyticsRoutes);
 app.use('/api/v1/admin', analyticsRoutes);
 app.use('/api/v1/recommendations', recommendationRoutes);
+app.use('/api/v1/shipping', shippingRoutes);
 
 // ====================================================================
 // 404 CATCH-ALL ROUTE

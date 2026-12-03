@@ -17,7 +17,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Miễn Phí Vận Chuyển Hỏa Tốc Đơn Trên 5.000.000đ</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -169,7 +169,7 @@
 
             <div style="display: flex; justify-content: space-between; align-items: baseline;">
               <span style="color: var(--text-muted);">Phí vận chuyển:</span>
-              <span style="color: var(--accent-gold); font-weight: 600;">Miễn Phí Hỏa Tốc</span>
+              <span id="cart-shipping-fee-val" style="color: var(--accent-gold); font-weight: 600;">Tính khi nhập địa chỉ</span>
             </div>
 
             <hr style="border: none; border-top: 1px solid var(--border-light); margin: 0.5rem 0;">
@@ -220,16 +220,6 @@
                 </div>
               </div>
 
-              <!-- VISA -->
-              <div class="payment-method-card" data-method="VISA">
-                <div class="payment-method-info">
-                  <div class="payment-method-icon"><i class="fa-brands fa-cc-visa"></i></div>
-                  <div>
-                    <div class="payment-method-name">Thẻ Tín Dụng Quốc Tế</div>
-                    <div class="payment-method-tag">Visa, MasterCard, JCB cao cấp</div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -306,6 +296,10 @@
 
   <script type="module" src="js/services/tracking/trackingService.js"></script>
   <script src="js/commerce.js"></script>
+  <script src="js/storefront-alerts.js"></script>
+  <script src="js/storefront-journal.js"></script>
+  <script src="js/storefront-lookbook.js"></script>
+  <script src="js/storefront-chatbot.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

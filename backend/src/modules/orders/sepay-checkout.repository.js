@@ -114,6 +114,37 @@ class SepayCheckoutRepository {
     return released;
   }
 
+  static async cancelByCode(code, userId) {
+    return transact(async transaction => {
+      const result = await forSession(transaction, code)
+        .query(sessionStatus + ' WITH (UPDLOCK, ROWLOCK) WHERE code = @code');
+      const session = result.recordset[0];
+      if (!session) {
+        const err = new Error(`Không tìm thấy phiên thanh toán ${code}`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (Number(session.user_id) !== Number(userId)) {
+        const err = new Error('Bạn không có quyền hủy phiên thanh toán này.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (session.order_id) {
+        const err = new Error('Phiên thanh toán đã chuyển thành đơn hàng và không thể hủy theo mã phiên.');
+        err.statusCode = 409;
+        throw err;
+      }
+      if (!session.expired) await release(transaction, session);
+      return {
+        orderId: null,
+        orderCode: session.code,
+        status: 'CANCELLED',
+        paymentStatus: Number(session.received_amount) > 0 ? 'PARTIALLY_PAID' : 'UNPAID',
+        released: !session.expired
+      };
+    });
+  }
+
   static async recordTransfer(code, transactionCode, amount) {
     try {
       return await transact(async transaction => {
@@ -121,7 +152,11 @@ class SepayCheckoutRepository {
           .query(sessionStatus + ' WITH (UPDLOCK, ROWLOCK) WHERE code = @code');
         const session = result.recordset[0];
         if (!session) return null;
-        const late = !session.order_id && (Boolean(session.past_deadline) || session.user_id === null);
+        const late = !session.order_id && (
+          Boolean(session.expired) ||
+          Boolean(session.past_deadline) ||
+          session.user_id === null
+        );
         await forSession(transaction, code)
           .input('transactionCode', sql.NVarChar(64), transactionCode)
           .input('amount', sql.Decimal(18,2), amount)
@@ -132,6 +167,20 @@ class SepayCheckoutRepository {
           `);
         if (late) {
           if (!session.expired) await release(transaction, session);
+          await forSession(transaction, code)
+            .input('transactionCode', sql.NVarChar(64), transactionCode)
+            .input('amount', sql.Decimal(18, 2), amount)
+            .query(`
+              IF OBJECT_ID('dbo.sepay_unmatched_transactions', 'U') IS NOT NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM dbo.sepay_unmatched_transactions
+                  WHERE transaction_code = @transactionCode
+                )
+                INSERT INTO dbo.sepay_unmatched_transactions
+                  (transaction_code, gateway, transfer_type, amount, content, matched_status, matched_order_code)
+                VALUES (@transactionCode, N'SePay', N'in', @amount,
+                  CONCAT(N'Thanh toán trễ phiên ', @code), N'UNMATCHED', @code);
+            `);
           return { late: true };
         }
 
