@@ -1,6 +1,8 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { OrderStateMachine } = require('./orders.state-machine');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+const VouchersRepository = require('../vouchers/vouchers.repository');
+const InventoryUnitsRepository = require('../inventory/inventory-units.repository');
 
 /**
  * OrderRepository - Tầng tương tác CSDL cho Đơn hàng & Tồn kho
@@ -18,9 +20,9 @@ class OrderRepository {
     if ([variantId, productId].some(id => id !== null && (!Number.isInteger(id) || id < 1 || id > 2147483647))) return null;
     if (variantId === null && productId === null && !rawId && !item.name) return null;
     const result = await query(`
-      SELECT TOP (1) pv.id AS variant_id, pv.product_id, pv.size, pv.color,
+      SELECT TOP (1) pv.id AS variant_id, pv.product_id, p.category_id, pv.size, pv.color,
         pv.stock_quantity, pv.variant_price, COALESCE(pv.cost_price, p.cost_price) AS unit_cost, pv.sku, p.name AS product_name,
-        p.base_price, p.is_active AS product_active, picture.image_url AS product_image_url
+        p.is_active AS product_active, picture.image_url AS product_image_url
       FROM product_variants pv
       JOIN products p ON p.id = pv.product_id
       OUTER APPLY (
@@ -74,17 +76,21 @@ class OrderRepository {
     }
   }
 
+  static async releaseInventoryUnitReservation(transaction, options = {}) {
+    return InventoryUnitsRepository.releaseReservation(transaction, options);
+  }
+
   /**
    * Tạo Đơn Hàng & Giữ Tồn Kho Nguyên Tử (Atomic SQL Transaction)
    */
-  static async createOrderWithReservation({ orderData, items, couponId }) {
+  static async createOrderWithReservation({ orderData, items, couponId, customerVoucherId }) {
     const pool = await poolPromise;
     const transaction = new sql.Transaction(pool);
 
     await transaction.begin();
 
     try {
-      await this.reserveCheckout(transaction, items, couponId, { sourceType: 'ORDER', sourceRef: orderData.orderCode, actorId: orderData.userId });
+      await this.reserveCheckout(transaction, items, couponId, { sourceType: 'ORDER', sourceRef: orderData.orderCode, actorId: orderData.userId, customerVoucherId, userId: orderData.userId });
       const orderId = await this.insertOrder(transaction, orderData, items);
       await transaction.commit();
       return orderId;
@@ -109,12 +115,13 @@ class OrderRepository {
     orderReq.input('status', sql.NVarChar(30), orderData.status);
     orderReq.input('checkoutRequestKey', sql.UniqueIdentifier, orderData.checkoutRequestKey || null);
     orderReq.input('checkoutRequestHash', sql.Char(64), orderData.checkoutRequestHash || null);
+    orderReq.input('customerVoucherId', sql.BigInt, orderData.customerVoucherId ? Number(orderData.customerVoucherId) : null);
 
     const orderInsertRes = await orderReq.query(`
       INSERT INTO orders (
         user_id, order_code, total_amount, discount_amount, shipping_fee,
         shipping_address, phone_number, payment_method, payment_status,
-        tracking_code, status, created_at, paid_at, completed_at, checkout_request_key, checkout_request_hash
+        tracking_code, status, created_at, paid_at, completed_at, checkout_request_key, checkout_request_hash, customer_voucher_id
       )
       OUTPUT INSERTED.id
       VALUES (
@@ -123,11 +130,20 @@ class OrderRepository {
         @trackingCode, @status, SYSDATETIME(),
         CASE WHEN @paymentStatus = 'PAID' THEN SYSDATETIME() ELSE NULL END,
         CASE WHEN @status = 'COMPLETED' THEN SYSDATETIME() ELSE NULL END,
-        @checkoutRequestKey, @checkoutRequestHash
+        @checkoutRequestKey, @checkoutRequestHash, @customerVoucherId
       )
     `);
 
     const orderId = orderInsertRes.recordset[0].id;
+
+    if (orderData.customerVoucherId) {
+      await VouchersRepository.consumeForOrder(transaction, {
+        voucherId: orderData.customerVoucherId,
+        userId: orderData.userId,
+        orderId,
+        orderCode: orderData.orderCode
+      });
+    }
 
     await new sql.Request(transaction)
       .input('orderId', sql.Int, orderId)
@@ -140,7 +156,9 @@ class OrderRepository {
           VALUES (@orderId, NULL, @toStatus, @changedBy, @note)
       `);
 
-    for (const item of items) {
+    const itemBindings = [];
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
       const itemReq = new sql.Request(transaction);
       itemReq.input('orderId', sql.Int, orderId);
       itemReq.input('variantId', sql.Int, item.variant_id || null);
@@ -153,10 +171,24 @@ class OrderRepository {
       itemReq.input('size', sql.NVarChar(20), item.size || null);
       itemReq.input('color', sql.NVarChar(100), item.color || null);
 
-      await itemReq.query(`
+      const itemResult = await itemReq.query(`
         INSERT INTO order_items (order_id, variant_id, quantity, price, unit_cost, product_name, sku, size, color, product_image_url)
+        OUTPUT INSERTED.id
         VALUES (@orderId, @variantId, @quantity, @price, @unitCost, @productName, @sku, @size, @color, @productImage)
       `);
+      itemBindings.push({
+        lineNo: Number.isInteger(Number(item.line_no)) ? Number(item.line_no) : index,
+        orderItemId: itemResult.recordset[0].id
+      });
+    }
+    await InventoryUnitsRepository.attachReservationByItemIds(transaction, {
+      sourceRef: orderData.orderCode,
+      orderId,
+      itemBindings,
+      sourceType: orderData.inventoryReservationSourceType || null
+    });
+    if (String(orderData.status).toUpperCase() === 'COMPLETED') {
+      await InventoryUnitsRepository.markOrderSold(transaction, { orderId, actorId: orderData.userId || null });
     }
     return orderId;
   }
@@ -195,6 +227,11 @@ class OrderRepository {
                 (variant_id, product_id, movement_type, quantity_delta, stock_before, stock_after, source_type, source_ref, note, actor_id)
               VALUES (@variantId, @productId, N'RESERVE', @delta, @before, @after, @sourceType, @sourceRef, N'Giữ tồn kho khi đặt hàng', @actorId)
           `);
+        await InventoryUnitsRepository.reserveUnits(transaction, item, {
+          sourceType: ref.sourceType || 'ORDER',
+          sourceRef: ref.sourceRef,
+          actorId: ref.actorId || null
+        });
       }
     }
 
@@ -211,12 +248,20 @@ class OrderRepository {
         throw new Error('Mã ưu đãi đã hết lượt sử dụng trong khi bạn đang đặt hàng.');
       }
     }
+
+    if (ref.customerVoucherId) {
+      await VouchersRepository.reserveForCheckout(transaction, {
+        voucherId: ref.customerVoucherId,
+        userId: ref.userId || ref.actorId,
+        orderCode: ref.sourceRef
+      });
+    }
   }
 
   /**
    * Hủy đơn hàng và Hoàn lại tồn kho (Chống hoàn kho trùng lặp)
    */
-  static async cancelAndRestockOrder(orderId, reason = 'Khách hủy hoặc hết hạn thanh toán') {
+  static async cancelAndRestockOrder(orderId, reason = 'Khách hủy hoặc hết hạn thanh toán', { refundEligible = true, refundExclusionReason = null } = {}) {
     reason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : 'Hủy đơn hàng';
     const pool = await poolPromise;
     const transaction = new sql.Transaction(pool);
@@ -238,6 +283,10 @@ class OrderRepository {
       }
 
       const order = checkRes.recordset[0];
+      const refundAllowedAtCancellation = Boolean(
+        ['CONFIRMED', 'PROCESSING'].includes(String(order.status).toUpperCase())
+        && ['PAID', 'PARTIALLY_PAID'].includes(String(order.payment_status).toUpperCase())
+      );
       if (order.status === 'CANCELLED') {
         // Đã hủy trước đó rồi, không hoàn kho thêm lần nào nữa
         await OrderRepository.safeRollback(transaction, 'cancelAndRestockOrder: already cancelled');
@@ -257,9 +306,13 @@ class OrderRepository {
       // 2. Đổi trạng thái sang CANCELLED và lưu lịch sử
       const cancelReq = new sql.Request(transaction);
       cancelReq.input('orderId', sql.Int, orderId);
+      cancelReq.input('refundEligible', sql.Bit, refundAllowedAtCancellation ? 1 : 0);
+      cancelReq.input('refundExclusionReason', sql.NVarChar(500), refundExclusionReason);
       await cancelReq.query(`
         UPDATE orders 
-        SET status = 'CANCELLED' 
+        SET status = 'CANCELLED',
+            refund_eligible = @refundEligible,
+            refund_exclusion_reason = @refundExclusionReason
         WHERE id = @orderId
       `);
 
@@ -311,10 +364,17 @@ class OrderRepository {
         }
       }
 
+      await InventoryUnitsRepository.releaseReservation(transaction, {
+        sourceRef: order.order_code,
+        orderId,
+        reason
+      });
+
       const refund = await new sql.Request(transaction)
         .input('orderId', sql.Int, orderId)
         .input('total', sql.Decimal(18, 2), order.payment_status === 'PAID' ? order.total_amount : 0)
         .input('reason', sql.NVarChar(500), reason)
+        .input('refundEligible', sql.Bit, refundAllowedAtCancellation ? 1 : 0)
         .query(`
           DECLARE @received decimal(18,2) = (
             SELECT COALESCE(SUM(amount), 0) FROM payment_transactions
@@ -323,17 +383,23 @@ class OrderRepository {
           IF @received = 0 SET @received = @total;
           DECLARE @remaining decimal(18,2) = @received - (
             SELECT COALESCE(SUM(amount), 0) FROM dbo.refund_records
-            WHERE order_id = @orderId AND status IN ('PENDING', 'CONFIRMED')
+            WHERE order_id = @orderId AND status IN ('PENDING', 'APPROVED', 'CONFIRMED')
           );
-          IF @remaining > 0
-            INSERT INTO dbo.refund_records (refund_code, order_id, amount, reason, status)
-            VALUES (CONCAT('RF-CANCEL-', @orderId), @orderId, @remaining, @reason, 'PENDING');
+          -- Hủy đơn chỉ mở điều kiện hoàn tiền; khách hàng phải gửi yêu cầu hoàn tiền riêng sau đó.
+          IF 1 = 0 AND @remaining > 0 AND @refundEligible = 1
+            INSERT INTO dbo.refund_records (refund_code, order_id, amount, reason, request_type, status)
+            VALUES (CONCAT('RF-CANCEL-', @orderId), @orderId, @remaining, @reason, N'ORDER_CANCELLATION', 'PENDING');
           SELECT CASE WHEN EXISTS (
             SELECT 1 FROM dbo.refund_records WHERE order_id = @orderId AND status = 'PENDING'
           ) THEN 1 ELSE 0 END AS refund_pending;
         `);
       await transaction.commit();
-      return { success: true, orderCode: order.order_code, refundPending: Boolean(refund.recordset[0].refund_pending) };
+      return {
+        success: true,
+        orderCode: order.order_code,
+        refundPending: false,
+        refundEligible: refundAllowedAtCancellation
+      };
     } catch (err) {
       await OrderRepository.safeRollback(transaction, 'cancelAndRestockOrder');
       throw err;
@@ -382,32 +448,53 @@ class OrderRepository {
   /**
    * Lấy danh sách đơn hàng của khách hàng theo userId (có phân trang)
    */
-  static async findOrdersByUserId(userId, { page = 1, limit = 10 } = {}) {
+  static async findOrdersByUserId(userId, { page = 1, limit = 10, status = null } = {}) {
     const pool = await poolPromise;
     const pg = parsePagination({ page, limit }, 10, 100);
+    const statusClause = status === 'CONFIRMED'
+      ? " AND status IN ('CONFIRMED', 'PROCESSING')"
+      : status ? ' AND status = @status' : '';
+    const countRequest = pool.request().input('userId', sql.Int, Number(userId));
+    if (status && status !== 'CONFIRMED') countRequest.input('status', sql.NVarChar(30), status);
 
-    const countRes = await pool.request()
-      .input('userId', sql.Int, Number(userId))
-      .query('SELECT COUNT(*) AS total FROM orders WHERE user_id = @userId');
+    const countRes = await countRequest.query(`SELECT COUNT(*) AS total FROM orders WHERE user_id = @userId${statusClause}`);
     const total = countRes.recordset[0].total;
 
     return {
-      items: await this.findOrderSummaries(userId, { offset: pg.offset, limit: pg.limit }),
+      items: await this.findOrderSummaries(userId, { offset: pg.offset, limit: pg.limit, status }),
       pagination: buildPaginationMeta(total, pg.page, pg.limit)
     };
   }
 
-  static async findOrderSummaries(userId, { offset = 0, limit } = {}) {
+  static async findOrderSummaries(userId, { offset = 0, limit, status = null } = {}) {
     const params = { userId: Number(userId) };
+    const statusClause = status === 'CONFIRMED'
+      ? " AND o.status IN ('CONFIRMED', 'PROCESSING')"
+      : status ? ' AND o.status = @status' : '';
+    if (status && status !== 'CONFIRMED') params.status = status;
     if (limit !== undefined) Object.assign(params, { offset, limit });
     const dataRes = await query(`
         SELECT o.id, o.user_id, o.order_code, o.total_amount, o.discount_amount, o.shipping_fee,
           o.shipping_address, o.phone_number, o.payment_method, o.payment_status,
           o.status, o.tracking_code, o.created_at,
+          CASE WHEN o.status = 'CANCELLED'
+                     AND o.tracking_code IS NULL
+                     AND o.payment_status IN ('PAID', 'PARTIALLY_PAID')
+                THEN 1 ELSE COALESCE(o.refund_eligible, 1) END AS refund_eligible,
+          CASE WHEN (
+            CASE WHEN paid.total_paid > 0 THEN paid.total_paid
+                 WHEN o.payment_status = 'PAID' THEN o.total_amount ELSE 0 END
+            - refunds.total_refunded
+          ) > 0 THEN (
+            CASE WHEN paid.total_paid > 0 THEN paid.total_paid
+                 WHEN o.payment_status = 'PAID' THEN o.total_amount ELSE 0 END
+            - refunds.total_refunded
+          ) ELSE 0 END AS refundable_amount,
           (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) AS items_count,
           firstItem.product_name, firstItem.product_image_url, firstItem.category_name,
-          CASE WHEN EXISTS (SELECT 1 FROM dbo.refund_records rr WHERE rr.order_id = o.id AND rr.status = 'PENDING')
-            THEN 1 ELSE 0 END AS refund_pending
+          CASE WHEN EXISTS (SELECT 1 FROM dbo.refund_records rr WHERE rr.order_id = o.id AND rr.status IN ('PENDING', 'APPROVED'))
+            THEN 1 ELSE 0 END AS refund_pending,
+          (SELECT TOP (1) rr.status FROM dbo.refund_records rr WHERE rr.order_id = o.id ORDER BY rr.created_at DESC, rr.id DESC) AS refund_status
         FROM orders o
         OUTER APPLY (
           SELECT TOP (1) COALESCE(NULLIF(oi.product_name, ''), p.name) AS product_name,
@@ -424,7 +511,17 @@ class OrderRepository {
           WHERE oi.order_id = o.id
           ORDER BY oi.id
         ) firstItem
-        WHERE o.user_id = @userId
+        OUTER APPLY (
+          SELECT COALESCE(SUM(pt.amount), 0) AS total_paid
+          FROM payment_transactions pt
+          WHERE pt.order_id = o.id AND pt.status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')
+        ) paid
+        OUTER APPLY (
+          SELECT COALESCE(SUM(rr.amount), 0) AS total_refunded
+          FROM dbo.refund_records rr
+          WHERE rr.order_id = o.id AND rr.status IN ('PENDING', 'APPROVED', 'CONFIRMED')
+        ) refunds
+        WHERE o.user_id = @userId${statusClause}
         ORDER BY o.created_at DESC, o.id DESC
         ${limit !== undefined ? 'OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY' : ''}
       `, params);
@@ -458,6 +555,17 @@ class OrderRepository {
    * Lấy chi tiết các items của đơn hàng
    */
   static async getOrderItems(orderId) {
+    const unitsEnabled = await InventoryUnitsRepository.isEnabled();
+    const unitAssignmentsSelect = unitsEnabled
+      ? `COALESCE((
+          SELECT iu.unit_code, a.allocation_status, iu.status AS unit_status
+          FROM dbo.inventory_unit_allocations a
+          JOIN dbo.inventory_units iu ON iu.id = a.unit_id
+          WHERE a.order_item_id = oi.id
+          ORDER BY a.id
+          FOR JSON PATH
+        ), N'[]') AS unit_assignments_json`
+      : `N'[]' AS unit_assignments_json`;
     const res = await query(`
       SELECT 
         oi.id,
@@ -470,7 +578,8 @@ class OrderRepository {
         COALESCE(oi.color, pv.color) AS color,
         COALESCE(oi.sku, pv.sku) AS sku,
         COALESCE(NULLIF(oi.product_name, ''), p.name) AS product_name,
-        COALESCE(oi.product_image_url, picture.image_url) AS product_image_url, c.name AS category_name
+        COALESCE(oi.product_image_url, picture.image_url) AS product_image_url, c.name AS category_name,
+        ${unitAssignmentsSelect}
       FROM order_items oi
       LEFT JOIN product_variants pv ON oi.variant_id = pv.id
       LEFT JOIN products p ON pv.product_id = p.id
@@ -483,7 +592,16 @@ class OrderRepository {
       WHERE oi.order_id = @orderId
       ORDER BY oi.id
     `, { orderId });
-    return res.recordset;
+    return res.recordset.map(item => {
+      let unitAssignments = [];
+      try {
+        unitAssignments = JSON.parse(item.unit_assignments_json || '[]');
+      } catch {
+        unitAssignments = [];
+      }
+      const { unit_assignments_json: ignored, ...cleanItem } = item;
+      return { ...cleanItem, unit_assignments: unitAssignments };
+    });
   }
 
   /**
@@ -540,8 +658,12 @@ class OrderRepository {
     const baseWhereSql = baseWhereClauses.join(' AND ');
     const whereClauses = [...baseWhereClauses];
     if (status && status.trim()) {
-      whereClauses.push('o.status = @status');
-      req.input('status', sql.NVarChar(30), status.trim().toUpperCase());
+      const requestedStatus = status.trim().toUpperCase();
+      // PROCESSING là trạng thái nội bộ cũ; trên giao diện được gộp vào Đã xác nhận.
+      whereClauses.push(requestedStatus === 'CONFIRMED'
+        ? "o.status IN ('CONFIRMED', 'PROCESSING')"
+        : 'o.status = @status');
+      if (requestedStatus !== 'CONFIRMED') req.input('status', sql.NVarChar(30), requestedStatus);
     }
     const whereSql = whereClauses.join(' AND ');
 
@@ -561,7 +683,9 @@ class OrderRepository {
     for (const row of countRes.recordsets[1] || []) {
       const cnt = Number(row.count || 0);
       statusCounts.ALL += cnt;
-      if (row.status && Object.hasOwn(statusCounts, row.status)) {
+      if (row.status === 'PROCESSING') {
+        statusCounts.CONFIRMED += cnt;
+      } else if (row.status && Object.hasOwn(statusCounts, row.status)) {
         statusCounts[row.status] = cnt;
       }
     }
@@ -644,6 +768,24 @@ class OrderRepository {
         return false;
       }
 
+      // Không được chuyển sang ĐANG GIAO nếu đơn đã có khoản hoàn đang chờ,
+      // đã duyệt hoặc đã xác nhận hoàn tất.
+      if (status === 'SHIPPED') {
+        const refundRes = await new sql.Request(transaction)
+          .input('orderId', sql.Int, id)
+          .query(`
+            SELECT COUNT(*) AS refund_count
+            FROM dbo.refund_records WITH (UPDLOCK, HOLDLOCK)
+            WHERE order_id = @orderId AND status IN ('PENDING', 'APPROVED', 'CONFIRMED')
+          `);
+        if (Number(refundRes.recordset[0]?.refund_count || 0) > 0) {
+          await OrderRepository.safeRollback(transaction, 'updateStatus: refund blocks shipment');
+          const err = new Error('Đơn hàng đang có yêu cầu hoàn tiền, không thể chuyển sang Đang giao hàng.');
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
       const isCompleting = status === 'COMPLETED';
       OrderStateMachine.validateTransition(order.status, status, order);
       const shouldCollectCod = isCompleting && order.payment_method === 'COD' && order.payment_status === 'UNPAID';
@@ -670,11 +812,41 @@ class OrderRepository {
           .input('fromStatus', sql.NVarChar(30), order.status)
           .input('toStatus', sql.NVarChar(30), status)
           .input('changedBy', sql.Int, actor?.id || null)
-          .input('note', sql.NVarChar(500), shouldCollectCod ? 'Hoàn thành đơn & Xác nhận thu tiền COD' : 'Cập nhật trạng thái đơn hàng')
+          .input('note', sql.NVarChar(500), shouldCollectCod
+            ? 'Hoàn thành đơn & Xác nhận thu tiền COD'
+            : status === 'CONFIRMED'
+              ? 'Kho đã kiểm tra đủ hàng, xác nhận đơn và xuất kho'
+              : status === 'SHIPPED'
+                ? 'Bên vận chuyển đã nhận hàng'
+                : 'Cập nhật trạng thái đơn hàng')
           .query(`
             IF OBJECT_ID('dbo.order_status_history', 'U') IS NOT NULL
               INSERT INTO dbo.order_status_history (order_id, from_status, to_status, changed_by, note)
               VALUES (@orderId, @fromStatus, @toStatus, @changedBy, @note)
+          `);
+      }
+
+      if (status === 'CONFIRMED' || status === 'SHIPPED' || isCompleting) {
+        await InventoryUnitsRepository.markOrderSold(transaction, {
+          orderId: id,
+          actorId: actor?.id || null
+        });
+
+        // RESERVE đã trừ tồn khả dụng lúc đặt hàng để chống bán vượt tồn.
+        // Khi kho xác nhận, đổi bản ghi giữ kho thành EXPORT để sổ kho thể hiện
+        // đúng thời điểm xuất hàng mà không trừ tồn lần thứ hai.
+        await new sql.Request(transaction)
+          .input('orderId', sql.Int, id)
+          .query(`
+            IF OBJECT_ID('dbo.inventory_movements', 'U') IS NOT NULL
+              UPDATE im
+              SET movement_type = N'EXPORT',
+                  note = N'Kho xác nhận đơn hàng và xuất kho'
+              FROM dbo.inventory_movements im
+              JOIN dbo.orders o ON o.id = @orderId
+              WHERE im.source_type IN (N'ORDER', N'SEPAY_SESSION')
+                AND im.source_ref = o.order_code
+                AND im.movement_type = N'RESERVE'
           `);
       }
 
@@ -787,9 +959,9 @@ class OrderRepository {
           .input('transactionId', sql.Int, inserted.recordset[0].id)
           .input('amount', sql.Decimal(18, 2), amount)
           .query(`
-            INSERT INTO dbo.refund_records (refund_code, order_id, payment_transaction_id, amount, reason, status)
+            INSERT INTO dbo.refund_records (refund_code, order_id, payment_transaction_id, amount, reason, request_type, status)
             VALUES (CONCAT('RF-LATE-', @transactionId), @orderId, @transactionId, @amount,
-              N'Đã nhận chuyển khoản sau khi đơn bị hủy. Cần đối soát và hoàn tiền.', 'PENDING');
+              N'Đã nhận chuyển khoản sau khi đơn bị hủy. Cần đối soát và hoàn tiền.', N'OVERPAYMENT', 'PENDING');
           `);
         await transaction.commit();
         return { success: true, late: true, transactionCode };

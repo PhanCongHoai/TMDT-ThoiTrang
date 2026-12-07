@@ -90,10 +90,11 @@
           </div>
 
           <ul class="user-dropdown-links">
-            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông Tin & Số Đo</a></li>
-            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi</a></li>
+            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông tin</a></li>
+            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span class="dropdown-badge gold" data-order-count-badge hidden>0</span></a></li>
             <li><a href="profile.html#address"><i class="fa-solid fa-location-dot"></i> Sổ Địa Chỉ Giao Hàng</a></li>
-            <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích</a></li>
+            <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích <span class="dropdown-badge">3</span></a></li>
+            <li><a href="contact.html"><i class="fa-solid fa-gem"></i> Đặc Quyền VIP Lounge</a></li>
             <li class="dropdown-divider"></li>
             <li><a href="login.html" class="logout-link"><i class="fa-solid fa-right-from-bracket"></i> Đăng Xuất</a></li>
           </ul>
@@ -121,6 +122,7 @@
       <li><a href="wishlist.html"><i class="fa-regular fa-heart"></i> Yêu thích <span class="dropdown-badge wishlist-count-badge">0</span></a></li>
       <li><a href="profile.html" class="active"><i class="fa-regular fa-user"></i> Tài khoản cá nhân</a></li>
       <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn hàng của tôi</a></li>
+      <li><a href="voucher-wallet.html"><i class="fa-solid fa-ticket"></i> Ví ưu đãi</a></li>
     </ul>
   </div>
   <div class="drawer-overlay" id="drawer-overlay"></div>
@@ -147,11 +149,11 @@
 
           <div class="sidebar-widget" style="padding: 1.25rem;">
             <ul class="category-list" id="profile-tabs">
-              <li><a href="#orders" class="profile-tab-link active"><i class="fa-solid fa-box-archive" style="width:20px;"></i> <span>Lịch Sử Đơn Hàng</span></a></li>
-              <li><a href="#info" class="profile-tab-link"><i class="fa-solid fa-user-pen" style="width:20px;"></i> <span>Thông Tin Tài Khoản</span></a></li>
-              <li><a href="#address" class="profile-tab-link"><i class="fa-solid fa-location-dot" style="width:20px;"></i> <span>Sổ Địa Chỉ Giao Hàng</span></a></li>
-              <li><a href="#ai-history" class="profile-tab-link"><i class="fa-solid fa-comments" style="width:20px;"></i> <span>Lịch Sử Tư Vấn AI</span></a></li>
-              <li><a href="wishlist.html"><i class="fa-solid fa-heart" style="width:20px;"></i> <span>Sản Phẩm Yêu Thích</span></a></li>
+              <li><a href="#info" class="profile-tab-link"><i class="fa-solid fa-user-gear" style="width:20px;"></i> <span class="profile-sidebar-label">Thông tin</span></a></li>
+              <li><a href="#orders" class="profile-tab-link active"><i class="fa-solid fa-box-archive" style="width:20px;"></i> <span class="profile-sidebar-label">Đơn Hàng Của Tôi</span><span class="dropdown-badge gold profile-sidebar-badge" data-order-count-badge hidden>0</span></a></li>
+              <li><a href="#address" class="profile-tab-link"><i class="fa-solid fa-location-dot" style="width:20px;"></i> <span class="profile-sidebar-label">Sổ Địa Chỉ Giao Hàng</span></a></li>
+              <li><a href="wishlist.html"><i class="fa-solid fa-heart" style="width:20px;"></i> <span class="profile-sidebar-label">Danh Sách Yêu Thích</span><span class="dropdown-badge profile-sidebar-badge">3</span></a></li>
+              <li><a href="contact.html"><i class="fa-solid fa-gem" style="width:20px;"></i> <span class="profile-sidebar-label">Đặc Quyền VIP Lounge</span></a></li>
               <li><a href="login.html" class="logout-link" style="color: #c62828;"><i class="fa-solid fa-right-from-bracket" style="width:20px;"></i> <span>Đăng Xuất</span></a></li>
             </ul>
           </div>
@@ -165,6 +167,24 @@
           <div id="section-orders" class="profile-section-content">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <h2 style="font-family: var(--font-serif); font-size: 1.8rem;">Lịch Sử Đơn Hàng VIP</h2>
+            </div>
+
+            <div class="customer-orders-toolbar" aria-label="Bộ lọc lịch sử đơn hàng">
+              <div class="customer-orders-filter-heading">
+                <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                <span>Lọc theo trạng thái</span>
+              </div>
+              <label class="customer-orders-filter-control" for="customer-order-status-filter">
+                <span class="sr-only">Trạng thái đơn hàng</span>
+                <select id="customer-order-status-filter" aria-label="Lọc đơn hàng theo trạng thái">
+                  <option value="ALL">Tất cả đơn hàng</option>
+                  <option value="PENDING">Đang chờ</option>
+                  <option value="CONFIRMED">Đã xác nhận</option>
+                  <option value="SHIPPED">Đang giao hàng</option>
+                  <option value="COMPLETED">Đã hoàn thành</option>
+                  <option value="CANCELLED">Đã hủy</option>
+                </select>
+              </label>
             </div>
 
             <!-- DANH SÁCH ĐƠN HÀNG RENDER TỰ ĐỘNG -->
@@ -210,7 +230,21 @@
             </form>
           </div>
 
-          <!-- TAB 3: SỔ ĐỊA CHỈ -->
+          <!-- TAB 3: CÁ NHÂN HÓA & QUYỀN RIÊNG TƯ -->
+          <div id="section-privacy" class="profile-section-content" style="display: none;">
+            <h2 style="font-family: var(--font-serif); font-size: 1.8rem; margin-bottom: 1.5rem;">Cá Nhân Hóa & Quyền Riêng Tư</h2>
+            <div style="background:#fff; border:1px solid var(--border-light); border-radius:var(--radius-md); padding:1.5rem; box-shadow:var(--shadow-subtle);">
+              <p style="line-height:1.7; margin-top:0;">Bạn có thể cho phép AURALIÈ ghi nhận các tương tác mua sắm để cải thiện gợi ý sản phẩm phù hợp hơn. Khi tắt, hệ thống vẫn dùng thông tin tài khoản, đơn hàng, wishlist và giỏ hàng để phục vụ gợi ý cơ bản.</p>
+              <label for="profile-personalization-toggle" style="display:flex; align-items:flex-start; gap:.75rem; padding:1rem; background:var(--bg-cream); border-left:3px solid var(--accent-gold); cursor:pointer;">
+                <input type="checkbox" id="profile-personalization-toggle" style="width:18px; height:18px; margin-top:3px; accent-color:var(--accent-gold);">
+                <span><strong>Cho phép cá nhân hóa</strong><small id="profile-personalization-description" style="display:block; color:var(--text-muted); margin-top:.25rem; line-height:1.5;">Đang kiểm tra lựa chọn hiện tại...</small></span>
+              </label>
+              <p id="profile-personalization-status" style="font-size:.85rem; color:var(--text-muted); margin:.9rem 0 1rem;"></p>
+              <button type="button" id="profile-save-personalization" class="btn-primary-luxury" style="padding:.7rem 1.2rem;">Lưu lựa chọn</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: SỔ ĐỊA CHỈ -->
           <div id="section-address" class="profile-section-content" style="display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <h2 style="font-family: var(--font-serif); font-size: 1.8rem;">Sổ Địa Chỉ Giao Hàng</h2>
@@ -262,6 +296,7 @@
   <footer class="d-footer">
     <div class="footer-bottom" style="text-align: center;">
       <p>© 2026 AURALIÈ HAUTE COUTURE. All Rights Reserved.</p>
+      <p><a href="refund.html" style="color: inherit; margin-right: 1rem;">Hoàn tiền</a><a href="unboxing-guide.html" style="color: inherit;">Hướng dẫn mở hàng</a></p>
     </div>
   </footer>
 
@@ -272,6 +307,7 @@
   <script src="js/storefront-journal.js"></script>
   <script src="js/storefront-lookbook.js"></script>
   <script src="js/storefront-chatbot.js"></script>
+  <script src="js/user-notifications.js"></script>
   <script src="js/app.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -281,7 +317,8 @@
         '#orders': document.getElementById('section-orders'),
         '#info': document.getElementById('section-info'),
         '#address': document.getElementById('section-address'),
-        '#ai-history': document.getElementById('section-ai-history')
+        '#ai-history': document.getElementById('section-ai-history'),
+        '#privacy': document.getElementById('section-privacy')
       };
 
       const switchTab = (target) => {
@@ -309,6 +346,38 @@
 
       switchTab(window.location.hash);
       window.addEventListener('hashchange', () => switchTab(window.location.hash));
+
+      // 1b. Quyền cá nhân hóa: chỉ tracking sau khi khách chủ động bật.
+      const personalizationToggle = document.getElementById('profile-personalization-toggle');
+      const personalizationDescription = document.getElementById('profile-personalization-description');
+      const personalizationStatus = document.getElementById('profile-personalization-status');
+      const savePersonalization = document.getElementById('profile-save-personalization');
+      const renderPersonalizationState = () => {
+        const granted = window.AuralieConsent?.getConsent?.().analytics === 'GRANTED';
+        if (personalizationToggle) personalizationToggle.checked = granted;
+        if (personalizationDescription) personalizationDescription.textContent = granted
+          ? 'Đang bật: các tương tác mua sắm có thể được dùng để cá nhân hóa gợi ý.'
+          : 'Đang tắt: hệ thống không ghi nhận tracking hành vi; gợi ý vẫn dùng dữ liệu tài khoản.';
+        if (personalizationStatus) personalizationStatus.textContent = granted
+          ? 'Trạng thái hiện tại: Đã bật cá nhân hóa.'
+          : 'Trạng thái hiện tại: Đang tắt cá nhân hóa.';
+      };
+      renderPersonalizationState();
+      savePersonalization?.addEventListener('click', async () => {
+        const granted = Boolean(personalizationToggle?.checked);
+        const anonymousId = window.localStorage.getItem('auralie_anonymous_id') || '';
+        savePersonalization.disabled = true;
+        try {
+          await window.AuralieConsent?.setConsent?.({ analytics: granted ? 'GRANTED' : 'DENIED', marketing: 'DENIED' }, anonymousId);
+          window.AuralieTracking?.onConsentChanged?.();
+          renderPersonalizationState();
+          await window.Commerce.notify(granted ? 'Đã bật cá nhân hóa gợi ý.' : 'Đã tắt tracking cá nhân hóa.');
+        } catch (error) {
+          await window.Commerce.notify(error.message || 'Không thể lưu lựa chọn quyền riêng tư.');
+        } finally {
+          savePersonalization.disabled = false;
+        }
+      });
 
       // 2. Fetch Live User Profile & Orders Directly from SQL Server
       const userRole = localStorage.getItem('userRole');
@@ -347,7 +416,7 @@
             if (headerAvatarSmall) headerAvatarSmall.textContent = initials;
             if (badgeEl) badgeEl.innerHTML = `<i class="fa-solid fa-crown"></i> HỘI VIÊN ${user.vip_tier || 'PLATINUM VIP'}`;
             if (headerRankEl) headerRankEl.innerHTML = `<i class="fa-solid fa-crown"></i> ${user.vip_tier || 'PLATINUM VIP'}`;
-            if (headerPointsEl) headerPointsEl.textContent = (user.vip_points ? user.vip_points.toLocaleString('vi-VN') : '2.450') + ' VIP';
+            if (headerPointsEl) headerPointsEl.textContent = (user.vip_points ? user.vip_points.toLocaleString('en-US') : '2,450') + ' VIP';
 
             // Populate Form Inputs
             const inputId = document.getElementById('profile-user-id');
@@ -380,23 +449,41 @@
       async function loadMyOrdersPage(page = 1) {
         const container = document.getElementById('orders-list-container');
         const paginationEl = document.getElementById('orders-pagination');
+        const statusFilter = document.getElementById('customer-order-status-filter');
         if (!container) return;
         const pageNum = Math.max(1, Number(page) || 1);
+        const selectedStatus = statusFilter?.value || 'ALL';
+        const statusQuery = selectedStatus !== 'ALL' ? `&status=${encodeURIComponent(selectedStatus)}` : '';
         container.innerHTML = '<div style="text-align:center;padding:2.5rem;color:var(--text-muted);background:#fff;border-radius:12px;border:1px solid var(--border-light);"><i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.6rem;color:var(--accent-gold);"></i><p>Đang tải lịch sử đơn hàng...</p></div>';
         if (paginationEl) paginationEl.hidden = true;
         try {
-          const envelope = await Commerce.request(`/api/v1/orders/my-orders?page=${pageNum}&limit=10`, { responseEnvelope: true });
+          const envelope = await Commerce.request(`/api/v1/orders/my-orders?page=${pageNum}&limit=10${statusQuery}`, { responseEnvelope: true });
           const orders = Array.isArray(envelope?.data) ? envelope.data : [];
+          const totalOrders = Number.isFinite(Number(envelope?.pagination?.total))
+            ? Number(envelope.pagination.total)
+            : orders.length;
+          document.querySelectorAll('[data-order-count-badge]').forEach(badge => {
+            badge.textContent = totalOrders > 99 ? '99+' : String(Math.max(0, totalOrders));
+            badge.hidden = totalOrders <= 0;
+          });
           renderOrdersList(orders);
           Commerce.renderPagination(paginationEl, envelope?.pagination, nextPage => {
             void loadMyOrdersPage(nextPage);
             document.getElementById('section-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 'đơn hàng');
         } catch (err) {
+          document.querySelectorAll('[data-order-count-badge]').forEach(badge => {
+            badge.textContent = '0';
+            badge.hidden = true;
+          });
           container.innerHTML = `<div style="background:#fff;border:1px solid var(--border-light);border-radius:12px;padding:1.5rem;color:#b91c1c;">Không tải được danh sách đơn hàng (${Commerce.escape(err.message)}).</div>`;
           Commerce.renderPagination(paginationEl, null);
         }
       }
+
+      document.getElementById('customer-order-status-filter')?.addEventListener('change', () => {
+        void loadMyOrdersPage(1);
+      });
 
       // 3. Render Orders List Function
       function renderOrdersList(orders) {
@@ -423,10 +510,17 @@
         container.innerHTML = orders.map(order => {
           const isShipped = order.status === 'SHIPPED';
           const isCompleted = order.status === 'COMPLETED';
+          const refundableAmount = Number(order.refundable_amount || order.total_amount || 0);
+          // Chỉ hiện yêu cầu hoàn sau khi khách đã hủy đơn; backend vẫn kiểm tra lại điều kiện.
+          const canRequestRefund = order.status === 'CANCELLED'
+            && ['PAID', 'PARTIALLY_PAID'].includes(order.payment_status)
+            && Number(order.refund_eligible) !== 0
+            && order.payment_status !== 'REFUNDED'
+            && !['PENDING', 'APPROVED'].includes(order.refund_status);
           
           let statusBadge = `
             <span style="background: #fff3e0; color: #e65100; font-size: 0.78rem; font-weight: 700; padding: 0.35rem 0.85rem; border-radius: 20px;">
-              <i class="fa-solid fa-clock"></i> ĐANG XỬ LÝ
+              <i class="fa-solid fa-warehouse"></i> ĐANG CHỜ KHO XÁC NHẬN
             </span>
           `;
           if (isShipped) {
@@ -443,11 +537,11 @@
             `;
           } else if (order.status === 'CANCELLED') {
             statusBadge = '<span style="background:#eee;color:#555;padding:0.35rem 0.85rem;border-radius:20px;font-size:0.78rem;font-weight:700">ĐÃ HỦY</span>';
-          } else if (order.status === 'PROCESSING') {
-            statusBadge = '<span style="background:#fff3e0;color:#e65100;padding:0.35rem 0.85rem;border-radius:20px;font-size:0.78rem;font-weight:700">ĐANG CHUẨN BỊ HÀNG</span>';
+          } else if (order.status === 'PROCESSING' || order.status === 'CONFIRMED') {
+            statusBadge = '<span style="background:#fff8e6;color:#9a762b;padding:0.35rem 0.85rem;border-radius:20px;font-size:0.78rem;font-weight:700"><i class="fa-solid fa-circle-check"></i> ĐÃ XÁC NHẬN</span>';
           }
 
-          const orderAmount = Number(order.total_amount).toLocaleString('vi-VN') + ' ₫';
+          const orderAmount = Number(order.total_amount).toLocaleString('en-US') + ' ₫';
           const formattedDate = new Date(order.created_at).toLocaleDateString('vi-VN', {
             day: '2-digit', month: '2-digit', year: 'numeric'
           });
@@ -475,6 +569,11 @@
               <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; border-top: 1px dashed var(--border-light); flex-wrap: wrap; gap: 0.75rem;">
                 <span style="font-size: 0.85rem; color: var(--text-muted);">Thanh toán: <strong>${order.payment_method === 'SEPAY_QR' ? 'SePay VietQR' : order.payment_method} (${order.refund_pending ? 'Chờ hoàn tiền' : ({ PAID: 'Đã thanh toán', REFUNDED: 'Đã hoàn tiền', PARTIALLY_PAID: 'Đã thanh toán một phần' })[order.payment_status] || 'Chưa thanh toán'})</strong></span>
                 <div style="display: flex; gap: 0.5rem;">
+                  ${canRequestRefund ? `
+                    <button class="btn-primary-luxury" style="padding: 0.5rem 1rem; font-size: 0.75rem; background:#8b5e34; border-color:#8b5e34;" onclick="requestRefund(${order.id}, '${order.order_code}', ${refundableAmount})">
+                      <i class="fa-solid fa-rotate-left"></i> Yêu cầu hoàn tiền
+                    </button>
+                  ` : ''}
                   ${['PENDING', 'CONFIRMED'].includes(order.status) ? `
                     <button class="btn-primary-luxury" style="padding: 0.5rem 1rem; font-size: 0.75rem; background: #b91c1c; border-color: #b91c1c;" onclick="cancelMyOrder(${order.id}, '${order.order_code}')">
                       <i class="fa-solid fa-ban"></i> Hủy Đơn
@@ -530,6 +629,50 @@
       }
 
       // Confirm cancellation using the website dialog with reason selection.
+      const requestingRefunds = new Set();
+      const refundReasonOptions = [
+        ['ORDER_CANCELLATION', 'Hủy đơn đã thanh toán trước khi giao']
+      ];
+      window.requestRefund = async (orderId, orderCode, maxAmount) => {
+        if (requestingRefunds.has(orderId)) return;
+        requestingRefunds.add(orderId);
+        try {
+          const values = await Commerce.dialog('Gửi yêu cầu hoàn tiền', `
+            <div class="refund-request-form">
+              <div class="refund-request-intro">
+                <span class="refund-request-intro-icon" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span>
+                <div>
+                  <span class="refund-request-eyebrow">Yêu cầu hoàn tiền</span>
+                  <p>Đơn <strong>${Commerce.escape(orderCode)}</strong> đã được hủy sau khi thanh toán. Admin sẽ kiểm tra, duyệt và chuyển khoản thủ công.</p>
+                </div>
+              </div>
+              <div class="refund-request-section-title"><span>Thông tin yêu cầu</span><small>Bắt buộc</small></div>
+              <label>Lý do hoàn tiền
+                <select name="requestType" required>
+                  ${refundReasonOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+                </select>
+              </label>
+              <label class="refund-request-full">Số tiền yêu cầu hoàn <span>(tối đa ${Number(maxAmount || 0).toLocaleString('en-US')} ₫)</span>
+                <input name="amount" type="text" inputmode="numeric" data-format-number="thousands" min="1" max="${Math.max(1, Number(maxAmount || 0))}" step="1" value="${Math.max(1, Number(maxAmount || 0))}" required>
+              </label>
+              <div class="refund-request-section-title refund-request-bank-title"><span>Tài khoản nhận tiền</span><small>Chuyển khoản thủ công</small></div>
+              <label class="refund-request-full">Ngân hàng nhận tiền<input name="bankName" maxlength="120" required placeholder="Ví dụ: Vietcombank, MB Bank"></label>
+              <div class="refund-request-bank-grid">
+                <label>Tên chủ tài khoản<input name="bankAccountName" maxlength="160" required placeholder="Nguyễn Văn A"></label>
+                <label>Số tài khoản<input name="bankAccountNumber" maxlength="80" required inputmode="numeric" placeholder="Nhập số tài khoản"></label>
+              </div>
+              <label class="refund-request-full">Ghi chú <span>(không bắt buộc)</span><textarea name="customerNote" maxlength="1000" rows="4" placeholder="Thông tin bổ sung nếu cần"></textarea></label>
+            </div>`, 'Gửi yêu cầu');
+          if (!values) return;
+          await Commerce.request(`/api/v1/orders/${orderId}/refund-requests`, {
+            method: 'POST',
+            body: JSON.stringify({ ...values, amount: Number(values.amount) })
+          });
+          await Commerce.notify('Đã gửi yêu cầu hoàn tiền. Vui lòng chờ admin duyệt và chuyển khoản.');
+          location.reload();
+        } catch (error) { await Commerce.notify(error.message); }
+        finally { requestingRefunds.delete(orderId); }
+      };
       const cancellationReasons = [
         'Muốn thay đổi sản phẩm / kích cỡ',
         'Thời gian giao hàng không phù hợp',
@@ -563,9 +706,14 @@
           }
           const result = await Commerce.request(`/api/v1/orders/${orderId}/cancel`, {
             method: 'POST',
-            body: JSON.stringify({ reason })
+            body: JSON.stringify({
+              reason,
+              reasonType: 'ORDER_CANCELLATION'
+            })
           });
-          await Commerce.notify(result?.refundPending ? 'Đã hủy đơn. Khoản đã thanh toán đang chờ hoàn tiền.' : 'Đã hủy đơn hàng thành công.');
+          await Commerce.notify(result?.refundEligible
+            ? 'Đã hủy đơn hàng. Vui lòng chọn “Yêu cầu hoàn tiền” để gửi thông tin nhận khoản hoàn.'
+            : 'Đã hủy đơn hàng thành công.');
           location.reload();
         } catch (error) { await Commerce.notify(error.message); }
         finally { cancellingOrders.delete(orderId); }
@@ -608,7 +756,7 @@
                     <img src="${Commerce.escape(p.img || 'assets/card_1.jpg')}" alt="${Commerce.escape(p.name)}" style="width:40px;height:46px;object-fit:cover;border-radius:4px;">
                     <div style="flex:1;min-width:0;font-size:0.78rem;">
                       <a href="product-detail.html?id=${Number(p.id)}" style="font-weight:700;color:#121212;text-decoration:none;">${Commerce.escape(p.name)}</a>
-                      <div style="color:var(--accent-gold);font-weight:700;">${Number(p.price || 0).toLocaleString('vi-VN')} ₫</div>
+                      <div style="color:var(--accent-gold);font-weight:700;">${Number(p.price || 0).toLocaleString('en-US')} ₫</div>
                     </div>
                   </div>
                 `).join('') : ''}

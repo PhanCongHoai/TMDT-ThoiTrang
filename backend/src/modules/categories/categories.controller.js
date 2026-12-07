@@ -1,11 +1,12 @@
 const CategoryService = require('./categories.service');
 const ApiResponse = require('../../utils/response');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 class CategoryController {
   static async getAll(req, res, next) {
     try {
-      const categories = await cache.getOrSet('categories:all', 15000, () => CategoryService.getAll());
+      const categories = await cache.getOrSet('categories:all', cacheTtl.categories, () => CategoryService.getAll());
       return ApiResponse.success(res, categories, 'Lấy danh sách danh mục thành công', 200, {
         total: categories.length
       });

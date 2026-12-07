@@ -64,19 +64,14 @@ function buildAccountStatusEmail({ userName, isActive, reason }) {
 }
 
 class UserService {
-  static async updateMembershipAndRole({ targetUserId, vipTier, roleName, reason, actor }) {
+  static async updateMembership({ targetUserId, vipTier, reason, actor }) {
     const existing = await UserRepository.findBasicForAdminUpdate(targetUserId);
-    if (!existing) {
+    if (!existing || String(existing.role_name || '').toUpperCase() !== 'CUSTOMER') {
       throw Object.assign(new Error('Không tìm thấy tài khoản khách hàng.'), { statusCode: 404 });
     }
 
-    if (targetUserId === Number(actor.id) && roleName === 'CUSTOMER') {
-      throw Object.assign(new Error('Bạn không thể tự bỏ quyền quản trị của tài khoản đang đăng nhập.'), { statusCode: 400 });
-    }
-
-    return UserRepository.updateMembershipAndRole(targetUserId, {
+    return UserRepository.updateMembership(targetUserId, {
       vipTier,
-      roleName,
       reason: reason ? String(reason).trim().slice(0, 500) : undefined,
       previousTier: existing.current_tier,
       actorId: actor.id,
@@ -90,7 +85,7 @@ class UserService {
     }
 
     const existing = await UserRepository.findBasicForAdminUpdate(targetUserId);
-    if (!existing) {
+    if (!existing || String(existing.role_name || '').toUpperCase() !== 'CUSTOMER') {
       throw Object.assign(new Error('Không tìm thấy tài khoản khách hàng.'), { statusCode: 404 });
     }
 

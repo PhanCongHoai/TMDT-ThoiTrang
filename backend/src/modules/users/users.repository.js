@@ -134,22 +134,22 @@ class UserRepository {
 
   static async findBasicForAdminUpdate(userId) {
     const res = await query(`
-      SELECT u.id, u.full_name, u.email, u.role_id, membership.vip_tier AS current_tier,
+      SELECT u.id, u.full_name, u.email, u.role_id, r.role_name, membership.vip_tier AS current_tier,
              u.vip_tier_floor, COALESCE(u.is_active, 1) AS is_active, u.locked_reason
       FROM users u
+      LEFT JOIN roles r ON u.role_id = r.id
       ${membershipJoin}
       WHERE u.id = @id
     `, { id: userId });
     return res.recordset[0] || null;
   }
 
-  static async updateMembershipAndRole(userId, { vipTier, roleName, reason, previousTier, actorId, actorName }) {
+  static async updateMembership(userId, { vipTier, reason, previousTier, actorId, actorName }) {
     await query(`
       UPDATE users
-      SET vip_tier_floor = COALESCE(@vipTier, vip_tier_floor),
-          role_id = COALESCE((SELECT id FROM roles WHERE role_name = @roleName), role_id)
+      SET vip_tier_floor = COALESCE(@vipTier, vip_tier_floor)
       WHERE id = @id
-    `, { id: userId, vipTier: vipTier ?? null, roleName: roleName ?? null });
+    `, { id: userId, vipTier: vipTier ?? null });
 
     const updatedRes = await query(`
       SELECT ${USER_SELECT_COLUMNS}

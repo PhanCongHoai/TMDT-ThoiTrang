@@ -19,7 +19,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -50,11 +50,11 @@
       <!-- Search Box on Desktop -->
       <div class="d-search-box">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="text" placeholder="Tìm kiếm sản phẩm...">
+        <input type="text" placeholder="Tìm tên, chất liệu, màu, size...">
+        <button type="button" class="search-image-inline-btn" onclick="openAIImageSearchModal()" aria-label="Tìm kiếm bằng hình ảnh" title="Tìm kiếm bằng hình ảnh">
+          <i class="fa-solid fa-camera" aria-hidden="true"></i>
+        </button>
       </div>
-      <button type="button" class="d-btn-icon desktop-image-search-btn" onclick="openAIImageSearchModal()" aria-label="Tìm kiếm bằng hình ảnh" title="Tìm kiếm bằng hình ảnh">
-        <i class="fa-solid fa-camera" aria-hidden="true"></i>
-      </button>
 
       <!-- Search Trigger Icon Button on Mobile -->
       <button class="d-btn-icon mobile-search-btn" id="mobile-search-toggle" title="Tìm kiếm">
@@ -95,9 +95,9 @@
           </div>
 
           <ul class="user-dropdown-links">
-            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông Tin & Số Đo</a></li>
+            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông tin</a></li>
             <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span
-                  class="dropdown-badge gold">1 đang giao</span></a></li>
+                  class="dropdown-badge gold">1</span></a></li>
             <li><a href="profile.html#address"><i class="fa-solid fa-location-dot"></i> Sổ Địa Chỉ Giao Hàng</a></li>
             <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích <span
                   class="dropdown-badge">2</span></a></li>
@@ -115,7 +115,7 @@
   <div class="mobile-search-overlay" id="mobile-search-overlay">
     <div class="mobile-search-container">
       <i class="fa-solid fa-magnifying-glass"></i>
-      <input type="text" placeholder="Tìm kiếm sản phẩm thời trang..." id="mobile-search-input">
+      <input type="text" placeholder="Tìm tên, chất liệu, màu, size..." id="mobile-search-input">
       <button type="button" class="mobile-image-search-btn" aria-label="Tìm kiếm bằng hình ảnh">
         <i class="fa-solid fa-camera" aria-hidden="true"></i>
       </button>
@@ -261,12 +261,13 @@
             <h2 class="section-title" style="margin-top: 0.4rem; margin-bottom: 0.35rem;">Thiết Kế Được Đề Xuất</h2>
             <p id="recommendation-desc" style="font-size: 0.9rem; color: var(--text-muted); margin: 0;">Tuyển chọn 4 trang phục may đo cao cấp đồng điệu nhất với phong cách của bạn.</p>
           </div>
-          <button type="button" id="btn-refresh-recommendations" class="btn-primary-luxury" style="padding: 0.6rem 1.4rem; font-size: 0.8rem;">
+          <button type="button" id="btn-refresh-recommendations" class="btn-primary-luxury" aria-label="Làm mới gợi ý sản phẩm" title="Làm mới gợi ý sản phẩm" style="padding: 0.6rem 1.4rem; font-size: 0.8rem;">
             <i class="fa-solid fa-arrows-rotate"></i> Làm Mới Gợi Ý
           </button>
         </div>
 
         <div id="recommended-products-grid"></div>
+        <p class="recommendation-scroll-hint">Vuốt ngang để xem thêm</p>
       </section>
 
       <!-- MAIN BODY LAYOUT: SIDEBAR + PRODUCT CATALOG -->
@@ -739,6 +740,8 @@
           <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
           <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
           <li><a href="privacy-policy.html">Bảo mật thông tin</a></li>
+          <li><a href="refund.html">Hoàn tiền</a></li>
+          <li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li>
         </ul>
       </div>
 
@@ -849,6 +852,7 @@
                 <input type="number" id="qty-input" value="1" min="1" max="10" readonly>
                 <button class="qty-btn" id="qty-plus">+</button>
               </div>
+              <p id="modal-qty-limit" class="modal-qty-limit" role="status"></p>
             </div>
           </div>
 
@@ -865,7 +869,7 @@
           <div class="modal-purchase-highlights" aria-label="Thông tin mua hàng">
             <div class="purchase-highlight-item">
               <i class="fa-solid fa-truck-fast"></i>
-              <span><strong>Giao hàng GHN</strong><small>Phí và thời gian tính theo địa chỉ</small></span>
+              <span><strong>Giao hàng toàn quốc</strong><small>Miễn phí vận chuyển theo chính sách hiện hành</small></span>
             </div>
             <div class="purchase-highlight-item">
               <i class="fa-solid fa-rotate-left"></i>
@@ -1060,7 +1064,7 @@
                   <details class="product-detail-accordion">
                     <summary><i class="fa-solid fa-truck-fast"></i> Vận chuyển &amp; nhận hàng</summary>
                     <div class="accordion-body">
-                      <p>Đơn hàng được tính phí và thời gian giao dự kiến qua GHN theo địa chỉ nhận hàng. Thông tin chính xác sẽ hiển thị ở bước thanh toán sau khi bạn nhập địa chỉ.</p>
+                      <p>Đơn hàng được giao theo địa chỉ nhận hàng đã cung cấp. Phí vận chuyển hiện được miễn trong luồng đặt hàng.</p>
                       <p>Vui lòng kiểm tra sản phẩm khi nhận và giữ lại bao bì nếu cần hỗ trợ đổi trả.</p>
                     </div>
                   </details>
@@ -1607,6 +1611,7 @@
   <script src="js/storefront-journal.js"></script>
   <script src="js/storefront-lookbook.js"></script>
   <script src="js/storefront-chatbot.js"></script>
+    <script src="js/user-notifications.js"></script>
     <script src="js/app.js"></script>
 </body>
 

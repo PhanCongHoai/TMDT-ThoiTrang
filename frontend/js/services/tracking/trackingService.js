@@ -65,8 +65,6 @@ const AuralieTracking = {
       SessionManager.sendHeartbeat(sessionId, true);
     });
 
-    // Hiển thị thanh thông báo quyền riêng tư nếu chưa từng chọn
-    this._renderConsentBanner(anonId);
   },
 
   track(eventName, options = {}) {
@@ -78,13 +76,26 @@ const AuralieTracking = {
     if (isInternalAdminTraffic()) return;
     const anonId = IdentityManager.getAnonymousId();
     const sessionId = SessionManager.getOrCreateSession(anonId);
+    if (!ConsentManager.isAnalyticsAllowed()) return;
     SessionManager.notifyStart(sessionId, anonId);
     EventTracker.track('login');
     EventQueue.flush();
   },
 
+  onConsentChanged() {
+    if (isInternalAdminTraffic() || !ConsentManager.isAnalyticsAllowed()) return;
+    const anonId = IdentityManager.getAnonymousId();
+    const sessionId = SessionManager.getOrCreateSession(anonId);
+    SessionManager.notifyStart(sessionId, anonId);
+    EventTracker.track('page_view', {
+      properties: { title: document.title, source: 'personalization_opt_in' },
+      dedupeKey: `pv-consent:${window.location.pathname}`
+    });
+    EventQueue.flush();
+  },
+
   syncCart(cartItems) {
-    if (isInternalAdminTraffic()) return;
+    if (isInternalAdminTraffic() || !ConsentManager.isAnalyticsAllowed()) return;
     const anonId = IdentityManager.getAnonymousId();
     const sessionId = SessionManager.getOrCreateSession(anonId);
     const token = sessionStorage.getItem('auralie_token');
@@ -102,34 +113,6 @@ const AuralieTracking = {
     }).catch(() => {});
   },
 
-  _renderConsentBanner(anonId) {
-    const current = ConsentManager.getConsent();
-    if (current.analytics !== 'UNSET' || window.location.pathname.includes('admin.html')) return;
-    if (document.getElementById('auralie-consent-banner')) return;
-
-    const banner = document.createElement('div');
-    banner.id = 'auralie-consent-banner';
-    banner.className = 'auralie-consent-banner';
-    banner.innerHTML = `
-      <div style="flex:1;min-width:240px;line-height:1.45;">
-        <strong style="color:#d4af37;">AURALIÈ Privacy:</strong> Chúng tôi sử dụng dữ liệu tương tác để cải thiện gợi ý trang phục & trải nghiệm mua sắm.
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button id="consent-deny-btn" style="padding:7px 12px;background:transparent;color:#ccc;border:1px solid #555;border-radius:6px;cursor:pointer;">Từ chối</button>
-        <button id="consent-accept-btn" style="padding:7px 14px;background:#d4af37;color:#111;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Đồng ý</button>
-      </div>
-    `;
-    document.body.appendChild(banner);
-
-    document.getElementById('consent-accept-btn').onclick = () => {
-      ConsentManager.setConsent({ analytics: 'GRANTED', marketing: 'GRANTED' }, anonId);
-      banner.remove();
-    };
-    document.getElementById('consent-deny-btn').onclick = () => {
-      ConsentManager.setConsent({ analytics: 'DENIED', marketing: 'DENIED' }, anonId);
-      banner.remove();
-    };
-  }
 };
 
 window.AuralieTracking = AuralieTracking;

@@ -1,8 +1,8 @@
 (() => {
-  const currency = value => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' ₫';
-  const number = value => Number(value).toLocaleString('vi-VN');
+  const currency = value => Number(value).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ₫';
+  const number = value => Number(value).toLocaleString('en-US');
   const labels = {
-    PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', PROCESSING: 'Đang chuẩn bị hàng',
+    PENDING: 'Đang chờ kho xác nhận', CONFIRMED: 'Đã xác nhận', PROCESSING: 'Kho đang xử lý',
     SHIPPED: 'Đang giao hàng', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy'
   };
   const status = (value, order) => value === 'PENDING' && order.payment_method === 'SEPAY_QR' && order.payment_status !== 'PAID'
@@ -170,7 +170,6 @@
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
           <a class="review-pill admin-action-link" href="admin.html?view=cash-flow"><i class="fa-solid fa-money-bill-transfer"></i> Dòng tiền</a>
-          <a class="review-pill admin-action-link" href="admin.html?view=reconciliation"><i class="fa-solid fa-scale-balanced"></i> Đối soát SePay</a>
           <a class="review-pill admin-action-link" href="admin.html?view=refunds"><i class="fa-solid fa-rotate-left"></i> Hoàn tiền</a>
         </div>
       </div>
@@ -264,7 +263,10 @@
           const categories = (report.categories || []).filter(c => Number(c.revenue) > 0);
 
           const grossRevenue = Number(sum.grossRevenue || 0);
-          const refundedTotal = Number(sum.recognizedRefundTotal || 0);
+          const refundedTotal = Number(sum.confirmedRefundTotal || 0);
+          const pendingRefundTotal = Number(sum.pendingRefundTotal || 0);
+          const approvedRefundTotal = Number(sum.approvedRefundTotal || 0);
+          const recognizedRefundTotal = Number(sum.recognizedRefundTotal || 0);
           const netRevenue = Number(sum.netRevenueAfterRefund || 0);
           const totalOrders = byPeriod.reduce((acc, r) => acc + Number(r.order_count || 0), 0);
           const totalUnits = byPeriod.reduce((acc, r) => acc + Number(r.units || 0), 0);
@@ -277,19 +279,14 @@
           const kpiHtml = `
             <div class="rev-kpi-grid">
               <div class="rev-kpi-card">
-                <span class="rev-kpi-label">Doanh thu trước hoàn</span>
-                <span class="rev-kpi-value">${currency(grossRevenue)}</span>
-                <span class="rev-kpi-sub">${number(totalOrders)} đơn hoàn tất</span>
-              </div>
-              <div class="rev-kpi-card">
-                <span class="rev-kpi-label">Hoàn tiền ghi nhận</span>
+                <span class="rev-kpi-label">Hoàn tiền đã chuyển</span>
                 <span class="rev-kpi-value" style="color:${refundedTotal > 0 ? '#b91c1c' : 'var(--primary-dark)'};">${currency(refundedTotal)}</span>
-                <span class="rev-kpi-sub">Tỷ lệ hoàn ${refundRate}%</span>
+                <span class="rev-kpi-sub">${currency(pendingRefundTotal)} chờ duyệt · ${currency(approvedRefundTotal)} chờ chuyển · Tỷ lệ ${refundRate}%</span>
               </div>
               <div class="rev-kpi-card is-highlight">
-                <span class="rev-kpi-label">Doanh thu thuần (Sau hoàn)</span>
+                <span class="rev-kpi-label">Doanh thu thuần (đơn hoàn tất)</span>
                 <span class="rev-kpi-value">${currency(netRevenue)}</span>
-                <span class="rev-kpi-sub">${number(totalUnits)} sản phẩm đã giao</span>
+                <span class="rev-kpi-sub">Đã trừ ${currency(recognizedRefundTotal)} hoàn trên đơn hoàn tất · ${number(totalUnits)} sản phẩm</span>
               </div>
               <div class="rev-kpi-card">
                 <span class="rev-kpi-label">Giá trị ròng / Đơn (AOV)</span>
@@ -325,7 +322,7 @@
           const periodTableHtml = byPeriod.length
             ? `<div class="table-responsive-wrapper"><table class="admin-table">
                 <thead><tr>
-                  <th>Kỳ</th><th>Đơn</th><th>Số lượng</th><th>Doanh thu</th><th>Hoàn tiền</th><th>Sau hoàn</th><th>Tỷ trọng</th>
+                  <th>Kỳ</th><th>Đơn hoàn tất</th><th>Số lượng</th><th>Doanh thu hoàn tất</th><th>Hoàn tiền tất cả đơn</th><th>Sau hoàn đơn hoàn tất</th><th>Tỷ trọng</th>
                 </tr></thead>
                 <tbody>
                   ${byPeriod.map(row => `<tr>
@@ -344,7 +341,7 @@
           const productTableHtml = byProduct.length
             ? `<div class="table-responsive-wrapper"><table class="admin-table">
                 <thead><tr>
-                  <th>Sản phẩm</th><th>SL bán</th><th>Doanh thu</th><th>Hoàn tiền</th><th>Sau hoàn</th><th>Đóng góp</th>
+                  <th>Sản phẩm</th><th>SL bán</th><th>Doanh thu hoàn tất</th><th>Hoàn tiền tất cả đơn</th><th>Sau hoàn đơn hoàn tất</th><th>Đóng góp</th>
                 </tr></thead>
                 <tbody>
                   ${byProduct.map(row => `<tr>
@@ -631,7 +628,7 @@
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
-        <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="CONFIRMED">Đã xác nhận</option><option value="PENDING">Chờ duyệt</option><option value="REJECTED">Từ chối</option></select></label>
+        <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt - chờ chuyển</option><option value="CONFIRMED">Đã hoàn tiền</option><option value="REJECTED">Từ chối</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
       <button type="button" class="review-pill" data-create-refund>Tạo yêu cầu hoàn tiền</button>
@@ -642,9 +639,9 @@
       let refundsPage = 1;
       createButton.onclick = async () => {
         const values = await Commerce.dialog('Tạo yêu cầu hoàn tiền', `
-          <p>Yêu cầu mới sẽ ở trạng thái <strong>Chờ duyệt</strong>. Chỉ xác nhận sau khi đã chuyển tiền thực tế cho khách.</p>
+          <p>Chỉ tạo yêu cầu cho đơn đã thanh toán và đã chuyển sang trạng thái <strong>Đã hủy</strong>. Yêu cầu mới ở trạng thái <strong>Chờ duyệt</strong>.</p>
           <label>Mã đơn hàng<input name="orderId" type="number" min="1" required></label>
-          <label>Số tiền hoàn<input name="amount" type="number" min="1" step="1" required></label>
+          <label>Số tiền hoàn<input name="amount" type="text" inputmode="numeric" data-format-number="thousands" min="1" step="1" required placeholder="Ví dụ: 7,900,000"></label>
           <label>Lý do<textarea name="reason" maxlength="500" required placeholder="Ví dụ: Khách trả hàng, hoàn phần chuyển dư..."></textarea></label>`, 'Tạo yêu cầu');
         if (!values) return;
         try {
@@ -666,27 +663,44 @@
         try {
           const data = await get('/api/v1/admin/reports/refunds', params);
           const s = data.summary;
-          output.innerHTML = `<p><strong>Chờ hoàn:</strong> ${currency(s.pendingRefundTotal)} · <strong>Hoàn đã xác nhận:</strong> ${currency(s.confirmedRefundTotal)}</p>
+          output.innerHTML = `<p><strong>Chờ duyệt:</strong> ${currency(s.pendingRefundTotal)} (${number(s.pendingRefundCount || 0)} yêu cầu) · <strong>Admin vui lòng chuyển hoàn tiền:</strong> ${currency(s.approvedRefundTotal || 0)} (${number(s.approvedRefundCount || 0)} yêu cầu) · <strong>Đã hoàn:</strong> ${currency(s.confirmedRefundTotal)} (${number(s.confirmedRefundCount || 0)} yêu cầu)</p>
+            <p style="font-size:.85rem;color:#6b5b4d">Quy trình: duyệt yêu cầu → admin chuyển khoản ngoài hệ thống → nhập mã giao dịch và xác nhận.</p>
             <h3>Lịch sử bản ghi hoàn</h3>${table(['Mã hoàn', 'Mã đơn', 'Dòng hàng', 'Số tiền', 'Lý do', 'Trạng thái', 'Người xử lý', 'Thời điểm'],
             data.records.map(r => [r.refund_code, r.order_code, r.item_name, currency(r.amount), r.reason,
-              ({ PENDING: 'Chờ hoàn tiền', CONFIRMED: 'Đã hoàn tiền', REJECTED: 'Từ chối' })[r.status],
-              r.processed_by_name || '—', r.status === 'PENDING' ? '—' : new Date(r.refunded_at).toLocaleString('vi-VN')]),
-            index => data.records[index].status === 'PENDING'
-              ? `<button type="button" class="admin-action-btn" data-refund-id="${Number(data.records[index].id)}">Xác nhận đã hoàn tiền</button>` : '—')}
+              ({ PENDING: 'Chờ duyệt', APPROVED: 'Admin vui lòng chuyển hoàn tiền', CONFIRMED: 'Đã hoàn tiền', REJECTED: 'Từ chối' })[r.status] || r.status,
+              r.processed_by_name || r.approved_by_name || '—', r.status === 'PENDING' || r.status === 'APPROVED' ? '—' : new Date(r.refunded_at).toLocaleString('vi-VN')]),
+            index => {
+              const record = data.records[index];
+              if (!record) return '—';
+              if (record.status === 'PENDING') return `<div class="refund-action-group"><button type="button" class="admin-action-btn refund-action-btn refund-approve-btn" data-refund-action="approve" data-refund-id="${Number(record.id)}">Duyệt</button><button type="button" class="admin-action-btn refund-action-btn refund-reject-btn" data-refund-action="reject" data-refund-id="${Number(record.id)}">Từ chối</button></div>`;
+              if (record.status === 'APPROVED') return `<div class="refund-action-group"><button type="button" class="admin-action-btn refund-action-btn refund-confirm-btn" data-refund-action="confirm" data-refund-id="${Number(record.id)}">Admin vui lòng chuyển hoàn tiền</button></div>`;
+              return '—';
+            })}
             <div id="refunds-pagination" class="store-pagination-bar"></div>`;
           Commerce.renderPagination(output.querySelector('#refunds-pagination'), data.pagination, nextPage => void refresh(nextPage), 'bản ghi hoàn');
-          output.querySelectorAll('[data-refund-id]').forEach(button => {
+          output.querySelectorAll('[data-refund-action]').forEach(button => {
             button.onclick = async () => {
               const record = data.records.find(row => Number(row.id) === Number(button.dataset.refundId));
               if (!record || button.disabled) return;
               button.disabled = true;
               try {
-                const confirmed = await Commerce.dialog('Xác nhận giao dịch hoàn tiền',
-                  `<p>Đối chiếu khoản hoàn <strong>${currency(record.amount)}</strong> của đơn ${Commerce.escape(record.order_code)} trước khi xác nhận.</p>
-                  <label class="refund-confirm-check"><input type="checkbox" name="refunded" required> Tôi đã xác nhận tiền được hoàn cho khách</label>`, 'Xác nhận đã hoàn');
-                if (!confirmed) return;
+                let values;
+                if (button.dataset.refundAction === 'approve') {
+                  values = await Commerce.dialog('Duyệt yêu cầu hoàn tiền', `<p>Duyệt khoản <strong>${currency(record.amount)}</strong> của đơn ${Commerce.escape(record.order_code)}?</p><p>Admin sẽ tự chuyển khoản thủ công sau bước này.</p>`, 'Duyệt yêu cầu');
+                } else if (button.dataset.refundAction === 'reject') {
+                  values = await Commerce.dialog('Từ chối yêu cầu hoàn tiền', `<label>Lý do từ chối<textarea name="rejectionReason" maxlength="500" required placeholder="Nhập lý do để khách biết"></textarea></label>`, 'Từ chối');
+                } else {
+                  values = await Commerce.dialog('Xác nhận đã chuyển khoản',
+                    `<p>Đơn <strong>${Commerce.escape(record.order_code)}</strong> · khoản hoàn <strong>${currency(record.amount)}</strong></p>
+                    <p>Ngân hàng: <strong>${Commerce.escape(record.bank_name || '—')}</strong> · STK: <strong>${Commerce.escape(record.bank_account_number || '—')}</strong></p>
+                    <label>Mã giao dịch/chứng từ chuyển khoản<input name="transferReference" maxlength="120" required placeholder="Ví dụ: FT230001"></label>
+                    <label class="refund-confirm-check"><input type="checkbox" name="refunded" required> Tôi đã chuyển đúng số tiền cho khách</label>`, 'Xác nhận đã chuyển');
+                }
+                if (!values) return;
+                const action = button.dataset.refundAction;
+                const status = action === 'approve' ? 'APPROVED' : action === 'reject' ? 'REJECTED' : 'CONFIRMED';
                 await request(`/api/v1/admin/reports/refunds/${record.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ status: 'CONFIRMED' })
+                  method: 'PATCH', body: JSON.stringify({ status, transferReference: values.transferReference, rejectionReason: values.rejectionReason })
                 });
                 await refresh(refundsPage);
               } catch (error) { await Commerce.notify(error.message); }
@@ -713,41 +727,150 @@
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
-      let variantsPage = 1;
       let movementsPage = 1;
-      async function refresh({ vPage = variantsPage, mPage = movementsPage } = {}) {
-        variantsPage = Math.max(1, Number(vPage) || 1);
+      async function refresh({ mPage = movementsPage } = {}) {
         movementsPage = Math.max(1, Number(mPage) || 1);
         const params = {
           ...Object.fromEntries([...new FormData(form)].filter(([, value]) => value)),
-          variantsPage: String(variantsPage),
           movementsPage: String(movementsPage),
           limit: '10'
         };
         filter.disabled = true;
         try {
           const data = await get('/api/v1/admin/reports/inventory-movements', params);
-          const s = data.summary;
           const movementNames = { IMPORT: 'Nhập kho', SALE: 'Xuất bán', WRITE_OFF: 'Hao hụt / loại bỏ', RESERVE: 'Giữ kho', RELEASE: 'Bỏ giữ kho', RETURN: 'Trả kho do hủy đơn' };
-          output.innerHTML = `<div class="stock-report-summary"><span><strong>Đầu kỳ</strong> ${number(s.openingStock)}</span><span><strong>Nhập kho</strong> ${number(s.imported)}</span><span><strong>Xuất bán</strong> ${number(s.exported)}</span><span><strong>Hao hụt</strong> ${number(s.writtenOff)}</span><span><strong>Trả kho</strong> ${number(s.returned)}</span><span><strong>Cuối kỳ</strong> ${number(s.closingStock)}</span><span><strong>Lỗ hao hụt</strong> ${currency(-s.lossValue)}</span></div>
-            <h3>Theo biến thể</h3>${table(['Sản phẩm', 'Cỡ / Màu', 'Đầu kỳ', 'Nhập', 'Xuất bán', 'Hao hụt', 'Trả kho', 'Cuối kỳ'],
-            data.variants.map(v => [v.product_name, `${v.size} / ${v.color}`, number(v.opening_stock), number(v.imported_qty), number(v.exported_qty), number(v.write_off_qty), number(v.returned_qty), number(v.closing_stock)]))}
-            <div id="inv-variants-pagination" class="store-pagination-bar"></div>
-            <h3>Nhật ký biến động gần đây</h3>${table(['Thời gian', 'Sản phẩm', 'Biến thể', 'Loại', 'Số lượng', 'Nguồn', 'Lỗ'],
+          output.innerHTML = `<h3>Nhật ký biến động gần đây</h3>${table(['Thời gian', 'Sản phẩm', 'Biến thể', 'Loại', 'Số lượng', 'Nguồn', 'Lỗ'],
             data.movements.map(m => [new Date(m.created_at).toLocaleString('vi-VN'), m.product_name, `${m.size}/${m.color}`, movementNames[m.movement_type] || m.movement_type, Math.abs(m.quantity_delta), m.source_ref || '—', m.loss_value ? currency(-m.loss_value) : '—']))}
             <div id="inv-movements-pagination" class="store-pagination-bar"></div>`;
-          Commerce.renderPagination(output.querySelector('#inv-variants-pagination'), data.variantsPagination, nextPage => void refresh({ vPage: nextPage, mPage: movementsPage }), 'biến thể');
-          Commerce.renderPagination(output.querySelector('#inv-movements-pagination'), data.movementsPagination, nextPage => void refresh({ vPage: variantsPage, mPage: nextPage }), 'biến động');
+          Commerce.renderPagination(output.querySelector('#inv-movements-pagination'), data.movementsPagination, nextPage => void refresh({ mPage: nextPage }), 'biến động');
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p>`;
         } finally { filter.disabled = false; }
       }
-      filter.onclick = () => void refresh({ vPage: 1, mPage: 1 });
+      filter.onclick = () => void refresh({ mPage: 1 });
       void refresh({ vPage: 1, mPage: 1 });
     });
   }
 
   let inventoryPage = 1;
+  let inventoryBatchPage = 1;
+
+  async function openInventoryBatchHistory(batchCode) {
+    const data = await request(`/api/v1/admin/inventory/batches/${encodeURIComponent(batchCode)}/history`);
+    const batch = data.batch || {};
+    const eventNames = { RECEIVED: 'Nhập kho', ADJUSTED: 'Điều chỉnh', CANCELLED: 'Hủy', BACKFILL: 'Khôi phục lịch sử' };
+    const unitNames = { AVAILABLE: 'Có sẵn', RESERVED: 'Đang giữ', SOLD: 'Đã bán', RETURNED: 'Đã trả', WRITTEN_OFF: 'Hao hụt' };
+    const lineRows = (data.lines || []).map(line => [
+      line.product_name,
+      `${line.size || '—'} / ${line.color || '—'}`,
+      number(line.received_quantity),
+      number(line.accepted_quantity),
+      number(line.rejected_quantity),
+      currency(line.unit_cost)
+    ]);
+    const eventRows = (data.history || []).map(event => [
+      new Date(event.created_at).toLocaleString('vi-VN'),
+      eventNames[event.event_type] || event.event_type,
+      `${event.from_status || '—'} → ${event.to_status}`,
+      number(event.quantity_delta),
+      event.actor_name || '—',
+      event.note || '—'
+    ]);
+    const unitRows = (data.units || []).slice(0, 100).map(unit => [
+      unit.unit_code,
+      unit.product_name,
+      `${unit.size || '—'} / ${unit.color || '—'}`,
+      unitNames[unit.status] || unit.status,
+      currency(unit.cost_price)
+    ]);
+    const printInventoryReceipt = () => {
+      const printWindow = window.open('', '_blank', 'width=1200,height=900');
+      if (!printWindow) {
+        void Commerce.notify('Trình duyệt đang chặn cửa sổ in. Vui lòng cho phép popup rồi thử lại.');
+        return;
+      }
+      const cell = value => Commerce.escape(value === null || value === undefined || value === '' ? '—' : value);
+      const printTable = (headers, rows) => `<table><thead><tr>${headers.map(header => `<th>${cell(header)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(value => `<td>${cell(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      const printLines = (data.lines || []).map(line => [
+        line.product_name, `${line.size || '—'} / ${line.color || '—'}`,
+        line.received_quantity, line.accepted_quantity, line.rejected_quantity, currency(line.unit_cost)
+      ]);
+      const printEvents = (data.history || []).map(event => [
+        new Date(event.created_at).toLocaleString('vi-VN'),
+        eventNames[event.event_type] || event.event_type,
+        `${event.from_status || '—'} → ${event.to_status}`,
+        event.quantity_delta, event.actor_name || '—', event.note || '—'
+      ]);
+      const printUnits = (data.units || []).map(unit => [
+        unit.unit_code, unit.product_name, `${unit.size || '—'} / ${unit.color || '—'}`,
+        unitNames[unit.status] || unit.status, currency(unit.cost_price)
+      ]);
+      printWindow.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu nhập ${cell(batch.batch_code || batchCode)}</title><style>
+        @page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;color:#28251f;font:13px Arial,sans-serif;line-height:1.45}h1{margin:0;font-size:22px;letter-spacing:.04em;text-transform:uppercase}h2{margin:24px 0 8px;font-size:15px;border-bottom:2px solid #b88d35;padding-bottom:5px}p{margin:5px 0}.print-head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #b88d35;padding-bottom:12px}.brand{color:#9b742b;font-weight:800;letter-spacing:.12em}.meta{margin-top:15px;display:grid;grid-template-columns:1fr 1fr;gap:5px 25px}.meta strong{display:inline-block;min-width:120px}table{width:100%;border-collapse:collapse;margin:7px 0 16px;table-layout:fixed}th,td{border:1px solid #d8d1c5;padding:6px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3ede2;font-size:10px;text-transform:uppercase}td{font-size:11px}.code{font-family:Consolas,monospace;word-break:break-all}.signature{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:35px;text-align:center}.signature div{padding-top:45px;border-top:1px solid #aaa}.footer{margin-top:24px;color:#777;font-size:10px;text-align:center}@media print{.no-print{display:none!important}}
+      </style></head><body><div class="print-head"><div><div class="brand">AURALIÈ HAUTE COUTURE</div><h1>Phiếu nhập kho</h1></div><div><strong>Mã lô:</strong> ${cell(batch.batch_code || batchCode)}<br><strong>Ngày nhập:</strong> ${cell(batch.received_at ? new Date(batch.received_at).toLocaleString('vi-VN') : new Date().toLocaleString('vi-VN'))}</div></div>
+        <div class="meta"><p><strong>Nhà cung cấp:</strong> ${cell(batch.supplier_name)}</p><p><strong>Trạng thái:</strong> ${cell(batch.status || 'COMPLETED')}</p><p><strong>Tổng số lượng:</strong> ${cell(number(batch.total_quantity))}</p><p><strong>Tổng giá vốn:</strong> ${cell(currency(batch.total_cost))}</p><p><strong>Người nhập:</strong> ${cell(batch.imported_by)}</p><p><strong>Ghi chú:</strong> ${cell(batch.notes)}</p></div>
+        <h2>Chi tiết biến thể</h2>${printTable(['Sản phẩm','Size / Màu','Nhận','Đạt','Lỗi','Giá vốn'], printLines)}
+        <h2>Lịch sử thao tác</h2>${printTable(['Thời gian','Sự kiện','Trạng thái','Số lượng','Người thao tác','Ghi chú'], printEvents)}
+        <h2>Mã từng sản phẩm (${cell(data.units?.length || 0)})</h2>${printTable(['Mã unit','Sản phẩm','Size / Màu','Trạng thái','Giá vốn'], printUnits)}
+        <div class="signature"><div>Người lập phiếu</div><div>Người kiểm nhận</div></div><div class="footer">Phiếu được in từ hệ thống quản lý kho AURALIÈ.</div>
+      </body></html>`);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.onafterprint = () => printWindow.close();
+      setTimeout(() => printWindow.print(), 250);
+    };
+    await Commerce.dialog(`Lịch sử lô ${batch.batch_code || batchCode}`, `
+      <div class="inventory-history-detail">
+        <div class="inventory-history-toolbar"><div><span class="inventory-detail-eyebrow">INVENTORY RECEIPT</span><p class="admin-muted">Toàn bộ thông tin của phiếu nhập và các mã unit.</p></div><button type="button" class="btn-primary-luxury inventory-print-button" data-print-inventory-batch><i class="fa-solid fa-print" aria-hidden="true"></i> In phiếu nhập kho</button></div>
+        <p><strong>Nhà cung cấp:</strong> ${Commerce.escape(batch.supplier_name || '—')} · <strong>Trạng thái:</strong> ${Commerce.escape(batch.status || 'COMPLETED')}</p>
+        <p><strong>Số lượng:</strong> ${number(batch.total_quantity)} · <strong>Tổng giá vốn:</strong> ${currency(batch.total_cost)} · <strong>Người nhập:</strong> ${Commerce.escape(batch.imported_by || '—')}</p>
+        <h3>Chi tiết biến thể</h3>${table(['Sản phẩm', 'Size / Màu', 'Nhận', 'Đạt', 'Lỗi', 'Giá vốn'], lineRows)}
+        <h3>Nhật ký thao tác</h3>${table(['Thời gian', 'Sự kiện', 'Trạng thái', 'SL', 'Người thao tác', 'Ghi chú'], eventRows)}
+        <h3>Mã từng sản phẩm (${number(data.units?.length || 0)})</h3>${table(['Mã unit', 'Sản phẩm', 'Size / Màu', 'Trạng thái', 'Giá vốn'], unitRows)}
+        ${(data.units?.length || 0) > 100 ? '<p class="admin-muted">Chỉ hiển thị 100 mã đầu tiên trong cửa sổ chi tiết.</p>' : ''}
+      </div>
+    `, null, form => {
+      form.querySelector('[data-print-inventory-batch]')?.addEventListener('click', printInventoryReceipt);
+    }, 'Đóng');
+  }
+
+  async function loadInventoryBatches(page = inventoryBatchPage) {
+    inventoryBatchPage = Math.max(1, Number(page) || 1);
+    const output = document.querySelector('#inventory-batches-output');
+    if (!output) return;
+    output.innerHTML = '<p role="status">Đang tải lịch sử nhập kho…</p>';
+    try {
+      const envelope = await request(`/api/v1/admin/inventory/batches?page=${inventoryBatchPage}&limit=10`, { responseEnvelope: true });
+      const batches = Array.isArray(envelope?.data) ? envelope.data : [];
+      const batchRows = batches.map(batch => [
+        batch.batch_code,
+        batch.supplier_name || '—',
+        number(batch.total_quantity),
+        number(batch.line_count || 0),
+        number(batch.unit_count || 0),
+        batch.status || 'COMPLETED',
+        batch.received_at ? new Date(batch.received_at).toLocaleString('vi-VN') : '—'
+      ]);
+      output.innerHTML = table(['Mã lô', 'Nhà cung cấp', 'Số lượng', 'Số dòng', 'Mã unit', 'Trạng thái', 'Ngày nhập'], batchRows,
+        index => `<button type="button" class="review-pill" data-batch-history-index="${index}">Xem lịch sử</button>`);
+      output.insertAdjacentHTML('beforeend', '<div id="inventory-batches-pagination" class="store-pagination-bar"></div>');
+      output.querySelectorAll('[data-batch-history-index]').forEach(button => {
+        button.onclick = async () => {
+          const batch = batches[Number(button.dataset.batchHistoryIndex)];
+          if (!batch) return;
+          button.disabled = true;
+          try { await openInventoryBatchHistory(batch.batch_code); }
+          catch (error) { await Commerce.notify(error.message); }
+          finally { button.disabled = false; }
+        };
+      });
+      Commerce.renderPagination(output.querySelector('#inventory-batches-pagination'), envelope?.pagination, nextPage => void loadInventoryBatches(nextPage), 'lô nhập');
+    } catch (error) {
+      output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-batch-retry>Thử lại</button>`;
+      output.querySelector('[data-batch-retry]').onclick = () => void loadInventoryBatches(inventoryBatchPage);
+    }
+  }
+
   async function loadInventory(page = inventoryPage) {
     inventoryPage = Math.max(1, Number(page) || 1);
     const output = document.querySelector('#inventory-page-output');
@@ -759,6 +882,7 @@
         rows.map(row => [row.product_name, number(row.remaining_quantity), number(row.allocated_quantity)]))
         + '<div id="inventory-pagination" class="store-pagination-bar"></div>';
       Commerce.renderPagination(output.querySelector('#inventory-pagination'), envelope?.pagination, nextPage => void loadInventory(nextPage), 'sản phẩm');
+      void loadInventoryBatches();
     } catch (error) {
       output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
       output.querySelector('[data-retry]').onclick = () => void loadInventory(inventoryPage);
@@ -768,9 +892,7 @@
   const reportViews = {
     revenue: openRevenue,
     'cash-flow': openCashFlow,
-    reconciliation: openReconciliation,
     refunds: openRefundsModal,
-    'inventory-movements': openInventoryMovements,
     inventory: loadInventory
   };
 

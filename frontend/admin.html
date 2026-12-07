@@ -59,22 +59,36 @@
       </div>
 
       <ul class="admin-nav">
+        <li class="admin-nav-heading">TỔNG QUAN</li>
         <li><a href="admin.html?view=dashboard" class="admin-tab-link active" data-tab="dashboard"><i
               class="fa-solid fa-chart-line"></i> <span>Tổng Quan Báo Cáo</span></a></li>
+
+        <li class="admin-nav-heading">KINH DOANH</li>
         <li><a href="admin.html?view=revenue" class="admin-tab-link" data-tab="revenue"><i class="fa-solid fa-chart-column"></i> <span>Doanh thu</span></a></li>
+        <li><a href="admin.html?view=orders" class="admin-tab-link" data-tab="orders"><i class="fa-solid fa-cart-shopping"></i>
+            <span>Quản Lý Đơn Hàng</span></a></li>
+
+        <li class="admin-nav-heading">SẢN PHẨM &amp; KHO</li>
         <li><a href="admin.html?view=inventory" class="admin-tab-link" data-tab="inventory"><i class="fa-solid fa-warehouse"></i> <span>Tồn kho và nhập kho</span></a></li>
+        <li><a href="admin.html?view=warehouse-orders" class="admin-tab-link" data-tab="warehouse-orders"><i class="fa-solid fa-boxes-packing"></i> <span>Kho đơn hàng</span></a></li>
         <li><a href="admin.html?view=products" class="admin-tab-link" data-tab="products"><i class="fa-solid fa-shirt"></i> <span>Quản
               Lý Sản Phẩm</span></a></li>
         <li><a href="admin.html?view=categories" class="admin-tab-link" data-tab="categories"><i class="fa-solid fa-tags"></i>
             <span>Quản Lý Danh Mục</span></a></li>
-        <li><a href="admin.html?view=orders" class="admin-tab-link" data-tab="orders"><i class="fa-solid fa-cart-shopping"></i>
-            <span>Quản Lý Đơn Hàng</span></a></li>
+
+        <li class="admin-nav-heading">KHÁCH HÀNG</li>
         <li><a href="admin.html?view=reviews" class="admin-tab-link" data-tab="reviews"><i class="fa-solid fa-star"></i> <span>Duyệt
               Đánh Giá (Reviews)</span></a></li>
         <li><a href="admin.html?view=customers" class="admin-tab-link" data-tab="customers"><i class="fa-solid fa-users"></i>
             <span>Quản Lý Khách Hàng</span></a></li>
+
+        <li class="admin-nav-heading">MARKETING</li>
+        <li><a href="admin.html?view=voucher-management" class="admin-tab-link" data-tab="voucher-management"><i class="fa-solid fa-ticket"></i> <span>Quản Lý Voucher</span></a></li>
         <li><a href="admin.html?view=behavior" class="admin-tab-link" data-tab="behavior"><i class="fa-solid fa-eye"></i> <span>Phân
               Tích Hành Vi</span></a></li>
+
+        <li class="admin-nav-heading">AI &amp; PHÂN TÍCH</li>
+        <li><a href="admin.html?view=ai-quality" class="admin-tab-link" data-tab="ai-quality"><i class="fa-solid fa-comments"></i> <span>Chất Lượng Tư Vấn AI</span></a></li>
         <li><a href="admin.html?view=ai-forecast" class="admin-tab-link" data-tab="ai-forecast"><i
               class="fa-solid fa-wand-magic-sparkles"></i> <span>AI Dự Báo Nhu Cầu</span></a></li>
       </ul>
@@ -127,9 +141,7 @@
           </div>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <a class="review-pill admin-action-link" href="admin.html?view=cash-flow"><i class="fa-solid fa-money-bill-transfer"></i> Dòng tiền</a>
-            <a class="review-pill admin-action-link" href="admin.html?view=reconciliation"><i class="fa-solid fa-scale-balanced"></i> Đối soát SePay</a>
             <a class="review-pill admin-action-link" href="admin.html?view=refunds"><i class="fa-solid fa-rotate-left"></i> Hoàn tiền</a>
-            <a class="review-pill admin-action-link" href="admin.html?view=inventory-movements"><i class="fa-solid fa-warehouse"></i> Sổ biến động kho</a>
           </div>
         </div>
 
@@ -164,19 +176,35 @@
 
       <section class="admin-table-card admin-section-tab" id="tab-sec-revenue" hidden></section>
       <section class="admin-table-card admin-section-tab" id="tab-sec-cash-flow" hidden></section>
-      <section class="admin-table-card admin-section-tab" id="tab-sec-reconciliation" hidden></section>
       <section class="admin-table-card admin-section-tab" id="tab-sec-refunds" hidden></section>
-      <section class="admin-table-card admin-section-tab" id="tab-sec-inventory-movements" hidden></section>
-      <section class="admin-table-card admin-section-tab" id="tab-sec-inventory" hidden>
-        <div class="admin-card-header-flex">
-            <div class="admin-card-header-actions">
-              <button type="button" class="btn-primary-luxury" id="btn-open-stock-modal" onclick="AdminUI.adjustStock()">Nhập / xuất kho</button>
-            <button type="button" class="review-pill" id="btn-open-batch-modal" onclick="AdminUI.importBatch()">Nhập lô nhiều biến thể</button>
-              <button type="button" class="review-pill" onclick="AdminDashboard.loadInventory()">Tải lại tồn kho</button>
-            <a class="review-pill admin-action-link" href="admin.html?view=inventory-movements">Sổ biến động kho</a>
+      <section class="admin-table-card admin-section-tab inventory-management-section" id="tab-sec-inventory" hidden>
+        <div class="inventory-section-header">
+          <div class="inventory-section-heading">
+            <span class="inventory-eyebrow">INVENTORY CONTROL</span>
+            <h2>Kho và nhập kho</h2>
+            <p>Quản lý tồn hiện tại, nhập theo lô và lịch sử từng sản phẩm.</p>
+          </div>
+          <div class="inventory-section-actions">
+            <button type="button" class="btn-primary-luxury" id="btn-open-batch-modal" title="Nhập nhiều size/màu trong cùng một lô hàng" onclick="AdminUI.importBatch()">Nhập hàng</button>
+            <button type="button" class="inventory-reload-button" title="Tải lại dữ liệu kho" aria-label="Tải lại dữ liệu kho" onclick="AdminDashboard.loadInventory()"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
           </div>
         </div>
-        <div id="inventory-page-output" aria-live="polite"></div>
+        <div class="inventory-block inventory-stock-block">
+          <div class="inventory-block-heading">
+            <h3>Tồn kho hiện tại</h3>
+            <p>Số lượng còn lại và số sản phẩm đã được giữ cho đơn hàng.</p>
+          </div>
+          <div id="inventory-page-output" aria-live="polite"></div>
+        </div>
+        <div class="inventory-block inventory-history-card">
+          <div class="inventory-history-heading">
+            <div>
+              <h3>Lịch sử nhập kho theo lô</h3>
+              <p>Tra cứu phiếu nhập, giá vốn và mã unit đã phát sinh.</p>
+            </div>
+          </div>
+          <div id="inventory-batches-output" aria-live="polite"></div>
+        </div>
       </section>
 
       <!-- ===================================================================
@@ -197,6 +225,10 @@
               style="padding:0.5rem 0.9rem;font-size:0.78rem">Tải lại dữ liệu</button>
             <input type="search" id="admin-product-search" aria-label="Tìm sản phẩm" placeholder="Tìm kiếm sản phẩm..."
               style="padding: 0.5rem 0.9rem; border: 1px solid var(--border-light); border-radius: 6px; font-size: 0.82rem; outline: none; width: 200px;">
+            <select id="admin-product-category-filter" aria-label="Lọc sản phẩm theo danh mục"
+              style="padding: 0.5rem 0.9rem; border: 1px solid var(--border-light); border-radius: 6px; font-size: 0.82rem; outline: none; min-width: 190px; background: #fff;">
+              <option value="">Tất cả danh mục</option>
+            </select>
             <button class="btn-primary-luxury" id="btn-open-add-product-modal"
               style="padding: 0.5rem 0.9rem; font-size: 0.78rem;">
               <i class="fa-solid fa-plus"></i> Thêm Sản Phẩm
@@ -210,7 +242,7 @@
           <table class="admin-table">
             <thead>
               <tr>
-                <th>Mã SP</th>
+                <th>Giá Nhập</th>
                 <th>Hình Ảnh</th>
                 <th>Tên Sản Phẩm</th>
                 <th>Danh Mục</th>
@@ -350,13 +382,10 @@
               Tất Cả <span id="count-order-all" style="font-weight: 700; opacity: 0.85;">(0)</span>
             </button>
             <button class="review-pill" data-status="PENDING" onclick="window.setOrderFilterStatus('PENDING')">
-              Đơn chờ <span id="count-order-pending" style="font-weight: 700; opacity: 0.85;">(0)</span>
+              Đang Chờ <span id="count-order-pending" style="font-weight: 700; opacity: 0.85;">(0)</span>
             </button>
             <button class="review-pill" data-status="CONFIRMED" onclick="window.setOrderFilterStatus('CONFIRMED')">
               Đã Xác Nhận <span id="count-order-confirmed" style="font-weight: 700; opacity: 0.85;">(0)</span>
-            </button>
-            <button class="review-pill" data-status="PROCESSING" onclick="window.setOrderFilterStatus('PROCESSING')">
-              Đang Chuẩn Bị <span id="count-order-processing" style="font-weight: 700; opacity: 0.85;">(0)</span>
             </button>
             <button class="review-pill" data-status="SHIPPED" onclick="window.setOrderFilterStatus('SHIPPED')">
               Đang Giao Hàng <span id="count-order-shipped" style="font-weight: 700; opacity: 0.85;">(0)</span>
@@ -408,6 +437,59 @@
 
 
       <!-- ===================================================================
+           2B. PHÂN TRANG KHO XỬ LÝ ĐƠN HÀNG
+           =================================================================== -->
+      <div class="admin-table-card admin-section-tab" id="tab-sec-warehouse-orders" hidden>
+        <div class="admin-card-header-flex" style="flex-direction: column; align-items: stretch; gap: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <div>
+              <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">Kho đơn hàng</h3>
+              <span style="font-size: 0.8rem; color: var(--text-muted);">Các đơn đang chờ kho chuẩn bị hàng, in hóa đơn, dán nhãn và xác nhận.</span>
+            </div>
+            <button type="button" class="review-pill" id="warehouse-orders-reload" style="display:inline-flex; align-items:center; gap:4px; padding:0.45rem 0.85rem;">
+              <i class="fa-solid fa-rotate"></i> Tải lại
+            </button>
+          </div>
+          <div class="warehouse-order-workflow-note">
+            <i class="fa-solid fa-circle-info"></i>
+            Khi kho xác nhận, hệ thống sẽ chuyển đơn sang <strong>Đã xác nhận</strong>, ghi nhận xuất kho và chờ đơn vị vận chuyển lấy hàng.
+          </div>
+        </div>
+
+        <div class="table-responsive-wrapper">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Sản phẩm</th>
+                <th>Tổng tiền</th>
+                <th>Thanh toán</th>
+                <th>Ngày đặt</th>
+                <th>Thao tác kho</th>
+              </tr>
+            </thead>
+            <tbody id="warehouse-orders-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="admin-pagination-bar">
+          <div id="warehouse-order-page-info" role="status"></div>
+          <div class="pagination-controls">
+            <button type="button" class="pagination-btn" id="warehouse-order-prev">Trước</button>
+            <button type="button" class="pagination-btn" id="warehouse-order-next">Sau</button>
+            <label>Số dòng mỗi trang
+              <select class="pagination-size-select" id="warehouse-order-page-size">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================
            3. TRANG DUYỆT ĐÁNH GIÁ (REVIEWS MODERATION PAGE)
            =================================================================== -->
       <div class="admin-table-card admin-section-tab" id="tab-sec-reviews" hidden>
@@ -453,7 +535,7 @@
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.2rem 0;">4. Quản Lý Khách Hàng
             </h3>
             <span style="font-size: 0.8rem; color: var(--text-muted);" id="admin-customers-count-subtitle">Quản lý danh
-              sách khách hàng, cập nhật thông tin và phân quyền hội viên</span>
+              sách khách hàng, hạng thành viên và trạng thái tài khoản</span>
           </div>
 
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -484,14 +566,6 @@
               <option value="STANDARD">Tiêu Chuẩn (Thường)</option>
             </select>
           </div>
-          <div style="min-width: 145px;">
-            <select id="admin-customer-filter-role"
-              style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 6px; font-size: 0.82rem; outline: none; background: #fff; cursor: pointer;">
-              <option value="">Tất cả vai trò</option>
-              <option value="CUSTOMER">Khách Hàng</option>
-              <option value="ADMIN">Quản Trị Viên</option>
-            </select>
-          </div>
           <div style="min-width: 155px;">
             <select id="admin-customer-filter-status"
               style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 6px; font-size: 0.82rem; outline: none; background: #fff; cursor: pointer;">
@@ -511,7 +585,6 @@
                 <th>Số Điện Thoại</th>
                 <th>Email</th>
                 <th>Tổng Chi Tiêu</th>
-                <th>Vai Trò</th>
                 <th>Trạng Thái</th>
                 <th style="min-width: 240px; text-align: center;">Thao Tác Quản Lý</th>
               </tr>
@@ -882,6 +955,55 @@
         <div id="beh-top-products-pagination" class="store-pagination-bar" hidden></div>
       </div>
 
+      <!-- AI CONCIERGE QUALITY SECTION -->
+      <div class="admin-table-card admin-section-tab" id="tab-sec-ai-quality" hidden>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:1.25rem;">
+          <div>
+            <h3 style="margin:0; font-family:var(--font-serif);">Chất Lượng AURALIÈ AI Concierge</h3>
+            <p style="margin:4px 0 0; font-size:0.85rem; color:var(--text-muted);">Theo dõi phản hồi của khách hàng để phát hiện câu trả lời chưa đúng ngữ cảnh.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="date" id="ai-quality-from" style="padding:7px 9px; border:1px solid #d4cbb8; border-radius:6px;">
+            <input type="date" id="ai-quality-to" style="padding:7px 9px; border:1px solid #d4cbb8; border-radius:6px;">
+            <select id="ai-quality-feedback" style="padding:7px 9px; border:1px solid #d4cbb8; border-radius:6px; background:#fff;">
+              <option value="ALL">Tất cả phản hồi</option>
+              <option value="NOT_HELPFUL">Chưa đúng</option>
+              <option value="HELPFUL">Hữu ích</option>
+            </select>
+            <button type="button" onclick="window.loadAIQuality(1)" class="admin-action-btn" style="background:var(--primary-dark); color:#d4af37; padding:7px 12px; border-radius:6px; border:1px solid #d4af37;">
+              <i class="fa-solid fa-rotate"></i> Làm mới
+            </button>
+          </div>
+        </div>
+
+        <div id="ai-quality-summary" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-bottom:1.25rem;"></div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:1.25rem;">
+          <div style="padding:14px; border:1px solid #eee; border-radius:8px; background:#fff;">
+            <h4 style="margin:0 0 8px;">Phản hồi theo trạng thái</h4>
+            <div id="ai-quality-status-distribution" style="font-size:0.85rem; color:#555;">Đang tải...</div>
+          </div>
+          <div style="padding:14px; border:1px solid #eee; border-radius:8px; background:#fff;">
+            <h4 style="margin:0 0 8px;">Intent có phản hồi</h4>
+            <div id="ai-quality-intent-distribution" style="font-size:0.85rem; color:#555;">Đang tải...</div>
+          </div>
+        </div>
+
+        <div class="admin-table-responsive">
+          <table class="admin-table" style="font-size:0.83rem;">
+            <thead>
+              <tr>
+                <th>Thời gian</th><th>Đánh giá</th><th>Câu hỏi đầu tiên</th><th>Intent</th><th>Ghi chú lỗi</th><th>Câu trả lời AI</th>
+              </tr>
+            </thead>
+            <tbody id="ai-quality-tbody">
+              <tr><td colspan="6" style="text-align:center;">Đang tải dữ liệu phản hồi AI...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="ai-quality-pagination" class="store-pagination-bar" hidden></div>
+      </div>
+
       <!-- AI PRODUCT DEMAND FORECASTING & MODEL LIFECYCLE SECTION -->
       <div class="admin-table-card admin-section-tab" id="tab-sec-ai-forecast" hidden>
         <div
@@ -982,6 +1104,8 @@
         </div>
       </div>
 
+      <section class="admin-table-card admin-section-tab voucher-management-root" id="tab-sec-voucher-management" hidden></section>
+
     </main>
 
   </div>
@@ -1010,6 +1134,7 @@
     </a>
   </nav>
 
+  <script src="js/admin-vouchers.js"></script>
   <script src="js/admin-core.js"></script>
 
   <!-- MODAL XEM TRƯỚC GIAO DIỆN SẢN PHẨM KHI ĐĂNG (LIVE PRODUCT PREVIEW BOX) -->
@@ -1069,10 +1194,12 @@
 
       <div
         style="background: var(--primary-dark); color: var(--accent-gold); padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.25rem;">
-        <i class="fa-solid fa-plus-circle"></i> THÊM THIẾT KẾ MỚI VÀO CƠ SỞ DỮ LIỆU
+        <i class="fa-solid fa-plus-circle"></i> <span id="admin-product-modal-title">THÊM THIẾT KẾ MỚI VÀO CƠ SỞ DỮ LIỆU</span>
       </div>
 
-      <form id="admin-add-product-form" style="display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.85rem;">
+      <form id="admin-add-product-form" novalidate style="display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.85rem;">
+        <input type="hidden" id="admin-product-edit-id" value="">
+        <div id="admin-product-validation-summary" class="product-validation-summary" role="alert" hidden></div>
         <div class="product-image-picker">
           <div class="product-image-tile">
             <i id="add-prod-image-icon" class="fa-solid fa-image" aria-hidden="true"></i>
@@ -1093,7 +1220,7 @@
             style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
+        <div>
           <div>
             <label for="add-prod-category" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Danh Mục Sản Phẩm *</label>
             <select id="add-prod-category"
@@ -1104,30 +1231,6 @@
               <option value="4" data-slug="tui-xach">Túi Xách Da Cao Cấp</option>
               <option value="5" data-slug="giay-phu-kien">Giày</option>
             </select>
-          </div>
-          <div>
-            <label for="add-prod-tag" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Nhãn Sản Phẩm (Tag)</label>
-            <select id="add-prod-tag"
-              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none; font-weight: 600;">
-              <option value="">Tự động (Hàng mới / Bán chạy)</option>
-              <option value="NEW ARRIVAL">NEW ARRIVAL</option>
-              <option value="EXCLUSIVE">EXCLUSIVE</option>
-              <option value="LIMITED">LIMITED</option>
-              <option value="BESTSELLER">BESTSELLER</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
-          <div>
-            <label for="add-prod-price" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Giá Bán Niêm Yết (VNĐ) *</label>
-            <input type="number" id="add-prod-price" placeholder="15000000" min="1000" step="1000" required
-              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-          </div>
-          <div>
-            <label for="add-prod-cost-price" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Giá Vốn Chế Tác (VNĐ)</label>
-            <input type="number" id="add-prod-cost-price" placeholder="Tùy chọn, ví dụ: 8500000" min="0" step="1000"
-              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
           </div>
         </div>
 
@@ -1150,8 +1253,8 @@
         </div>
 
         <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
-          <button type="submit" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.75rem;">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Lưu Vào Cơ Sở Dữ Liệu
+          <button type="submit" id="admin-product-submit-btn" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.75rem;">
+            <i class="fa-solid fa-plus"></i> <span>Thêm sản phẩm</span>
           </button>
           <button type="button" class="btn-primary-luxury" style="background: #555; padding: 0.75rem 1rem;"
             onclick="closeAddProductModal()">
@@ -1195,7 +1298,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;" class="responsive-grid">
+        <div style="display: grid; grid-template-columns: 1fr; gap: 0.75rem;" class="responsive-grid">
           <div>
             <label for="edit-cust-tier" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Hạng thành viên tối thiểu</label>
             <select id="edit-cust-tier" aria-describedby="edit-cust-effective-tier"
@@ -1208,18 +1311,10 @@
             </select>
             <small id="edit-cust-effective-tier"></small>
           </div>
-          <div>
-            <label style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Vai Trò Phân Quyền</label>
-            <select id="edit-cust-role"
-              style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
-              <option value="CUSTOMER">Khách Hàng (CUSTOMER)</option>
-              <option value="ADMIN">Quản Trị Viên (ADMIN)</option>
-            </select>
-          </div>
         </div>
 
         <div>
-          <label for="edit-cust-reason" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Lý do điều chỉnh hạng / quyền (tùy chọn)</label>
+          <label for="edit-cust-reason" style="font-weight: bold; display: block; margin-bottom: 0.3rem;">Lý do điều chỉnh hạng (tùy chọn)</label>
           <input type="text" id="edit-cust-reason" maxlength="500" placeholder="Ví dụ: Nâng hạng đặc cách khách VIP showroom Đồng Khởi"
             style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 6px; outline: none;">
         </div>
@@ -1301,6 +1396,7 @@
     </div>
   </div>
   <script src="js/admin-behavior-ai.js"></script>
+  <script src="js/admin-ai-quality.js"></script>
 </body>
 
 </html>

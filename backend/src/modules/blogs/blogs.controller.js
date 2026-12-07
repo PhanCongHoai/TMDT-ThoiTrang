@@ -2,6 +2,7 @@ const ApiResponse = require('../../utils/response');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const BlogsRepository = require('./blogs.repository');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 /**
  * BlogsController - Điều hướng HTTP cho Tạp chí & Bài viết biên tập.
@@ -13,7 +14,7 @@ class BlogsController {
       const pg = parsePagination(req.query, 10, 100);
       const { items, total } = await cache.getOrSet(
         `blogs:list:${category || 'all'}:${search || ''}:${pg.offset}:${pg.limit}`,
-        30000,
+        cacheTtl.blogs,
         () => BlogsRepository.findAll({ category, search, offset: pg.offset, limit: pg.limit })
       );
       return ApiResponse.success(res, items, 'Lấy danh sách bài viết thành công', 200, {
@@ -29,7 +30,7 @@ class BlogsController {
     try {
       const raw = String(req.params.idOrSlug || '').trim();
       if (!raw) return ApiResponse.error(res, 'Thiếu định danh bài viết', 400);
-      const blog = await cache.getOrSet(`blogs:detail:${raw}`, 30000, () => BlogsRepository.findByIdOrSlug(raw));
+      const blog = await cache.getOrSet(`blogs:detail:${raw}`, cacheTtl.blogs, () => BlogsRepository.findByIdOrSlug(raw));
       if (!blog) return ApiResponse.error(res, 'Không tìm thấy bài viết.', 404);
       return ApiResponse.success(res, blog, 'Lấy chi tiết bài viết thành công');
     } catch (err) {

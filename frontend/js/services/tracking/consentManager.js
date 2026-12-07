@@ -23,7 +23,9 @@ export const ConsentManager = {
 
   isAnalyticsAllowed() {
     const c = this.getConsent();
-    return c.analytics !== 'DENIED';
+    // Chỉ ghi nhận hành vi sau khi khách hàng chủ động bật cá nhân hóa.
+    // Dữ liệu tài khoản cần cho đơn hàng/gợi ý cơ bản không đi qua cơ chế này.
+    return c.analytics === 'GRANTED';
   },
 
   isMarketingAllowed() {
@@ -56,4 +58,7 @@ export const ConsentManager = {
     }
   }
 };
+
+// Cho phép trang Hồ sơ hiển thị và thay đổi lựa chọn cá nhân hóa.
+window.AuralieConsent = ConsentManager;
 

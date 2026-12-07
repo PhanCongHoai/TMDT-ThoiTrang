@@ -17,7 +17,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -90,8 +90,8 @@
           </div>
 
           <ul class="user-dropdown-links">
-            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông Tin & Số Đo</a></li>
-            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span class="dropdown-badge gold">1 đang giao</span></a></li>
+            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông tin</a></li>
+            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span class="dropdown-badge gold">1</span></a></li>
             <li><a href="profile.html#address"><i class="fa-solid fa-location-dot"></i> Sổ Địa Chỉ Giao Hàng</a></li>
             <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích <span class="dropdown-badge">2</span></a></li>
             <li><a href="contact.html"><i class="fa-solid fa-gem"></i> Đặc Quyền VIP Lounge</a></li>
@@ -138,14 +138,14 @@
   <main class="site-main">
 
     <!-- PAGE TITLE SECTION -->
-    <section style="background: #ffffff; padding: 2.5rem 1.25rem; border-bottom: 1px solid var(--border-light); text-align: center;">
+    <section style="background: #ffffff; padding: 2rem 1.25rem; border-bottom: 1px solid var(--border-light); text-align: center;">
       <span style="color: var(--accent-gold); font-size: 0.8rem; letter-spacing: 3px; font-weight: 700;">AURALIÈ SHOPPING BAG</span>
       <h1 class="section-title" id="cart-header-title" style="text-align: center; margin-top: 0.5rem;">Giỏ Hàng Của Bạn</h1>
     </section>
 
     <!-- CART BODY CONTAINER -->
     <section class="page-section">
-      <div style="display: grid; grid-template-columns: 1fr 380px; gap: 2.5rem;" class="responsive-grid">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem;" class="responsive-grid">
         
         <!-- CỘT TRÁI: DANH SÁCH SẢN PHẨM GIỎ HÀNG -->
         <div id="cart-items-container" style="display: flex; flex-direction: column; gap: 1.5rem;">
@@ -163,7 +163,7 @@
             </div>
 
             <div id="cart-discount-row" style="display: none; justify-content: space-between; align-items: baseline; color: #2e7d32;">
-              <span>Mã giảm giá VIP:</span>
+              <span>Voucher đã chọn:</span>
               <span id="cart-discount-val" style="font-weight: 600; font-variant-numeric: tabular-nums lining-nums;">-0 ₫</span>
             </div>
 
@@ -180,15 +180,8 @@
             </div>
           </div>
 
-          <!-- MÃ GIẢM GIÁ -->
-          <div style="margin-bottom: 1.5rem;">
-            <span class="filter-label">Mã Ưu Đãi VIP</span>
-            <div style="display: flex; gap: 0.5rem;">
-              <input type="text" id="coupon-code-input" placeholder="Nhập mã (ví dụ: AURALIE2026, WELCOME10)" style="padding: 0.6rem 1rem; border: 1px solid var(--border-light); border-radius: 20px; font-size: 0.85rem; width: 100%; outline: none;">
-              <button class="btn-primary-luxury" id="apply-coupon-btn" style="padding: 0.6rem 1rem; border-radius: 20px; font-size: 0.75rem; white-space: nowrap;">Áp Dụng</button>
-              <button class="btn-secondary-luxury" id="remove-coupon-btn" style="display: none; padding: 0.6rem 0.8rem; border-radius: 20px; font-size: 0.75rem; white-space: nowrap; background: #faf8f5; border: 1px solid #ddd; color: #a00; cursor: pointer;" title="Hủy mã ưu đãi"><i class="fa-solid fa-xmark"></i> Xóa Mã</button>
-            </div>
-          </div>
+          <!-- VOUCHER ĐIỆN TỬ -->
+          <div id="cart-voucher-wallet" class="checkout-voucher-wallet" aria-label="Ví ưu đãi điện tử" hidden></div>
 
           <p id="coupon-status" class="coupon-status" role="status"></p>
           <!-- Phương thức được chọn trong modal sau khi bấm thanh toán. -->
@@ -228,11 +221,6 @@
             <i class="fa-solid fa-qrcode"></i> Thanh Toán Tự Động Qua SePay <i class="fa-solid fa-bolt" style="color: #ffd700;"></i>
           </button>
 
-          <button onclick="openOrderTrackerModal()" style="width: 100%; margin-top: 0.75rem; background: transparent; border: 1px solid var(--border-light); padding: 0.6rem; border-radius: 20px; font-size: 0.8rem; cursor: pointer; color: var(--primary-dark);">
-            <i class="fa-solid fa-truck-fast"></i> Tra Cứu Hành Trình Đơn Hàng
-          </button>
-
-
           <div style="margin-top: 1.5rem; text-align: center; font-size: 0.75rem; color: var(--text-muted); display: flex; justify-content: center; gap: 1rem;">
             <span><i class="fa-solid fa-shield-halved" style="color: var(--accent-gold);"></i> Bảo Mật SSL</span>
             <span><i class="fa-solid fa-rotate-left" style="color: var(--accent-gold);"></i> Đổi Trả 30 Ngày</span>
@@ -260,12 +248,24 @@
 
       <div class="footer-col collapsible-footer">
         <h4 class="accordion-header">Chính Sách <i class="fa-solid fa-chevron-down accordion-icon"></i></h4>
-        <ul class="footer-links accordion-content">
-          <li><a href="warranty-policy.html">Chính sách bảo hành</a></li>
-          <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
-          <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
-          <li><a href="privacy-policy.html">Bảo mật thông tin</a></li>
-        </ul>
+        <div class="footer-policy-columns accordion-content">
+          <section class="footer-policy-group">
+            <h5>Mua sắm</h5>
+            <ul class="footer-links">
+              <li><a href="warranty-policy.html">Chính sách bảo hành</a></li>
+              <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
+              <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
+            </ul>
+          </section>
+          <section class="footer-policy-group">
+            <h5>Hướng dẫn thực thi</h5>
+            <ul class="footer-links">
+              <li><a href="privacy-policy.html">Bảo mật thông tin</a></li>
+              <li><a href="refund.html">Hoàn tiền</a></li>
+              <li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li>
+            </ul>
+          </section>
+        </div>
       </div>
 
       <div class="footer-col collapsible-footer">
@@ -300,6 +300,7 @@
   <script src="js/storefront-journal.js"></script>
   <script src="js/storefront-lookbook.js"></script>
   <script src="js/storefront-chatbot.js"></script>
+  <script src="js/user-notifications.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -602,15 +602,14 @@ async function seedNewProducts() {
     if (existing.recordset.length === 0) {
       await query(`
         SET IDENTITY_INSERT products ON;
-        INSERT INTO products (id, name, slug, description, base_price, category_id, tag, material, fit, lining, hardware, origin, is_active)
-        VALUES (@id, @name, @slug, @description, @base_price, @category_id, @tag, @material, @fit, @lining, @hardware, @origin, 1);
+        INSERT INTO products (id, name, slug, description, category_id, tag, material, fit, lining, hardware, origin, is_active)
+        VALUES (@id, @name, @slug, @description, @category_id, @tag, @material, @fit, @lining, @hardware, @origin, 1);
         SET IDENTITY_INSERT products OFF;
       `, {
         id: p.id,
         name: p.name,
         slug: p.slug,
         description: p.description,
-        base_price: p.base_price,
         category_id: p.category_id,
         tag: p.tag,
         material: p.material,
@@ -652,7 +651,7 @@ async function seedNewProducts() {
           size: v.size,
           color: v.color,
           stock: v.stock,
-          price: p.base_price,
+          price: p.base_price + ({ S: 0, M: 20000, L: 40000, XL: 60000 }[String(v.size).toUpperCase()] || 0),
           sku: v.sku
         });
       }

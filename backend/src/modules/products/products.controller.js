@@ -1,7 +1,11 @@
 const ProductService = require('./products.service');
 const ProductRepository = require('./products.repository');
+const { parseSearchQuery } = require('./search-query.parser');
+const VisualSearchService = require('./visual-search.service');
+const { listCacheKey } = require('./products-cache');
 const ApiResponse = require('../../utils/response');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 class ProductController {
   static async getFilters(req, res, next) {
@@ -9,7 +13,7 @@ class ProductController {
       const { category } = req.query;
       const data = await cache.getOrSet(
         `products:filters:${category || 'all'}`,
-        15000,
+        cacheTtl.catalogFilters,
         () => ProductService.getFilters(category)
       );
       return ApiResponse.success(res, data, 'Đã tải bộ lọc');
@@ -21,7 +25,8 @@ class ProductController {
   static async getProducts(req, res, next) {
     try {
       const { category, search, tag, page, limit, size, sizeGroup, color, material, fit, minPrice, maxPrice, sort } = req.query;
-      if ([size, color, material, fit].some(value => value !== undefined && typeof value !== 'string')
+      if ([search, size, color, material, fit].some(value => value !== undefined && typeof value !== 'string')
+          || search?.length > 120
           || size?.length > 50 || color?.length > 100 || material?.length > 100 || fit?.length > 100) {
         return ApiResponse.error(res, 'Thông số bộ lọc không hợp lệ.', 400);
       }
@@ -31,30 +36,164 @@ class ProductController {
           || (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
         return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
       }
+      const searchIntent = parseSearchQuery(search);
+      const effectiveColor = color?.trim() || searchIntent.color;
+      const effectiveSize = size?.trim() || searchIntent.size;
+      const searchTerms = searchIntent.terms;
+      const effectiveSearch = searchTerms.length
+        ? searchTerms.join(' ')
+        : (searchIntent.color || searchIntent.size ? undefined : search?.trim());
       const filters = {
         category,
-        search,
+        search: effectiveSearch,
+        searchTerms,
         tag,
         page,
         limit,
-        size: size?.trim(),
+        size: effectiveSize,
         sizeGroup,
-        color: color?.trim(),
+        color: effectiveColor,
         material: material?.trim(),
         fit: fit?.trim(),
         minPrice,
         maxPrice,
-        sort
+        sort,
+        includeInactive: false
       };
       const result = await cache.getOrSet(
-        `products:list:${JSON.stringify(filters)}`,
-        15000,
+        listCacheKey(filters),
+        cacheTtl.catalog,
         () => ProductService.getProducts(filters)
       );
       return ApiResponse.success(res, result.items, 'Lấy danh sách sản phẩm thành công', 200, {
         total: result.pagination.total,
-        pagination: result.pagination
+        pagination: result.pagination,
+        searchIntent: {
+          terms: searchIntent.terms,
+          color: searchIntent.color,
+          size: searchIntent.size
+        }
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async visualSearch(req, res, next) {
+    try {
+      const {
+        imageData, search, category, tag, size, sizeGroup, color, material, fit,
+        minPrice, maxPrice, sort, limit
+      } = req.body || {};
+      if (typeof imageData !== 'string' || !imageData.trim()) {
+        return ApiResponse.error(res, 'Vui lòng tải lên hình ảnh để tìm kiếm.', 400);
+      }
+      if (search !== undefined && (typeof search !== 'string' || search.length > 120)) {
+        return ApiResponse.error(res, 'Từ khóa tìm kiếm không hợp lệ.', 400);
+      }
+      const invalidPrice = value => value !== undefined && value !== ''
+        && (typeof value !== 'string' && typeof value !== 'number' || !Number.isFinite(Number(value)) || Number(value) < 0);
+      if ((sizeGroup !== undefined && !['shoe', 'apparel', 'other', ''].includes(sizeGroup))
+          || [minPrice, maxPrice].some(invalidPrice)
+          || (minPrice !== undefined && maxPrice !== undefined && minPrice !== '' && maxPrice !== '' && Number(minPrice) > Number(maxPrice))) {
+        return ApiResponse.error(res, 'Kích cỡ hoặc khoảng giá không hợp lệ.', 400);
+      }
+      const searchIntent = parseSearchQuery(search);
+      const filters = {
+        category,
+        search: searchIntent.terms.length ? searchIntent.terms.join(' ') : (searchIntent.color || searchIntent.size ? undefined : search?.trim()),
+        searchTerms: searchIntent.terms,
+        tag,
+        size: String(size || '').trim() || searchIntent.size,
+        sizeGroup,
+        color: String(color || '').trim() || searchIntent.color,
+        material: String(material || '').trim(),
+        fit: String(fit || '').trim(),
+        minPrice,
+        maxPrice,
+        sort,
+        includeInactive: false
+      };
+      const visualLimit = Math.min(Math.max(Number(limit) || 24, 1), 100);
+      const vectorResult = await VisualSearchService.search({ imageData, limit: visualLimit });
+      let products = [];
+      let analysis = '';
+      let aiProvider = null;
+      let detectedCategory = null;
+      const hasExplicitCatalogConstraint = Boolean(
+        (category && category !== 'all')
+        || filters.search
+        || filters.searchTerms.length
+        || filters.size
+        || filters.color
+        || filters.material
+        || filters.fit
+        || (minPrice !== undefined && minPrice !== '')
+        || (maxPrice !== undefined && maxPrice !== '')
+      );
+
+      if (vectorResult.mode === 'VECTOR' && vectorResult.productIds.length) {
+        const rank = new Map(vectorResult.productIds.map((id, index) => [id, index]));
+        const catalogMetadata = await ProductRepository.findAllByIds(vectorResult.productIds, {});
+        const rankedMetadata = catalogMetadata.sort((a, b) => (rank.get(Number(a.id)) ?? 9999) - (rank.get(Number(b.id)) ?? 9999));
+        const hasExplicitCategoryFilter = Boolean(category && category !== 'all');
+        if (!hasExplicitCategoryFilter && rankedMetadata.length) {
+          // Kết quả vector hạng 1 là mẫu gần ảnh nhất; dùng danh mục của nó
+          // để tránh top-N bị lệch nhóm khi bộ lọc giá loại các mẫu đầu tiên.
+          detectedCategory = String(rankedMetadata[0].catSlug || '').trim() || null;
+        }
+        const matches = await ProductRepository.findAllByIds(vectorResult.productIds, filters);
+        const rankedMatches = matches.sort((a, b) => (rank.get(Number(a.id)) ?? 9999) - (rank.get(Number(b.id)) ?? 9999));
+        products = !hasExplicitCategoryFilter && detectedCategory
+          ? rankedMatches.filter(product => product.catSlug === detectedCategory)
+          : rankedMatches;
+        products = products.slice(0, visualLimit);
+      }
+
+      if (!products.length && hasExplicitCatalogConstraint && vectorResult.mode !== 'VECTOR') {
+        const fallbackPage = await ProductRepository.findPaginated({ ...filters, page: 1, limit: Math.min(Number(limit) || 24, 100) });
+        products = fallbackPage.items;
+      }
+      const visualMode = vectorResult.mode === 'VECTOR' && products.length
+        ? 'VECTOR_HYBRID'
+        : (products.length
+          ? 'AI_FALLBACK_FILTERED'
+          : (vectorResult.mode === 'VECTOR'
+            ? 'VECTOR_NO_FILTER_MATCH'
+            : (vectorResult.mode === 'VECTOR_UNAVAILABLE' ? 'VECTOR_UNAVAILABLE' : 'VECTOR_NOT_CONFIGURED')));
+      return ApiResponse.success(res, products, 'Tìm kiếm hình ảnh thành công', 200, {
+        meta: {
+          mode: visualMode,
+          vectorDimension: vectorResult.vectorDimension || null,
+          matchedVectorIds: vectorResult.productIds.length,
+          vectorReady: vectorResult.mode === 'VECTOR',
+          detectedCategory,
+          vectorError: vectorResult.error || null,
+          analysis,
+          aiProvider,
+          filters: {
+            category: category || 'all',
+            search: search || '',
+            size: filters.size || '',
+            color: filters.color || '',
+            material: filters.material || '',
+            fit: filters.fit || '',
+            minPrice: minPrice || '',
+            maxPrice: maxPrice || ''
+          }
+        },
+        searchIntent: { terms: searchIntent.terms, color: searchIntent.color, size: searchIntent.size }
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async indexVisualProduct(req, res, next) {
+    try {
+      const { productId, imageData, imageUrl, categorySlug, name } = req.body || {};
+      const result = await VisualSearchService.indexProduct({ productId, imageData, imageUrl, categorySlug, name });
+      return ApiResponse.success(res, result, 'Đã lập chỉ mục vector cho sản phẩm.');
     } catch (err) {
       next(err);
     }
@@ -63,7 +202,7 @@ class ProductController {
   static async getProductById(req, res, next) {
     try {
       const { id } = req.params;
-      const product = await ProductService.getProductById(id);
+      const product = await ProductService.getProductById(id, { includeInactive: true });
       return ApiResponse.success(res, product, 'Lấy chi tiết sản phẩm thành công');
     } catch (err) {
       next(err);
@@ -78,7 +217,11 @@ class ProductController {
         variants, color, size, stockQuantity, imageData, imageUrl, images
       } = req.body;
       const trimmedName = typeof name === 'string' ? name.trim() : '';
-      const resolvedPrice = basePrice !== undefined && basePrice !== '' ? basePrice : price;
+      const firstVariantPrice = Array.isArray(variants)
+        ? variants.map(variant => variant?.variantPrice ?? variant?.variant_price ?? variant?.price)
+          .map(Number).find(value => Number.isFinite(value) && value > 0)
+        : undefined;
+      const resolvedPrice = basePrice !== undefined && basePrice !== '' ? basePrice : (price ?? firstVariantPrice);
       if (!trimmedName || resolvedPrice === undefined || resolvedPrice === '') {
         return ApiResponse.error(res, 'Tên và giá bán sản phẩm là bắt buộc.', 400);
       }
@@ -88,7 +231,7 @@ class ProductController {
 
       const numericBasePrice = Number(resolvedPrice);
       if (!Number.isFinite(numericBasePrice) || numericBasePrice <= 0) {
-        return ApiResponse.error(res, 'Giá bán niêm yết phải là số dương hợp lệ.', 400);
+        return ApiResponse.error(res, 'Giá đại diện suy ra từ các biến thể phải là số dương hợp lệ.', 400);
       }
 
       let numericCostPrice = null;
@@ -118,6 +261,9 @@ class ProductController {
             return ApiResponse.error(res, 'Số lượng tồn kho của từng biến thể phải là số nguyên không âm.', 400);
           }
           const rawVariantPrice = variant.variantPrice ?? variant.variant_price ?? variant.price;
+          if (Number(rawStock || 0) > 0 && (rawVariantPrice === undefined || rawVariantPrice === null || String(rawVariantPrice).trim() === '' || !Number.isFinite(Number(rawVariantPrice)) || Number(rawVariantPrice) <= 0)) {
+            return ApiResponse.error(res, 'Mỗi size / màu có tồn kho lớn hơn 0 phải được nhập giá bán tương ứng.', 400);
+          }
           if (rawVariantPrice !== undefined && rawVariantPrice !== null && String(rawVariantPrice).trim() !== '') {
             const numericVariantPrice = Number(rawVariantPrice);
             if (!Number.isFinite(numericVariantPrice) || numericVariantPrice <= 0) {
@@ -156,6 +302,40 @@ class ProductController {
     }
   }
 
+  static async updateProduct(req, res, next) {
+    try {
+      const productId = Number(req.params.id);
+      const {
+        name, categoryId, basePrice, description, origin,
+        material, fit, lining, hardware, variants, images
+      } = req.body;
+      const category = await ProductRepository.findCategoryById(Number(categoryId));
+      if (!category) {
+        return ApiResponse.error(res, 'Danh mục sản phẩm không tồn tại hoặc đã bị khóa.', 400);
+      }
+
+      const updated = await ProductService.updateProduct(productId, {
+        name: name.trim(),
+        categoryId: Number(categoryId),
+        basePrice: Number.isFinite(Number(basePrice)) ? Number(basePrice) : undefined,
+        description: description ?? '',
+        origin: origin ?? '',
+        material: material ?? '',
+        fit: fit ?? '',
+        lining: lining ?? '',
+        hardware: hardware ?? '',
+        variants: Array.isArray(variants) ? variants : undefined,
+        ...(images !== undefined ? { images } : {})
+      });
+      if (!updated) return ApiResponse.error(res, 'Không tìm thấy sản phẩm đang bán.', 404);
+
+      cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
+      return ApiResponse.success(res, updated, 'Đã cập nhật sản phẩm thành công.');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async deleteProduct(req, res, next) {
     try {
       const { id } = req.params;
@@ -169,7 +349,7 @@ class ProductController {
 
   static async getCategories(req, res, next) {
     try {
-      const categories = await cache.getOrSet('products:categories', 15000, () => ProductService.getCategories());
+      const categories = await cache.getOrSet('products:categories', cacheTtl.categories, () => ProductService.getCategories());
       return ApiResponse.success(res, categories, 'Lấy danh mục thành công', 200, {
         total: categories.length
       });

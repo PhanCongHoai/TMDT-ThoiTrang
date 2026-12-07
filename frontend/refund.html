@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chính Sách Hoàn Tiền | AURALIÈ Haute Couture</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/commerce.css">
+  <style>
+    .support-hero { background: linear-gradient(135deg, rgba(24, 20, 15, .95), rgba(85, 65, 33, .82)), url('assets/hero_banner.jpg') center/cover; padding: 4.5rem 1.5rem; color: #fff; text-align: center; }
+    .support-hero h1 { margin: .5rem auto 1rem; max-width: 820px; }
+    .support-hero p { max-width: 720px; margin: 0 auto; color: rgba(255,255,255,.82); line-height: 1.7; }
+    .support-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 3rem; align-items: start; }
+    .support-article { line-height: 1.8; color: var(--text-main); }
+    .support-article h2 { color: var(--primary-dark); margin: 0 0 1rem; }
+    .support-article h3 { color: var(--primary-dark); margin: 2rem 0 .6rem; font-size: 1.18rem; }
+    .support-article ul, .support-article ol { padding-left: 1.35rem; }
+    .support-article li { margin: .55rem 0; }
+    .support-note { background: var(--bg-cream); border-left: 3px solid var(--accent-gold); padding: 1rem 1.2rem; margin: 1.5rem 0; }
+    .support-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; }
+    .support-card { background: #fff; border: 1px solid rgba(0,0,0,.08); border-top: 3px solid var(--accent-gold); padding: 1.2rem; box-shadow: 0 8px 24px rgba(0,0,0,.04); }
+    .support-card i { color: var(--accent-gold); font-size: 1.2rem; }
+    .support-card strong { display: block; color: var(--primary-dark); margin: .55rem 0; }
+    .support-card p { color: var(--text-muted); font-size: .9rem; line-height: 1.6; margin: 0; }
+    .support-links { list-style: none; padding: 0; margin: 0; }
+    .support-links li { margin: .35rem 0; }
+    .support-links a { color: var(--text-main); text-decoration: none; }
+    .support-links a:hover, .support-links a.active { color: var(--accent-gold); }
+    @media (max-width: 800px) { .support-layout { grid-template-columns: 1fr; gap: 1.5rem; } .support-cards { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="top-announcement-bar">
+    <div class="announcement-content">
+      <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
+      <span class="announcement-divider">|</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
+      <span class="announcement-divider">|</span>
+      <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
+    </div>
+  </div>
+
+  <header class="d-header">
+    <div class="header-left"><button class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button></div>
+    <a href="index.html" class="d-logo">AURALIÈ<span>HAUTE COUTURE</span></a>
+    <nav class="desktop-nav-wrapper">
+      <ul class="d-nav">
+        <li><a href="index.html">Trang chủ</a></li>
+        <li><a href="index.html#catalog">Sản phẩm</a></li>
+        <li><a href="collections.html">Bộ sưu tập</a></li>
+        <li><a href="blog.html">Tạp chí</a></li>
+        <li><a href="about.html">Về chúng tôi</a></li>
+        <li><a href="contact.html">Liên hệ</a></li>
+      </ul>
+    </nav>
+    <div class="d-user-actions">
+      <a href="wishlist.html" class="d-btn-icon" title="Yêu thích"><i class="fa-regular fa-heart"></i></a>
+      <a href="cart.html" class="d-btn-icon" title="Giỏ hàng"><i class="fa-solid fa-bag-shopping"></i><span class="badge-count" id="cart-count">0</span></a>
+      <a href="profile.html" class="d-btn-icon" title="Tài khoản"><i class="fa-regular fa-user"></i></a>
+    </div>
+  </header>
+  <div class="mobile-nav-drawer" id="mobile-nav-drawer">
+    <div class="drawer-header"><span class="d-logo" style="font-size:1.5rem;">AURALIÈ</span><button class="close-drawer-btn" id="close-drawer-btn" aria-label="Đóng menu">&times;</button></div>
+    <ul class="mobile-nav-links"><li><a href="index.html"><i class="fa-solid fa-house"></i> Trang chủ</a></li><li><a href="index.html#catalog"><i class="fa-solid fa-shirt"></i> Sản phẩm</a></li><li><a href="collections.html"><i class="fa-solid fa-layer-group"></i> Bộ sưu tập</a></li><li><a href="blog.html"><i class="fa-solid fa-newspaper"></i> Tạp chí</a></li><li><a href="profile.html"><i class="fa-regular fa-user"></i> Tài khoản cá nhân</a></li><li><a href="refund.html"><i class="fa-solid fa-money-bill-transfer"></i> Hoàn tiền</a></li><li><a href="unboxing-guide.html"><i class="fa-solid fa-box-open"></i> Hướng dẫn mở hàng</a></li></ul>
+  </div>
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+
+  <main class="site-main">
+    <section class="support-hero">
+      <p class="d-hero-tag">HỖ TRỢ KHÁCH HÀNG VIP</p>
+      <h1 class="d-hero-title">Chính sách hoàn tiền</h1>
+      <p>Yêu cầu được tiếp nhận và duyệt thủ công để bảo đảm đúng điều kiện đơn hàng, sau đó nhân viên thực hiện chuyển khoản và cập nhật mã giao dịch.</p>
+    </section>
+
+    <section class="page-section">
+      <div class="support-layout">
+        <aside class="d-sidebar">
+          <div class="sidebar-widget">
+            <h3 class="widget-title">Hỗ trợ khách hàng</h3>
+            <ul class="support-links">
+              <li><a href="warranty-policy.html">Bảo hành & chỉnh sửa</a></li>
+              <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
+              <li><a href="refund.html" class="active">Hoàn tiền</a></li>
+              <li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li>
+              <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
+            </ul>
+          </div>
+          <div class="promo-widget">
+            <p class="promo-badge">CẦN HỖ TRỢ?</p>
+            <h4 class="promo-title">1900 8888</h4>
+            <p class="promo-desc">Bộ phận chăm sóc khách hàng hỗ trợ từ 08:00 - 22:00 mỗi ngày.</p>
+          </div>
+        </aside>
+
+        <article class="support-article">
+          <h2>Hoàn tiền được xử lý như thế nào?</h2>
+          <p>Hệ thống hiện áp dụng quy trình hoàn tiền thủ công: khách hàng gửi yêu cầu, nhân viên kiểm tra và duyệt, sau đó nhân viên chuyển tiền vào tài khoản khách hàng. Hệ thống không tự động trích tiền hoặc tự động chuyển khoản.</p>
+
+          <div class="support-note"><strong>Lưu ý quan trọng:</strong> các trường hợp phát sinh do đơn vị vận chuyển không thuộc phạm vi hoàn tiền của hệ thống theo chính sách hiện tại. Vui lòng kiểm tra hàng ngay khi nhận và liên hệ chăm sóc khách hàng để được hướng dẫn xử lý phù hợp.</div>
+
+          <h3>1. Trường hợp có thể yêu cầu hoàn tiền</h3>
+          <ul>
+            <li>Đơn hàng đã thanh toán, đang ở trạng thái <strong>Đã xác nhận</strong> và chưa chuyển sang <strong>Đang giao hàng</strong>. Khách hàng có thể gửi yêu cầu hủy đơn và hoàn số tiền đã thanh toán.</li>
+          </ul>
+
+          <h3>2. Trường hợp không được hoàn tiền</h3>
+          <ul>
+            <li>Đơn chưa thanh toán, đang chờ thanh toán, đang giao hàng, đã hoàn thành hoặc đã hủy.</li>
+            <li>Các trường hợp liên quan đến đơn vị vận chuyển.</li>
+            <li>Đơn đã có yêu cầu hoàn đang xử lý, đã hoàn đủ hoặc số tiền yêu cầu vượt quá số tiền đã thanh toán.</li>
+          </ul>
+
+          <h3>3. Quy trình gửi và duyệt yêu cầu</h3>
+          <div class="support-cards">
+            <div class="support-card"><i class="fa-solid fa-file-pen"></i><strong>Bước 1: Gửi yêu cầu</strong><p>Vào Tài khoản &gt; Đơn hàng của tôi, chọn đơn đủ điều kiện và nhập lý do, số tiền, thông tin ngân hàng.</p></div>
+            <div class="support-card"><i class="fa-solid fa-user-check"></i><strong>Bước 2: Nhân viên duyệt</strong><p>Nhân viên kiểm tra đơn, điều kiện hoàn và có thể chấp thuận hoặc từ chối kèm lý do.</p></div>
+            <div class="support-card"><i class="fa-solid fa-building-columns"></i><strong>Bước 3: Chuyển khoản</strong><p>Sau khi duyệt, nhân viên chuyển tiền thủ công, nhập mã giao dịch và cập nhật yêu cầu đã hoàn.</p></div>
+          </div>
+
+          <h3>4. Trạng thái khách hàng sẽ nhìn thấy</h3>
+          <ol>
+            <li><strong>Chờ duyệt:</strong> yêu cầu đã gửi và đang được kiểm tra.</li>
+            <li><strong>Đã duyệt:</strong> yêu cầu hợp lệ, chờ nhân viên chuyển khoản.</li>
+            <li><strong>Đã hoàn:</strong> tiền đã được chuyển thủ công và hệ thống đã lưu mã giao dịch.</li>
+            <li><strong>Từ chối:</strong> yêu cầu không đáp ứng điều kiện; lý do được ghi nhận để khách hàng theo dõi.</li>
+          </ol>
+
+          <p style="margin-top: 2rem;"><a href="profile.html#orders" class="btn-primary-luxury" style="display:inline-block; text-decoration:none;">Gửi yêu cầu từ đơn hàng <i class="fa-solid fa-arrow-right"></i></a></p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="d-footer">
+    <div class="footer-grid">
+      <div class="footer-brand"><h2>AURALIÈ</h2><p>Thương hiệu thời trang cao cấp định hình phong cách sống hiện đại và tinh tế.</p><div class="social-icons"><a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a><a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a><a href="#" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a></div></div>
+      <div class="footer-col"><h4>Chính Sách</h4><ul class="footer-links"><li><a href="warranty-policy.html">Chính sách bảo hành</a></li><li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li><li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li><li><a href="privacy-policy.html">Bảo mật thông tin</a></li><li><a href="refund.html">Hoàn tiền</a></li><li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li></ul></div>
+      <div class="footer-col"><h4>Thông Tin Liên Hệ</h4><ul class="footer-links"><li><a href="contact.html">Showroom: Đồng Khởi, Q.1, TP.HCM</a></li><li><a href="contact.html">Hotline: 1900 8888</a></li><li><a href="contact.html">Email: vip@auralie.fashion</a></li><li><a href="contact.html">Giờ mở cửa: 09:00 - 22:00</a></li></ul></div>
+      <div class="footer-col"><h4>Đăng Ký Nhận Tin</h4><p style="font-size:.85rem;color:#aaa;">Nhận thông tin bộ sưu tập mới và ưu đãi đặc quyền VIP.</p></div>
+    </div>
+    <div class="footer-bottom"><p>© 2026 AURALIÈ HAUTE COUTURE. All Rights Reserved.</p><p>Website Thương Mại Điện Tử Thời Trang Cao Cấp.</p></div>
+  </footer>
+  <script src="js/commerce.js"></script>
+  <script src="js/storefront-alerts.js"></script>
+  <script src="js/storefront-chatbot.js"></script>
+  <script src="js/user-notifications.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

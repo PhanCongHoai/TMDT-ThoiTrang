@@ -66,7 +66,9 @@ class UserController {
       const { items, total, pagination } = await UserRepository.findAll({
         search: req.query.search ? String(req.query.search).trim() : '',
         tier: req.query.tier ? String(req.query.tier).trim() : '',
-        role: req.query.role ? String(req.query.role).trim() : '',
+        // Customer management is intentionally scoped to CUSTOMER accounts.
+        // Admin accounts are not exposed through this listing endpoint.
+        role: 'CUSTOMER',
         status: req.query.status ? String(req.query.status).trim().toUpperCase() : '',
         page,
         limit
@@ -82,10 +84,9 @@ class UserController {
 
   static async updateUser(req, res, next) {
     try {
-      const updatedUser = await UserService.updateMembershipAndRole({
+      const updatedUser = await UserService.updateMembership({
         targetUserId: Number(req.params.id),
         vipTier: req.body.vipTier,
-        roleName: req.body.roleName,
         reason: req.body.reason,
         actor: req.user
       });

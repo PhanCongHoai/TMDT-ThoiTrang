@@ -126,9 +126,9 @@ async function runAllVerifications() {
     'SEPAY-01',
     'Xác thực Webhook với API Key hợp lệ',
     `Authorization: Apikey ${apiKey.slice(0, 8)}...`,
-    'success: true, payment_status: PAID, order_status: CONFIRMED',
+    'success: true, payment_status: PAID, order_status: PENDING',
     `success: ${resKeyOk.success}, newStatus: ${resKeyOk.orderStatus}`,
-    resKeyOk.success === true && resKeyOk.orderStatus === 'CONFIRMED',
+    resKeyOk.success === true && resKeyOk.orderStatus === 'PENDING',
     resKeyOk
   );
 
@@ -238,9 +238,9 @@ async function runAllVerifications() {
     'SEPAY-07',
     'Xử lý chuyển đúng số tiền (Exact Payment)',
     `transferAmount: ${itemPrice} / orderTotal: ${itemPrice}`,
-    'payment_status: PAID, status: CONFIRMED',
+    'payment_status: PAID, status: PENDING',
     `DB payment_status: ${checkExactDb.payment_status}, status: ${checkExactDb.status}`,
-    checkExactDb.payment_status === 'PAID' && checkExactDb.status === 'CONFIRMED',
+    checkExactDb.payment_status === 'PAID' && checkExactDb.status === 'PENDING',
     { resExact, dbStatus: checkExactDb.payment_status }
   );
 
@@ -257,7 +257,7 @@ async function runAllVerifications() {
     'SEPAY-08',
     'Xử lý chuyển thừa tiền (Overpaid)',
     `transferAmount: ${excessAmount} / orderTotal: ${itemPrice}`,
-    'payment_status: PAID, status: CONFIRMED, type: OVERPAID',
+    'payment_status: PAID, status: PENDING, type: OVERPAID',
     `DB payment_status: ${checkOverDb.payment_status}, status: ${checkOverDb.status}, overpaidAmount: ${resOverpaid.paymentDetail?.overpaidAmount}`,
     checkOverDb.payment_status === 'PAID' && resOverpaid.paymentDetail?.type === 'OVERPAID',
     { resOverpaid, dbStatus: checkOverDb.payment_status }
@@ -339,13 +339,13 @@ async function runAllVerifications() {
   ]);
   const checkRaceDb = await OrderRepository.findById(orderRaceWorker.orderId);
   // Nếu webhook đến trước hoặc cùng lúc, đơn phải là PAID hoặc CANCELLED nhất quán, không được xung đột deadlock
-  const consistentState = (checkRaceDb.status === 'CONFIRMED' && checkRaceDb.payment_status === 'PAID') ||
+  const consistentState = (checkRaceDb.status === 'PENDING' && checkRaceDb.payment_status === 'PAID') ||
                           (checkRaceDb.status === 'CANCELLED');
   recordTest(
     'SEPAY-12',
     'Webhook thanh toán chạy song song với Expired Orders Worker',
     'Đơn đã quá hạn 20 phút, nhận webhook đồng thời khi Worker quét',
-    'Không deadlock, trạng thái cuối cùng nhất quán (CONFIRMED/PAID hoặc CANCELLED sạch)',
+    'Không deadlock, trạng thái cuối cùng nhất quán (PENDING/PAID hoặc CANCELLED sạch)',
     `DB status: ${checkRaceDb.status}, payment_status: ${checkRaceDb.payment_status}`,
     consistentState,
     { checkRaceDb, raceWbRes, raceWorkerRes }

@@ -57,23 +57,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (sidebarOverlay) sidebarOverlay.addEventListener('click', closeMobileSidebar);
 
   const tabs = {
+    'ai-quality': { title: 'Chất Lượng Tư Vấn AI', desc: 'Theo dõi phản hồi và các intent có nguy cơ trả lời chưa đúng' },
     dashboard: { title: 'Tổng quan quản trị AURALIÈ', desc: 'Doanh thu, đơn hàng, tồn kho và đánh giá' },
     revenue: { title: 'Doanh thu chi tiết', desc: 'Báo cáo theo kỳ và sản phẩm' },
     inventory: { title: 'Tồn kho và nhập kho', desc: 'Theo dõi tồn hiện tại và điều chỉnh theo biến thể' },
     'cash-flow': { title: 'Dòng tiền', desc: 'Tiền thu và tiền hoàn theo ngày giao dịch', parent: 'revenue' },
-    reconciliation: { title: 'Đối soát SePay', desc: 'Đối chiếu phiên thanh toán và giao dịch thực nhận', parent: 'revenue' },
     refunds: { title: 'Hoàn tiền', desc: 'Bản ghi hoàn tiền và doanh thu sau hoàn', parent: 'revenue' },
-    'inventory-movements': { title: 'Sổ biến động tồn kho', desc: 'Nhập, xuất, giữ kho và giải phóng theo biến thể', parent: 'inventory' },
+    'warehouse-orders': { title: 'Kho đơn hàng', desc: 'Chuẩn bị, đóng gói và xác nhận các đơn đang chờ kho' },
     products: { title: 'Quản lý sản phẩm', desc: 'Danh sách sản phẩm và tình trạng bán' },
     categories: { title: 'Quản lý danh mục', desc: 'Thêm và chỉnh sửa danh mục sản phẩm' },
     orders: { title: 'Quản lý đơn hàng', desc: 'Theo dõi trạng thái thanh toán và vận chuyển' },
     reviews: { title: 'Quản lý đánh giá', desc: 'Kiểm duyệt đánh giá sản phẩm' },
-    customers: { title: 'Quản lý khách hàng', desc: 'Hồ sơ, hạng thành viên và phân quyền' },
+    customers: { title: 'Quản lý khách hàng', desc: 'Hồ sơ, hạng thành viên và trạng thái tài khoản khách hàng' },
+    'voucher-management': { title: 'Quản lý Voucher', desc: 'Tổng quan, chiến dịch, phát thủ công và lịch sử phát voucher' },
     behavior: { title: 'Phân Tích Hành Vi Khách Hàng', desc: 'Theo dõi phễu chuyển đổi, lượt xem, giỏ hàng và từ khóa tìm kiếm' },
     'ai-forecast': { title: 'AI Dự Báo Nhu Cầu & Quản Lý Mô Hình', desc: 'Dự báo LightGBM/Baseline 7-14-30 ngày, gợi ý nhập kho & giám sát drift' }
   };
   const requestedView = new URLSearchParams(location.search).get('view') ?? location.hash.slice(1);
-  const view = Object.hasOwn(tabs, requestedView) ? requestedView : 'dashboard';
+  const legacyVoucherViews = new Set(['voucher-overview', 'voucher-campaigns', 'voucher-manual', 'voucher-history']);
+  const view = Object.hasOwn(tabs, requestedView) ? requestedView : legacyVoucherViews.has(requestedView) ? 'voucher-management' : 'dashboard';
+  window.__initialVoucherSection = legacyVoucherViews.has(requestedView) ? requestedView : 'voucher-overview';
   const current = tabs[view];
   document.querySelectorAll('.admin-section-tab').forEach(section => {
     section.hidden = section.id !== 'tab-sec-' + view;
@@ -85,7 +88,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     else link.removeAttribute('aria-current');
   }
   document.title = current.title + ' | AURALIÈ Admin';
-
   // ==========================================================
   // LIVE DATABASE QUERIES & FUNCTIONAL BUTTON LOGIC (ADMIN PORTAL)
   // ==========================================================
@@ -97,6 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.refreshAdminStats = loadAdminStats;
   let productLoadVersion = 0;
   const productSearch = document.getElementById('admin-product-search');
+  const productCategoryFilter = document.getElementById('admin-product-category-filter');
   const productPageSize = document.getElementById('admin-product-page-size');
   const productPrevious = document.getElementById('admin-product-prev');
   const productNext = document.getElementById('admin-product-next');
@@ -104,6 +107,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   let productTotalPages = 1;
   let productSearchTimer = null;
   let productInventory = new Map();
+
+  const costPriceCell = inventory => {
+    if (!inventory) return '<span class="admin-muted">Chưa tải được</span>';
+    const prices = String(inventory.cost_prices || '')
+      .split('|')
+      .map(value => Number(value))
+      .filter(value => Number.isFinite(value) && value > 0);
+    if (!prices.length) return '<span class="admin-muted">Chưa có</span>';
+    return `<div class="admin-cost-list">${prices.map(value => `<span class="admin-cost-price">${value.toLocaleString('vi-VN')} ₫</span>`).join('')}</div>`;
+  };
 
   function renderProducts(pagination = null) {
     const visibleProducts = [...AdminUI.productRows.values()];
@@ -132,30 +145,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     tbody.innerHTML = visibleProducts.map(p => `
       <tr>
-        <td>#SP-${String(p.id).padStart(3, '0')}</td>
+        <td>${costPriceCell(inventory.get(Number(p.id)))}</td>
         <td><img src="${p.img || 'assets/card_1.jpg'}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 6px;"></td>
         <td><strong>${AdminUI.escape(p.name)}</strong></td>
         <td>${AdminUI.escape(p.category || 'Thời Trang')}</td>
-        <td>${Number(p.price).toLocaleString('vi-VN')} ₫</td>
+        <td>${Number(p.price).toLocaleString('en-US')} ₫</td>
         <td>${AdminUI.stockCell(inventory.get(Number(p.id)))}</td>
-        <td>${!inventory.has(Number(p.id)) ? '<span class="status-badge pending">Chưa tải được tồn kho</span>' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? '<span class="status-badge active">Đang Bán</span>' : '<span class="status-badge pending">Chưa hiển thị / Hết hàng</span>'}</td>
+        <td>${Number(p.is_active) === 0 ? '<span class="status-badge delete">Đã ẩn</span>' : !inventory.has(Number(p.id)) ? '<span class="status-badge pending">Chưa tải được tồn kho</span>' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? '<span class="status-badge active">Đang Bán</span>' : '<span class="status-badge pending">Chưa hiển thị / Hết hàng</span>'}</td>
         <td>
           <div class="table-actions-cell">
             <button class="admin-action-btn btn-approve open-admin-preview-btn"
               data-title="${AdminUI.escape(p.name)}"
               data-category="${AdminUI.escape(p.category || 'Thời Trang')}"
-              data-price="${Number(p.price).toLocaleString('vi-VN')} ₫"
+              data-price="${Number(p.price).toLocaleString('en-US')} ₫"
               data-img="${p.img || 'assets/card_1.jpg'}"
               data-tag="${AdminUI.escape(p.tag || '')}"
               data-rating="${p.reviewCount > 0 ? Number(p.rating).toFixed(1) : ''}"
               data-review-count="${Number(p.reviewCount || 0)}"
-              data-listing-status="${!inventory.has(Number(p.id)) ? 'Chưa tải được tồn kho' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? 'Đang bán' : 'Hết hàng'}"
+              data-listing-status="${Number(p.is_active) === 0 ? 'Đã ẩn' : !inventory.has(Number(p.id)) ? 'Chưa tải được tồn kho' : Number(inventory.get(Number(p.id)).remaining_quantity) > 0 ? 'Đang bán' : 'Hết hàng'}"
               data-desc="${AdminUI.escape(p.description || '')}">
               <i class="fa-solid fa-eye"></i> Xem
             </button>
-            <button type="button" class="admin-action-btn btn-edit" onclick="changeProductCategory(${Number(p.id)})">Đổi danh mục</button>
-            <button class="admin-action-btn btn-delete" onclick="deleteProduct(${Number(p.id)})">
-              <i class="fa-solid fa-trash"></i> Xóa
+            <button type="button" class="admin-action-btn btn-edit" onclick="editProduct(${Number(p.id)})">
+              <i class="fa-solid fa-pen-to-square"></i> Sửa
+            </button>
+            <button type="button" class="admin-action-btn ${Number(p.is_active) === 0 ? 'btn-approve' : 'btn-delete'}" onclick="toggleProductVisibility(${Number(p.id)}, ${Number(p.is_active) === 0})">
+              <i class="fa-solid ${Number(p.is_active) === 0 ? 'fa-eye' : 'fa-eye-slash'}"></i> ${Number(p.is_active) === 0 ? 'Hiện sản phẩm' : 'Ẩn sản phẩm'}
             </button>
           </div>
         </td>
@@ -171,22 +186,146 @@ document.addEventListener('DOMContentLoaded', async () => {
     clearTimeout(productSearchTimer);
     productSearchTimer = setTimeout(() => void window.loadAdminProducts(1), 250);
   };
+  if (productCategoryFilter) productCategoryFilter.onchange = () => void window.loadAdminProducts(1);
 
-  window.changeProductCategory = async id => {
-    const product = AdminUI.productRows.get(id);
-    if (!product) return;
+  async function loadProductCategoryFilter() {
+    if (!productCategoryFilter) return;
     try {
       const categories = await AdminDashboard.get('/api/v1/categories/admin?all=1');
-      const options = categories.filter(c => c.is_active !== false && Number(c.is_active) !== 0).map(c => `<option value="${c.id}" ${Number(c.id) === Number(product.category_id) ? 'selected' : ''}>${Commerce.escape(c.name)}</option>`).join('');
-      const result = await Commerce.dialog('Đổi danh mục sản phẩm',
-        `<p>${Commerce.escape(product.name)}</p><label>Danh mục<select name="categoryId" required>${options}</select></label>`,
-        'Lưu danh mục');
-      if (!result || Number(result.categoryId) === Number(product.category_id)) return;
-      await AdminDashboard.request(`/api/v1/admin/products/${id}/category`, {
-        method: 'PATCH', body: JSON.stringify({ categoryId: Number(result.categoryId) })
+      const activeCategories = (Array.isArray(categories) ? categories : [])
+        .filter(category => category.is_active !== false && Number(category.is_active) !== 0)
+        .sort((left, right) => String(left.name).localeCompare(String(right.name), 'vi'));
+      productCategoryFilter.innerHTML = '<option value="">Tất cả danh mục</option>'
+        + activeCategories.map(category => `<option value="${AdminUI.escape(category.slug)}">${AdminUI.escape(category.name)}</option>`).join('');
+      productCategoryFilter.disabled = false;
+    } catch (error) {
+      productCategoryFilter.innerHTML = '<option value="">Không tải được danh mục</option>';
+      productCategoryFilter.disabled = true;
+      const notice = document.getElementById('admin-products-notice');
+      if (notice) notice.textContent = 'Không tải được danh mục lọc: ' + error.message;
+    }
+  }
+
+  const setProductSelectValue = (id, value) => {
+    const select = document.getElementById(id);
+    if (!select || value === undefined || value === null || String(value) === '') return;
+    const target = String(value);
+    let option = [...select.options].find(item => item.value === target);
+    if (!option) {
+      option = document.createElement('option');
+      option.value = target;
+      option.textContent = target;
+      select.appendChild(option);
+    }
+    select.value = target;
+  };
+
+  const setVariantColor = (card, color) => {
+    const select = card.querySelector('.variant-color-select');
+    const custom = card.querySelector('.variant-color-custom');
+    if (!select || !color) return;
+    const option = [...select.options].find(item => item.value === String(color));
+    if (option) {
+      select.value = option.value;
+      if (custom) { custom.hidden = true; custom.required = false; custom.value = ''; }
+      return;
+    }
+    select.value = '__custom__';
+    if (custom) {
+      custom.hidden = false;
+      custom.required = true;
+      custom.value = String(color);
+    }
+  };
+
+  const productSizeMode = product => {
+    const sizes = (product.variants || []).map(variant => String(variant.size || ''));
+    if (product.category_slug === 'tui-xach') {
+      return sizes.some(size => /\(/.test(size) || /mini|small|medium|large/i.test(size)) ? 'dimensions' : 'freesize';
+    }
+    return 'apparel';
+  };
+
+  const populateProductVariantForm = product => {
+    const variantStock = variant => Number(variant?.stock_quantity ?? variant?.stockQuantity ?? variant?.stock ?? variant?.quantity ?? 0);
+    const variantPrice = variant => Number(variant?.variant_price ?? variant?.variantPrice ?? variant?.price ?? 0);
+    const groups = new Map();
+    (product.variants || []).forEach(variant => {
+      const color = String(variant.color || 'Đen Tuyền');
+      if (!groups.has(color)) groups.set(color, []);
+      groups.get(color).push(variant);
+    });
+    if (!groups.size) groups.set('Đen Tuyền', []);
+
+    const addGroupButton = document.getElementById('btn-add-variant-color-group');
+    while (document.querySelectorAll('#variant-color-groups .variant-color-card').length < groups.size) {
+      addGroupButton?.click();
+    }
+
+    [...groups.entries()].forEach(([color, variants], index) => {
+      const card = document.querySelectorAll('#variant-color-groups .variant-color-card')[index];
+      if (!card) return;
+      if (card.querySelector('.variant-bag-dim')) {
+        const variant = variants[0];
+        const dimension = String(variant?.color || '').match(/\(([^)]+)\)$/)?.[1];
+        setVariantColor(card, color.replace(/\s*\([^)]*\)\s*$/, ''));
+        if (dimension) setProductSelectValueForElement(card.querySelector('.variant-bag-dim'), dimension);
+        card.dataset.variantId = Number(variant?.id || 0) || '';
+        const stock = card.querySelector('.variant-bag-stock');
+        const price = card.querySelector('.variant-bag-price');
+        if (stock) { stock.value = variantStock(variant); stock.dataset.variantId = card.dataset.variantId; }
+        if (price && variantPrice(variant) > 0) { price.value = variantPrice(variant).toLocaleString('en-US'); price.dataset.variantId = card.dataset.variantId; }
+        return;
+      }
+      setVariantColor(card, color);
+      variants.forEach(variant => {
+        const size = String(variant.size || '').trim();
+        let stock = [...card.querySelectorAll('.attr-size-stock')].find(input => String(input.dataset.size || '').trim() === size);
+        let price = [...card.querySelectorAll('.attr-size-price')].find(input => String(input.dataset.size || '').trim() === size);
+        if (!stock && !card.querySelector('.variant-bag-stock')) {
+          const grid = card.querySelector('.variant-size-grid');
+          if (grid) {
+            const cell = document.createElement('div');
+            cell.className = 'variant-size-cell';
+            cell.innerHTML = `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:0.35rem;">
+                <span style="font-weight:700; font-size:0.8rem;">Size ${Commerce.escape(size)}</span>
+                <input type="number" class="attr-size-stock" data-size="${Commerce.escape(size)}" value="0" min="0" aria-label="Tồn kho size ${Commerce.escape(size)}" style="width:68px; padding:0.22rem 0.35rem; font-size:0.78rem; border:1px solid #ccc; border-radius:3px;">
+              </div>
+              <input type="text" inputmode="numeric" data-format-number="thousands" class="attr-size-price" data-size="${Commerce.escape(size)}" placeholder="Giá bán nếu có hàng" min="1000" step="1000" aria-label="Giá bán size ${Commerce.escape(size)}" style="width:100%; padding:0.22rem 0.35rem; font-size:0.73rem; border:1px solid #e2e8f0; border-radius:3px;">
+            `;
+            grid.appendChild(cell);
+            Commerce.initFormattedNumberInputs(cell);
+            stock = cell.querySelector('.attr-size-stock');
+            price = cell.querySelector('.attr-size-price');
+          }
+        }
+        if (stock) { stock.value = variantStock(variant); stock.dataset.variantId = Number(variant.id || 0) || ''; }
+        if (price && variantPrice(variant) > 0) { price.value = variantPrice(variant).toLocaleString('en-US'); price.dataset.variantId = Number(variant.id || 0) || ''; }
       });
-      await window.loadAdminProducts(productPage);
-    } catch (error) { await Commerce.notify(error.message); }
+    });
+  };
+
+  const setProductSelectValueForElement = (select, value) => {
+    if (!select || value === undefined || value === null || String(value) === '') return;
+    const target = String(value);
+    if (![...select.options].some(option => option.value === target)) {
+      const option = document.createElement('option');
+      option.value = target;
+      option.textContent = target;
+      select.appendChild(option);
+    }
+    select.value = target;
+  };
+
+  window.editProduct = async id => {
+    if (!AdminUI.productRows.get(Number(id))) return;
+    try {
+      const product = await AdminDashboard.get(`/api/v1/admin/products/${Number(id)}`);
+      await window.openAddProductModal({ mode: 'edit', product });
+    } catch (error) {
+      await Commerce.notify(error.message);
+    }
   };
 
   window.loadAdminProducts = (page = productPage) => {
@@ -194,6 +333,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     productPage = Math.max(1, Number(page) || 1);
     const limit = Number(productPageSize.value) || 10;
     const search = productSearch.value.trim();
+    const category = productCategoryFilter?.value || '';
     const tbody = document.getElementById('admin-products-tbody');
     if (!tbody) return;
     productPrevious.disabled = productNext.disabled = true;
@@ -201,7 +341,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const notice = document.getElementById('admin-products-notice');
     if (notice) notice.textContent = '';
-    return AdminUI.loadProductsData({ page: productPage, limit, search })
+    return AdminUI.loadProductsData({ page: productPage, limit, search, category })
       .then(({ result, inventoryResult }) => {
         if (version !== productLoadVersion) return;
         if (notice) notice.textContent = inventoryResult.status === 'success' ? '' : 'Chưa tải được số lượng tồn kho: ' + inventoryResult.message;
@@ -222,8 +362,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
   };
 
-  // Xóa sản phẩm trực tiếp từ CSDL
-  window.deleteProduct = AdminUI.deleteProduct;
+  // Ẩn/hiện sản phẩm bằng trạng thái, không xóa dữ liệu khỏi CSDL.
+  window.toggleProductVisibility = AdminUI.toggleProductVisibility;
 
   // ===================================================================
   // 2. PHÂN HỆ QUẢN LÝ ĐƠN HÀNG (BỘ LỌC ĐA TIÊU CHÍ & REAL-TIME STATUS)
@@ -246,8 +386,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? {
           ALL: countsOrOrders.length,
           PENDING: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'PENDING').length,
-          CONFIRMED: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'CONFIRMED').length,
-          PROCESSING: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'PROCESSING').length,
+          CONFIRMED: countsOrOrders.filter(o => ['CONFIRMED', 'PROCESSING'].includes((o.status || '').toUpperCase())).length,
           SHIPPED: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'SHIPPED').length,
           COMPLETED: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'COMPLETED').length,
           CANCELLED: countsOrOrders.filter(o => (o.status || '').toUpperCase() === 'CANCELLED').length
@@ -257,7 +396,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const elAll = document.getElementById('count-order-all');
     const elPending = document.getElementById('count-order-pending');
     const elConfirmed = document.getElementById('count-order-confirmed');
-    const elProcessing = document.getElementById('count-order-processing');
     const elShipped = document.getElementById('count-order-shipped');
     const elCompleted = document.getElementById('count-order-completed');
     const elCancelled = document.getElementById('count-order-cancelled');
@@ -265,7 +403,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (elAll) elAll.textContent = `(${Number(counts.ALL || 0)})`;
     if (elPending) elPending.textContent = `(${Number(counts.PENDING || 0)})`;
     if (elConfirmed) elConfirmed.textContent = `(${Number(counts.CONFIRMED || 0)})`;
-    if (elProcessing) elProcessing.textContent = `(${Number(counts.PROCESSING || 0)})`;
     if (elShipped) elShipped.textContent = `(${Number(counts.SHIPPED || 0)})`;
     if (elCompleted) elCompleted.textContent = `(${Number(counts.COMPLETED || 0)})`;
     if (elCancelled) elCancelled.textContent = `(${Number(counts.CANCELLED || 0)})`;
@@ -310,7 +447,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     tbody.innerHTML = filtered.map(o => {
       const statusUpper = (o.status || '').toUpperCase();
-      const statusClass = statusUpper === 'COMPLETED' ? 'active' : (statusUpper === 'SHIPPED' ? 'shipped' : (statusUpper === 'CONFIRMED' ? 'gold' : (statusUpper === 'CANCELLED' ? 'delete' : 'pending')));
+      const statusClass = statusUpper === 'COMPLETED' ? 'active' : (statusUpper === 'SHIPPED' ? 'shipped' : (['CONFIRMED', 'PROCESSING'].includes(statusUpper) ? 'gold' : (statusUpper === 'CANCELLED' ? 'delete' : 'pending')));
       const statusLabel = AdminDashboard.status(statusUpper, o);
 
       const isPaid = (o.payment_status || '').toUpperCase() === 'PAID';
@@ -330,7 +467,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td>${AdminUI.escape(o.phone_number || o.customer_phone || 'Chưa cung cấp')}</td>
           <td style="max-width: 200px; font-size: 0.82rem; color: var(--text-muted);" title="${AdminUI.escape(o.shipping_address || '')}">${AdminUI.escape(o.shipping_address || 'Chưa cung cấp')}</td>
           <td><strong>${Number(o.items_count || 0)}</strong> mặt hàng</td>
-          <td><strong>${Number(o.total_amount).toLocaleString('vi-VN')} ₫</strong></td>
+          <td><strong>${Number(o.total_amount).toLocaleString('en-US')} ₫</strong></td>
           <td>${o.payment_method} ${payBadge}</td>
           <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
           <td>
@@ -338,7 +475,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <select aria-label="Cập nhật đơn ${AdminUI.escape(o.order_code)}" onchange="updateOrderStatus(${Number(o.id)}, this)" ${isFinal ? 'disabled title="Đơn hàng đã kết thúc"' : ''}
                 style="padding: 0.35rem 0.5rem; font-size:0.78rem; border-radius:4px; border:1px solid var(--border-light); background: ${isFinal ? '#f5f5f5' : '#fff'}; cursor: ${isFinal ? 'not-allowed' : 'pointer'};">
                 <option value="${statusUpper}" selected>${AdminUI.escape(statusLabel)}</option>
-                ${orderTransitions[statusUpper]?.filter(value => value !== 'CONFIRMED' || statusLabel !== 'Chờ thanh toán')
+                ${(orderTransitions[statusUpper] || []).filter(value => value !== 'CONFIRMED' || statusLabel !== 'Chờ thanh toán')
                   .map(value => `<option value="${value}">${AdminDashboard.status(value, o)}</option>`).join('') || ''}
               </select>
               <button class="admin-action-btn btn-edit" onclick="generatePDFInvoice(${Number(o.id)})" title="Xem chi tiết và in hóa đơn">
@@ -386,8 +523,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   const orderTransitions = {
-    PENDING: ['CONFIRMED', 'CANCELLED'],
-    CONFIRMED: ['PROCESSING', 'SHIPPED', 'CANCELLED'],
+    // The order-management screen cannot perform the warehouse hand-off.
+    // Confirmation remains a separate warehouse action in the fulfilment flow.
+    PENDING: ['CANCELLED'],
+    CONFIRMED: ['SHIPPED', 'CANCELLED'],
     PROCESSING: ['SHIPPED', 'CANCELLED'],
     SHIPPED: ['COMPLETED']
   };
@@ -412,7 +551,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           <dt>Hiện tại</dt><dd>${AdminUI.escape(currentLabel)}</dd>
           <dt>Trạng thái mới</dt><dd>${AdminUI.escape(nextLabel)}</dd>
         </dl>
-        ${nextStatus === 'SHIPPED' ? `<label>Mã vận đơn GHN thật<input name="trackingCode" required maxlength="50" value="${AdminUI.escape(order.tracking_code || '')}" placeholder="Nhập mã do GHN cấp"></label><p class="admin-muted">Chỉ chuyển sang đang giao sau khi đã tạo vận đơn trên GHN.</p>` : ''}`, 'Xác nhận cập nhật');
+        ${nextStatus === 'CONFIRMED' ? '<p class="admin-warning"><i class="fa-solid fa-warehouse"></i> Xác nhận rằng kho đã kiểm đủ hàng. Thao tác này sẽ ghi nhận xuất kho và chuyển đơn sang trạng thái chờ bên vận chuyển lấy.</p>' : ''}
+        ${nextStatus === 'SHIPPED' ? `<label>Mã vận đơn<input name="trackingCode" required maxlength="50" value="${AdminUI.escape(order.tracking_code || '')}" placeholder="Nhập mã do đơn vị vận chuyển cấp"></label><p class="admin-muted">Nhập mã vận đơn sau khi bàn giao cho đơn vị vận chuyển.</p>` : ''}`, 'Xác nhận cập nhật');
       if (!confirmed) return;
 
       select.selectedOptions[0].textContent = 'Đang cập nhật…';
@@ -430,6 +570,125 @@ document.addEventListener('DOMContentLoaded', async () => {
       select.disabled = false;
     }
   };
+
+  // Kho đơn hàng: chỉ hiển thị PENDING để kho chuẩn bị và xác nhận theo lô.
+  let warehouseOrderPage = 1;
+  let warehouseOrderTotalPages = 1;
+  let warehouseOrderLoadVersion = 0;
+  const warehouseOrderPendingActions = new Set();
+  const warehouseOrderTbody = document.getElementById('warehouse-orders-tbody');
+  const warehouseOrderPageInfo = document.getElementById('warehouse-order-page-info');
+  const warehouseOrderPrevious = document.getElementById('warehouse-order-prev');
+  const warehouseOrderNext = document.getElementById('warehouse-order-next');
+  const warehouseOrderPageSize = document.getElementById('warehouse-order-page-size');
+  const warehouseOrderReload = document.getElementById('warehouse-orders-reload');
+
+  const warehousePaymentLabel = order => {
+    if (order.payment_method === 'COD') return `COD · ${order.payment_status === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}`;
+    return `SePay VietQR · ${order.payment_status === 'PAID' ? 'Đã thanh toán' : 'Chờ thanh toán'}`;
+  };
+
+  function renderWarehouseOrders(orders, pagination) {
+    if (!warehouseOrderTbody) return;
+    warehouseOrderPage = Math.max(1, Number(pagination?.page) || 1);
+    warehouseOrderTotalPages = Math.max(1, Number(pagination?.totalPages) || 1);
+    const total = Number(pagination?.total || orders.length);
+    const limit = Number(pagination?.limit || warehouseOrderPageSize?.value || 10);
+    const offset = (warehouseOrderPage - 1) * limit;
+    if (warehouseOrderPageInfo) {
+      warehouseOrderPageInfo.textContent = total
+        ? `Đơn ${offset + 1}–${Math.min(offset + orders.length, total)} / ${total} · Trang ${warehouseOrderPage}/${warehouseOrderTotalPages}`
+        : 'Không có đơn đang chờ kho';
+    }
+    if (warehouseOrderPrevious) warehouseOrderPrevious.disabled = warehouseOrderPage <= 1;
+    if (warehouseOrderNext) warehouseOrderNext.disabled = warehouseOrderPage >= warehouseOrderTotalPages;
+
+    if (!orders.length) {
+      warehouseOrderTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted);"><i class="fa-solid fa-box-open" style="font-size:1.8rem;display:block;margin-bottom:.6rem;opacity:.45;"></i>Hiện không có đơn nào đang chờ kho xác nhận.</td></tr>';
+      return;
+    }
+
+    warehouseOrderTbody.innerHTML = orders.map(order => `
+      <tr>
+        <td><strong style="color:var(--primary-dark);">${AdminUI.escape(order.order_code || '')}</strong></td>
+        <td>${AdminUI.escape(order.customer_name || 'Khách hàng')}<br><small>${AdminUI.escape(order.phone_number || order.customer_phone || '')}</small></td>
+        <td><strong>${Number(order.items_count || 0)}</strong> mặt hàng</td>
+        <td><strong>${Number(order.total_amount || 0).toLocaleString('en-US')} ₫</strong></td>
+        <td>${AdminUI.escape(warehousePaymentLabel(order))}</td>
+        <td>${AdminUI.escape(new Date(order.created_at).toLocaleString('vi-VN'))}</td>
+        <td>
+          <div class="table-actions-cell" style="flex-wrap:wrap;gap:6px;">
+            <button type="button" class="btn-primary-luxury warehouse-confirm-order-btn" data-warehouse-order-id="${Number(order.id)}" style="padding:.45rem .7rem;font-size:.72rem;">
+              <i class="fa-solid fa-clipboard-check"></i> Xác nhận kho
+            </button>
+            <button type="button" class="admin-action-btn btn-edit" onclick="generatePDFInvoice(${Number(order.id)})" title="Xem và in hóa đơn">
+              <i class="fa-solid fa-file-invoice"></i> Hóa đơn
+            </button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.loadWarehouseOrders = async (page = warehouseOrderPage) => {
+    if (!warehouseOrderTbody) return;
+    const version = ++warehouseOrderLoadVersion;
+    warehouseOrderPage = Math.max(1, Number(page) || 1);
+    warehouseOrderTbody.innerHTML = '<tr><td colspan="7" role="status" style="text-align:center;padding:2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải đơn chờ kho...</td></tr>';
+    if (warehouseOrderPrevious) warehouseOrderPrevious.disabled = true;
+    if (warehouseOrderNext) warehouseOrderNext.disabled = true;
+    try {
+      const envelope = await AdminDashboard.orders({
+        page: warehouseOrderPage,
+        limit: Number(warehouseOrderPageSize?.value) || 10,
+        status: 'PENDING'
+      });
+      if (version !== warehouseOrderLoadVersion) return;
+      const orders = Array.isArray(envelope?.data) ? envelope.data : [];
+      window.warehouseOrdersData = orders;
+      renderWarehouseOrders(orders, envelope?.pagination);
+    } catch (error) {
+      if (version !== warehouseOrderLoadVersion) return;
+      warehouseOrderTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2rem;color:#b91c1c;">Không tải được đơn kho: ${AdminUI.escape(error.message)}</td></tr>`;
+      if (warehouseOrderPageInfo) warehouseOrderPageInfo.textContent = 'Không tải được dữ liệu';
+    }
+  };
+
+  window.confirmWarehouseOrder = async (orderId, button) => {
+    const order = window.warehouseOrdersData?.find(item => Number(item.id) === Number(orderId));
+    if (!order || warehouseOrderPendingActions.has(Number(orderId))) return;
+    warehouseOrderPendingActions.add(Number(orderId));
+    if (button) button.disabled = true;
+    try {
+      const confirmed = await Commerce.dialog(
+        'Xác nhận kho',
+        `<p>Kho đã kiểm đủ hàng cho đơn <strong>${AdminUI.escape(order.order_code || `#${orderId}`)}</strong> chưa?</p>
+         <p class="admin-warning"><i class="fa-solid fa-boxes-packing"></i> Xác nhận sẽ ghi nhận xuất kho, chuyển đơn sang <strong>Đã xác nhận</strong> và chờ đơn vị vận chuyển lấy hàng.</p>`,
+        'Xác nhận đã chuẩn bị hàng'
+      );
+      if (!confirmed) return;
+      await AdminDashboard.request(`/api/v1/orders/${Number(orderId)}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: 'CONFIRMED' })
+      });
+      await Commerce.dialog('Đã xác nhận kho', `<p>Đơn <strong>${AdminUI.escape(order.order_code || `#${orderId}`)}</strong> đã chuyển sang <strong>Đã xác nhận</strong> và ghi nhận xuất kho.</p>`, 'Đã hiểu');
+      void window.loadWarehouseOrders(warehouseOrderPage);
+    } catch (error) {
+      await Commerce.dialog('Không thể xác nhận kho', `<p>${AdminUI.escape(error.message)}</p>`, 'Đã hiểu');
+    } finally {
+      warehouseOrderPendingActions.delete(Number(orderId));
+      if (button) button.disabled = false;
+    }
+  };
+
+  warehouseOrderTbody?.addEventListener('click', event => {
+    const button = event.target.closest('[data-warehouse-order-id]');
+    if (button) void window.confirmWarehouseOrder(Number(button.dataset.warehouseOrderId), button);
+  });
+  if (warehouseOrderPrevious) warehouseOrderPrevious.onclick = () => { if (warehouseOrderPage > 1) void window.loadWarehouseOrders(warehouseOrderPage - 1); };
+  if (warehouseOrderNext) warehouseOrderNext.onclick = () => { if (warehouseOrderPage < warehouseOrderTotalPages) void window.loadWarehouseOrders(warehouseOrderPage + 1); };
+  if (warehouseOrderPageSize) warehouseOrderPageSize.onchange = () => void window.loadWarehouseOrders(1);
+  if (warehouseOrderReload) warehouseOrderReload.onclick = () => void window.loadWarehouseOrders(warehouseOrderPage);
 
   // 4. Danh Sách Đánh Giá Khách Hàng Từ Database (10 đánh giá mỗi trang)
   let currentReviewsPage = 1;
@@ -526,7 +785,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (!customers || customers.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> Không tìm thấy khách hàng nào phù hợp với bộ lọc.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> Không tìm thấy khách hàng nào phù hợp với bộ lọc.</td></tr>`;
     } else {
       tbody.innerHTML = customers.map(u => {
         const initials = (u.full_name || 'KH').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
@@ -541,10 +800,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (tier.includes('SILVER')) {
           tierBadge = `<span class="status-badge" style="background:#f3f4f6; color:#4b5563; font-weight:600;"><i class="fa-solid fa-star"></i> Silver VIP</span>`;
         }
-
-        const roleDisplay = u.role_name === 'ADMIN'
-          ? `<span style="background:var(--primary-dark); color:var(--accent-gold); padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:bold;">Admin</span>`
-          : `<span style="color:#555; font-size:0.8rem;">Khách Hàng</span>`;
 
         const isActive = u.is_active !== false && u.is_active !== 0;
         const statusBadge = isActive
@@ -567,19 +822,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             <td>${tierBadge}</td>
             <td>${AdminUI.escape(u.phone || 'Chưa cung cấp')}</td>
             <td>${AdminUI.escape(u.email)}</td>
-            <td><strong style="color:var(--accent-gold);">${Number(u.total_spent || 0).toLocaleString('vi-VN')} ₫</strong></td>
-            <td>${roleDisplay}</td>
+            <td><strong style="color:var(--accent-gold);">${Number(u.total_spent || 0).toLocaleString('en-US')} ₫</strong></td>
             <td>${statusBadge}</td>
             <td style="text-align: center;">
               <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
-                <button type="button" class="admin-action-btn btn-edit" title="Chỉnh sửa hạng & quyền" data-action="edit" data-user="${safeUserJson}">
+                <button type="button" class="admin-action-btn btn-edit" title="Chỉnh sửa hạng thành viên" data-action="edit" data-user="${safeUserJson}">
                   <i class="fa-solid fa-pen-to-square"></i> Sửa
                 </button>
                 <button type="button" class="admin-action-btn btn-edit" title="Xem chi tiết hồ sơ & đơn hàng" data-action="details" data-id="${Number(u.id)}">
                   <i class="fa-solid fa-circle-info"></i> Chi Tiết
-                </button>
-                <button type="button" class="admin-action-btn btn-edit" title="Xem hành trình tracking" data-action="journey" data-id="${Number(u.id)}">
-                  <i class="fa-solid fa-route"></i> Hành Trình
                 </button>
                 <button type="button" class="admin-action-btn" title="${isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}"
                   style="${isActive ? 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;' : 'background:#dcfce7; color:#166534; border:1px solid #86efac;'}"
@@ -612,7 +863,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     return {
       search: (document.getElementById('admin-customer-search-input')?.value || '').trim(),
       tier: (document.getElementById('admin-customer-filter-tier')?.value || '').trim(),
-      role: (document.getElementById('admin-customer-filter-role')?.value || '').trim(),
       status: (document.getElementById('admin-customer-filter-status')?.value || '').trim()
     };
   }
@@ -627,7 +877,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tbody = document.getElementById('admin-customers-tbody');
     if (!tbody) return;
     currentCustomersPage = Math.max(1, Number(page) || 1);
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem; color: var(--accent-gold);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách khách hàng từ CSDL...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--accent-gold);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách khách hàng từ CSDL...</td></tr>`;
 
     const filters = getCustomerFilterParams();
     const params = new URLSearchParams({
@@ -636,7 +886,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     if (filters.search) params.set('search', filters.search);
     if (filters.tier) params.set('tier', filters.tier);
-    if (filters.role) params.set('role', filters.role);
     if (filters.status) params.set('status', filters.status);
 
     window.ApiClient.get(`/api/v1/users?${params.toString()}`)
@@ -648,7 +897,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       })
       .catch(err => {
         console.error('Lỗi tải khách hàng admin:', err);
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:red;">Lỗi tải khách hàng từ CSDL.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:red;">Lỗi tải khách hàng từ CSDL.</td></tr>`;
       });
   };
 
@@ -665,8 +914,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('edit-cust-tier').value = user.vip_tier_floor || 'STANDARD';
       document.getElementById('edit-cust-reason').value = '';
       document.getElementById('edit-cust-effective-tier').textContent =
-        'Hạng hiện tại: ' + (user.vip_tier || 'STANDARD') + ' · Đã chi ' + Number(user.total_spent || 0).toLocaleString('vi-VN') + ' ₫';
-      document.getElementById('edit-cust-role').value = user.role_name || 'CUSTOMER';
+        'Hạng hiện tại: ' + (user.vip_tier || 'STANDARD') + ' · Đã chi ' + Number(user.total_spent || 0).toLocaleString('en-US') + ' ₫';
 
       const modal = document.getElementById('admin-edit-customer-modal');
       if (modal) {
@@ -731,15 +979,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams({ all: '1' });
       if (filters.search) params.set('search', filters.search);
       if (filters.tier) params.set('tier', filters.tier);
-      if (filters.role) params.set('role', filters.role);
       if (filters.status) params.set('status', filters.status);
       const res = await window.ApiClient.get(`/api/v1/users?${params.toString()}`);
-      const rowsToExport = res.data || [];
+      const rowsToExport = (res.data || []).filter(user => String(user.role_name || 'CUSTOMER').toUpperCase() === 'CUSTOMER');
       if (rowsToExport.length === 0) {
         await Commerce.notify('Không có dữ liệu khách hàng để xuất.');
         return;
       }
-      let csvContent = "\uFEFFMã Khách Hàng,Họ Và Tên,Email,Số Điện Thoại,Địa Chỉ,Hạng Thành Viên,Điểm VIP,Tổng Chi Tiêu (VNĐ),Vai Trò,Trạng Thái,Lý Do Khóa,Ngày Tham Gia\n";
+      let csvContent = "\uFEFFMã Khách Hàng,Họ Và Tên,Email,Số Điện Thoại,Địa Chỉ,Hạng Thành Viên,Điểm VIP,Tổng Chi Tiêu (VNĐ),Trạng Thái,Lý Do Khóa,Ngày Tham Gia\n";
       rowsToExport.forEach(u => {
         const isActive = u.is_active !== false && u.is_active !== 0;
         const row = [
@@ -751,7 +998,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           escapeCsvFormula(u.vip_tier || 'STANDARD'),
           Number(u.vip_points || 0),
           Number(u.total_spent || 0),
-          escapeCsvFormula(u.role_name || 'CUSTOMER'),
           escapeCsvFormula(isActive ? 'Hoạt động' : 'Đã khóa'),
           escapeCsvFormula(u.locked_reason || ''),
           escapeCsvFormula((u.created_at || '').substring(0, 10))
@@ -809,8 +1055,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (obj.keyword) parts.push(`Từ khóa: "${obj.keyword}" (${obj.result_count ?? 0} KQ)`);
       if (obj.category_slug) parts.push(`Danh mục: ${obj.category_slug}`);
       if (obj.size || obj.color) parts.push([obj.size && `Size ${obj.size}`, obj.color, obj.quantity && `SL ${obj.quantity}`].filter(Boolean).join(' · '));
-      if (obj.order_code) parts.push(`Đơn: ${obj.order_code} (${Number(obj.total_amount || 0).toLocaleString('vi-VN')} ₫ · ${obj.payment_method || ''})`);
-      if (obj.coupon_code) parts.push(`Mã: ${obj.coupon_code}${obj.discount_amount ? ` (-${Number(obj.discount_amount).toLocaleString('vi-VN')} ₫)` : ''}`);
+      if (obj.order_code) parts.push(`Đơn: ${obj.order_code} (${Number(obj.total_amount || 0).toLocaleString('en-US')} ₫ · ${obj.payment_method || ''})`);
+      if (obj.coupon_code) parts.push(`Mã: ${obj.coupon_code}${obj.discount_amount ? ` (-${Number(obj.discount_amount).toLocaleString('en-US')} ₫)` : ''}`);
       if (obj.payment_method && !obj.order_code) parts.push(`PT: ${obj.payment_method}`);
       if (obj.duration_sec !== undefined) parts.push(`Ở lại ${obj.duration_sec}s · Cuộn ${obj.max_scroll_pct || 0}%`);
       if (obj.banner_title) parts.push(obj.banner_title);
@@ -876,7 +1122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         ['Xem SP', s.products_viewed || 0],
         ['Thêm Giỏ', s.cart_adds || 0],
         ['Đơn Hàng', `${s.active_orders ?? s.total_orders ?? 0} đơn${s.cancelled_orders ? ` (${s.cancelled_orders} hủy)` : ''}`],
-        ['Tổng Chi Tiêu', `${Number(s.total_spent || 0).toLocaleString('vi-VN')} ₫`]
+        ['Tổng Chi Tiêu', `${Number(s.total_spent || 0).toLocaleString('en-US')} ₫`]
       ].map(([lbl, val]) => `
         <div style="background:#faf8f5; border:1px solid #eee; border-radius:8px; padding:0.6rem 0.75rem;">
           <div style="font-size:0.72rem; color:var(--text-muted);">${lbl}</div>
@@ -890,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const abCount = Number(s.abandoned_cart_count || 0);
         const parts = [];
         if ((s.total_events || 0) === 0 && (s.total_orders || 0) > 0) {
-          parts.push(`Khách đã có <strong>${s.total_orders}</strong> đơn hàng (${Number(s.total_spent || 0).toLocaleString('vi-VN')} ₫) nhưng chưa phát sinh sự kiện web gắn tài khoản (đơn tạo trước khi bật tracking hoặc qua phiên ẩn danh cũ).`);
+          parts.push(`Khách đã có <strong>${s.total_orders}</strong> đơn hàng (${Number(s.total_spent || 0).toLocaleString('en-US')} ₫) nhưng chưa phát sinh sự kiện web gắn tài khoản (đơn tạo trước khi bật tracking hoặc qua phiên ẩn danh cũ).`);
         } else if ((s.total_events || 0) === 0) {
           parts.push('Khách hàng chưa có hoạt động duyệt web hoặc đơn hàng nào được ghi nhận.');
         } else {
@@ -949,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const orders = data.recentOrders || [];
       document.getElementById('cj-orders-list').innerHTML = orders.length
-        ? orders.map(o => `<div style="padding:0.25rem 0; border-bottom:1px dashed #eee;"><strong>${AdminUI.escape(o.order_code)}</strong> · ${Number(o.total_amount).toLocaleString('vi-VN')} ₫ · <em>${AdminUI.escape(o.status)}</em> (${AdminUI.escape(o.payment_status)})</div>`).join('')
+        ? orders.map(o => `<div style="padding:0.25rem 0; border-bottom:1px dashed #eee;"><strong>${AdminUI.escape(o.order_code)}</strong> · ${Number(o.total_amount).toLocaleString('en-US')} ₫ · <em>${AdminUI.escape(o.status)}</em> (${AdminUI.escape(o.payment_status)})</div>`).join('')
         : '<span style="color:var(--text-muted);">Chưa có đơn hàng.</span>';
 
       const searches = data.recentSearches || [];
@@ -978,22 +1224,61 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   // Modal Thêm Sản Phẩm Mới (Lưu Trực Tiếp Vào SQL Server)
-  window.openAddProductModal = async () => {
+  window.openAddProductModal = async ({ mode = 'add', product = null } = {}) => {
+    const form = document.getElementById('admin-add-product-form');
+    const modalTitle = document.getElementById('admin-product-modal-title');
+    const submitButton = document.getElementById('admin-product-submit-btn');
+    const submitLabel = submitButton?.querySelector('span');
+    const editIdInput = document.getElementById('admin-product-edit-id');
+    const isEditing = mode === 'edit' && product;
+    form?.reset();
+    AdminUI.clearProductValidation?.(form);
+    delete form?.dataset.mode;
+    delete form?.dataset.productId;
+    if (editIdInput) {
+      editIdInput.value = '';
+    }
+    AdminUI.resetImage?.();
     try {
       const res = await window.ApiClient.get('/api/v1/categories/admin?all=1');
       const categories = (res.data || []).filter(c => c.is_active !== false && Number(c.is_active) !== 0);
       const prodCatSelect = document.getElementById('add-prod-category');
       if (prodCatSelect && categories.length) {
-        const selectedCategory = prodCatSelect.value;
+        const selectedCategory = isEditing ? String(product.category_id) : prodCatSelect.value;
         prodCatSelect.innerHTML = categories.map(c => `<option value="${Number(c.id)}" data-slug="${AdminUI.escape(c.slug)}">${AdminUI.escape(c.name)}</option>`).join('');
         if (categories.some(category => String(category.id) === selectedCategory)) prodCatSelect.value = selectedCategory;
       }
     } catch {}
+
+    if (isEditing) {
+      form.dataset.mode = 'edit';
+      form.dataset.productId = String(product.id);
+      if (editIdInput) {
+        editIdInput.value = String(product.id);
+      }
+      if (modalTitle) modalTitle.textContent = 'CHỈNH SỬA ĐẦY ĐỦ THÔNG TIN SẢN PHẨM';
+      if (submitButton) submitButton.querySelector('i')?.classList.replace('fa-plus', 'fa-save');
+      if (submitLabel) submitLabel.textContent = 'Lưu sản phẩm';
+      document.getElementById('add-prod-name').value = product.name || '';
+      document.getElementById('add-prod-origin').value = product.origin || '';
+      document.getElementById('add-prod-desc').value = product.description || '';
+      window.renderCategoryAttributes?.('shoes', productSizeMode(product));
+      setProductSelectValue('attr-fit', product.fit);
+      setProductSelectValue('attr-material', product.material);
+      setProductSelectValue('attr-lining', product.lining);
+      setProductSelectValue('attr-hardware', product.hardware);
+      populateProductVariantForm(product);
+      AdminUI.setProductImages?.(product.images || []);
+    } else {
+      if (modalTitle) modalTitle.textContent = 'THÊM THIẾT KẾ MỚI VÀO CƠ SỞ DỮ LIỆU';
+      if (submitButton) submitButton.querySelector('i')?.classList.replace('fa-save', 'fa-plus');
+      if (submitLabel) submitLabel.textContent = 'Thêm sản phẩm';
+      window.renderCategoryAttributes?.();
+    }
     const modal = document.getElementById('admin-add-product-modal');
     if (modal) {
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';
-      window.renderCategoryAttributes?.();
     }
   };
 
@@ -1009,7 +1294,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (btnAddModal) btnAddModal.addEventListener('click', openAddProductModal);
 
   const addProductForm = document.getElementById('admin-add-product-form');
-  if (addProductForm) addProductForm.addEventListener('submit', AdminUI.addProduct);
+  if (addProductForm) {
+    addProductForm.addEventListener('submit', AdminUI.addProduct);
+    addProductForm.addEventListener('input', event => {
+      const field = event.target.closest('input, select, textarea');
+      if (field) AdminUI.clearProductFieldError?.(field);
+    });
+    addProductForm.addEventListener('change', event => {
+      const field = event.target.closest('input, select, textarea');
+      if (field?.matches('.variant-bag-stock, .attr-size-stock')) AdminUI.normalizeProductQuantity?.(field);
+      if (field) AdminUI.clearProductFieldError?.(field);
+    });
+    addProductForm.addEventListener('blur', event => {
+      const field = event.target.closest('input, select, textarea');
+      if (field?.matches('.variant-bag-stock, .attr-size-stock')) AdminUI.normalizeProductQuantity?.(field);
+    }, true);
+  }
 
   // Quản Lý Khách Hàng: Events & Forms
   const custTbody = document.getElementById('admin-customers-tbody');
@@ -1020,7 +1320,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const action = btn.dataset.action;
       if (action === 'edit') window.openEditCustomerModal(btn.dataset.user);
       else if (action === 'details') AdminUI.customerDetails(Number(btn.dataset.id));
-      else if (action === 'journey') window.openCustomerJourney(Number(btn.dataset.id));
       else if (action === 'toggle-status') {
         window.toggleAdminCustomerStatus(
           Number(btn.dataset.id),
@@ -1038,9 +1337,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const custTierFilter = document.getElementById('admin-customer-filter-tier');
   if (custTierFilter) custTierFilter.addEventListener('change', () => window.loadAdminCustomers(1));
 
-  const custRoleFilter = document.getElementById('admin-customer-filter-role');
-  if (custRoleFilter) custRoleFilter.addEventListener('change', () => window.loadAdminCustomers(1));
-
   const custStatusFilter = document.getElementById('admin-customer-filter-status');
   if (custStatusFilter) custStatusFilter.addEventListener('change', () => window.loadAdminCustomers(1));
 
@@ -1050,9 +1346,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.preventDefault();
       const userId = document.getElementById('edit-cust-id').value;
       const vipTier = document.getElementById('edit-cust-tier').value;
-      const roleName = document.getElementById('edit-cust-role').value;
       const reason = document.getElementById('edit-cust-reason')?.value.trim() || '';
-      const payload = { vipTier, roleName, ...(reason ? { reason } : {}) };
+      const payload = { vipTier, ...(reason ? { reason } : {}) };
 
       const submit = editCustForm.querySelector('button[type=submit]');
       const caption = submit.innerHTML;
@@ -1062,7 +1357,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await AdminDashboard.request(`/api/v1/users/${userId}`, { method: 'PUT', body: JSON.stringify(payload) });
         window.closeEditCustomerModal();
         window.loadAdminCustomers(currentCustomersPage);
-        await Commerce.notify('Đã cập nhật hạng thành viên và vai trò.');
+        await Commerce.notify('Đã cập nhật hạng thành viên khách hàng.');
       } catch (err) {
         await Commerce.notify(err.message);
       } finally {
@@ -1073,16 +1368,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const loadPage = {
+    'ai-quality': window.loadAIQuality,
     dashboard: loadAdminStats,
+    'warehouse-orders': window.loadWarehouseOrders,
     products: window.loadAdminProducts,
     categories: window.loadAdminCategories,
     orders: window.loadAdminOrders,
     reviews: window.loadAdminReviews,
     customers: window.loadAdminCustomers,
+    'voucher-management': () => window.AdminVouchers?.load('voucher-management'),
     behavior: window.loadBehaviorAnalytics,
     'ai-forecast': window.loadAIForecasting
   };
-  if (loadPage[view]) loadPage[view]();
+  if (view === 'products') {
+    void loadProductCategoryFilter().finally(() => window.loadAdminProducts());
+  } else if (loadPage[view]) loadPage[view]();
   else AdminDashboard.openView(view);
 
   // Helper preview buttons
@@ -1168,7 +1468,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const name = (o.customer_name || 'Khách Hàng').replace(/"/g, '""');
           const phone = o.phone_number || o.customer_phone || '';
           const addr = (o.shipping_address || '').replace(/"/g, '""');
-          const total = Number(o.total_amount).toLocaleString('vi-VN') + ' ₫';
+          const total = Number(o.total_amount).toLocaleString('en-US') + ' ₫';
           const payment = o.payment_method || 'SEPAY_QR';
           const status = o.status || 'PENDING';
           csvContent += `"${o.order_code}","${name}","${phone}","${addr}","${total}","${payment}","${status}"\n`;

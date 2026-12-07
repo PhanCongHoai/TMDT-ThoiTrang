@@ -55,6 +55,22 @@ class AiController {
     }
   }
 
+  static async feedback(req, res, next) {
+    try {
+      const { messageId, feedback, note, sessionCode } = req.body || {};
+      const result = await AiChatService.saveFeedback({
+        messageId,
+        feedback,
+        note,
+        sessionCode,
+        userId: req.user?.id || null
+      });
+      return ApiResponse.success(res, result, 'Đã ghi nhận phản hồi cho câu trả lời AI.');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async clearHistory(req, res, next) {
     try {
       const sessionCode = req.query.sessionCode || req.body?.sessionCode;

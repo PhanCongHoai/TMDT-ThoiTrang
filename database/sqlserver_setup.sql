@@ -1,18 +1,18 @@
--- ===================================================================
--- ĐỒ ÁN TỐT NGHIỆP: AURALIÈ HAUTE COUTURE - E-COMMERCE PLATFORM
+﻿-- ===================================================================
+-- Äá»’ ÃN Tá»T NGHIá»†P: AURALIÃˆ HAUTE COUTURE - E-COMMERCE PLATFORM
 -- T-SQL SCRIPT CHO MICROSOFT SQL SERVER 2016 / 2019 / 2022
--- Bao gồm: Tạo Database, 18 Bảng, Ràng buộc Khóa Ngoại và Dữ liệu mẫu
+-- Bao gá»“m: Táº¡o Database, 18 Báº£ng, RÃ ng buá»™c KhÃ³a Ngoáº¡i vÃ  Dá»¯ liá»‡u máº«u
 -- ===================================================================
 
--- 1. TẠO CƠ SỞ DỮ LIỆU
+-- 1. Táº O CÆ  Sá»ž Dá»® LIá»†U
 IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'AURALIE_FashionDB_LegacySample')
 BEGIN
     CREATE DATABASE [AURALIE_FashionDB_LegacySample] COLLATE Vietnamese_CI_AS;
-    PRINT N'>>> Đã tạo thành công cơ sở dữ liệu [AURALIE_FashionDB_LegacySample]!';
+    PRINT N'>>> ÄÃ£ táº¡o thÃ nh cÃ´ng cÆ¡ sá»Ÿ dá»¯ liá»‡u [AURALIE_FashionDB_LegacySample]!';
 END
 ELSE
 BEGIN
-    PRINT N'>>> Cơ sở dữ liệu [AURALIE_FashionDB_LegacySample] đã tồn tại, tiến hành sử dụng database.';
+    PRINT N'>>> CÆ¡ sá»Ÿ dá»¯ liá»‡u [AURALIE_FashionDB_LegacySample] Ä‘Ã£ tá»“n táº¡i, tiáº¿n hÃ nh sá»­ dá»¥ng database.';
 END
 GO
 
@@ -20,9 +20,12 @@ USE [AURALIE_FashionDB_LegacySample];
 GO
 
 -- ===================================================================
--- 2. DỌN DẸP BẢNG CŨ (NẾU CÓ) ĐỂ TÁI TẠO MỚI CHUẨN XÁC
+-- 2. Dá»ŒN Dáº¸P Báº¢NG CÅ¨ (Náº¾U CÃ“) Äá»‚ TÃI Táº O Má»šI CHUáº¨N XÃC
 -- ===================================================================
 IF OBJECT_ID(N'membership_history', N'U') IS NOT NULL DROP TABLE membership_history;
+IF OBJECT_ID(N'inventory_unit_events', N'U') IS NOT NULL DROP TABLE inventory_unit_events;
+IF OBJECT_ID(N'inventory_unit_allocations', N'U') IS NOT NULL DROP TABLE inventory_unit_allocations;
+IF OBJECT_ID(N'inventory_units', N'U') IS NOT NULL DROP TABLE inventory_units;
 IF OBJECT_ID(N'inventory_movements', N'U') IS NOT NULL DROP TABLE inventory_movements;
 IF OBJECT_ID(N'refund_records', N'U') IS NOT NULL DROP TABLE refund_records;
 IF OBJECT_ID(N'sepay_unmatched_transactions', N'U') IS NOT NULL DROP TABLE sepay_unmatched_transactions;
@@ -50,16 +53,16 @@ IF OBJECT_ID(N'users', N'U') IS NOT NULL DROP TABLE users;
 IF OBJECT_ID(N'roles', N'U') IS NOT NULL DROP TABLE roles;
 GO
 
-PRINT N'>>> Bắt đầu tạo 18 bảng theo kiến trúc CSDL AURALIÈ...';
+PRINT N'>>> Báº¯t Ä‘áº§u táº¡o 18 báº£ng theo kiáº¿n trÃºc CSDL AURALIÃˆ...';
 GO
 
--- 1. Bảng Phân Quyền (Roles)
+-- 1. Báº£ng PhÃ¢n Quyá»n (Roles)
 CREATE TABLE roles (
     id INT IDENTITY(1,1) PRIMARY KEY,
     role_name NVARCHAR(50) NOT NULL UNIQUE
 );
 
--- 2. Bảng Người Dùng & Hội Viên VIP (Users)
+-- 2. Báº£ng NgÆ°á»i DÃ¹ng & Há»™i ViÃªn VIP (Users)
 CREATE TABLE users (
     id INT IDENTITY(1,1) PRIMARY KEY,
     full_name NVARCHAR(100) NOT NULL,
@@ -78,7 +81,7 @@ CREATE TABLE users (
     CONSTRAINT FK_Users_Roles FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
 );
 
--- 3. Bảng Danh Mục Sản Phẩm (Categories)
+-- 3. Báº£ng Danh Má»¥c Sáº£n Pháº©m (Categories)
 CREATE TABLE categories (
     id INT IDENTITY(1,1) PRIMARY KEY,
     name NVARCHAR(100) NOT NULL,
@@ -87,40 +90,39 @@ CREATE TABLE categories (
     is_active BIT NOT NULL DEFAULT 1
 );
 
--- 4. Bảng Sản Phẩm Haute Couture (Products)
+-- 4. Báº£ng Sáº£n Pháº©m Haute Couture (Products)
 CREATE TABLE products (
     id INT IDENTITY(1,1) PRIMARY KEY,
     name NVARCHAR(200) NOT NULL,
     slug NVARCHAR(200) NOT NULL UNIQUE,
     description NVARCHAR(MAX),
-    base_price DECIMAL(18, 2) NOT NULL,
     cost_price DECIMAL(18, 2) NULL,
     category_id INT NULL,
     tag NVARCHAR(50) DEFAULT N'NEW ARRIVAL', -- NEW ARRIVAL, BESTSELLER, LIMITED, EXCLUSIVE
-    material NVARCHAR(150) DEFAULT N'100% Cashmere Lụa Ý',
+    material NVARCHAR(150) DEFAULT N'100% Cashmere Lá»¥a Ã',
     fit NVARCHAR(100) DEFAULT N'European Tailored Fit',
-    lining NVARCHAR(150) DEFAULT N'Lụa Cupro Thượng Hạng',
-    hardware NVARCHAR(150) DEFAULT N'Khuy Sừng / Khóa Mạ Vàng 18K',
-    origin NVARCHAR(150) DEFAULT N'Atelier AURALIÈ',
+    lining NVARCHAR(150) DEFAULT N'Lá»¥a Cupro ThÆ°á»£ng Háº¡ng',
+    hardware NVARCHAR(150) DEFAULT N'Khuy Sá»«ng / KhÃ³a Máº¡ VÃ ng 18K',
+    origin NVARCHAR(150) DEFAULT N'Atelier AURALIÃˆ',
     is_active BIT DEFAULT 1,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_Products_Categories FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
 );
 
--- 5. Bảng Biến Thể Sản Phẩm (Product Variants: Size, Color, Stock, SKU)
+-- 5. Báº£ng Biáº¿n Thá»ƒ Sáº£n Pháº©m (Product Variants: Size, Color, Stock, SKU)
 CREATE TABLE product_variants (
     id INT IDENTITY(1,1) PRIMARY KEY,
     product_id INT NOT NULL,
     size NVARCHAR(20) NOT NULL,
     color NVARCHAR(100) NOT NULL,
     stock_quantity INT DEFAULT 0,
-    variant_price DECIMAL(18, 2),
+    variant_price DECIMAL(18, 2) NULL,
     cost_price DECIMAL(18, 2) NULL,
     sku NVARCHAR(50) UNIQUE,
     CONSTRAINT FK_Variants_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
--- 6. Bảng Hình Ảnh Sản Phẩm (Product Images Gallery)
+-- 6. Báº£ng HÃ¬nh áº¢nh Sáº£n Pháº©m (Product Images Gallery)
 CREATE TABLE product_images (
     id INT IDENTITY(1,1) PRIMARY KEY,
     product_id INT NOT NULL,
@@ -129,7 +131,7 @@ CREATE TABLE product_images (
     CONSTRAINT FK_Images_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
--- 7. Bảng Đơn Hàng (Orders)
+-- 7. Báº£ng ÄÆ¡n HÃ ng (Orders)
 CREATE TABLE orders (
     id INT IDENTITY(1,1) PRIMARY KEY,
     user_id INT NULL,
@@ -149,7 +151,7 @@ CREATE TABLE orders (
     CONSTRAINT FK_Orders_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
--- 8. Bảng Chi Tiết Đơn Hàng (Order Items)
+-- 8. Báº£ng Chi Tiáº¿t ÄÆ¡n HÃ ng (Order Items)
 CREATE TABLE order_items (
     id INT IDENTITY(1,1) PRIMARY KEY,
     order_id INT NOT NULL,
@@ -161,7 +163,7 @@ CREATE TABLE order_items (
     CONSTRAINT FK_OrderItems_Variants FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
 );
 
--- 9. Bảng Mã Giảm Giá Đặc Quyền (Coupons / Vouchers)
+-- 9. Báº£ng MÃ£ Giáº£m GiÃ¡ Äáº·c Quyá»n (Coupons / Vouchers)
 CREATE TABLE coupons (
     id INT IDENTITY(1,1) PRIMARY KEY,
     code NVARCHAR(50) NOT NULL UNIQUE,
@@ -175,7 +177,7 @@ CREATE TABLE coupons (
     is_active BIT DEFAULT 1
 );
 
--- 10. Bảng Đánh Giá & Phản Hồi Khách Hàng (Product Reviews)
+-- 10. Báº£ng ÄÃ¡nh GiÃ¡ & Pháº£n Há»“i KhÃ¡ch HÃ ng (Product Reviews)
 CREATE TABLE product_reviews (
     id INT IDENTITY(1,1) PRIMARY KEY,
     product_id INT NOT NULL,
@@ -194,7 +196,7 @@ CREATE TABLE product_reviews (
     CONSTRAINT FK_ProductReviews_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
--- 10b. Mỗi tài khoản chỉ được đánh dấu một đánh giá là hữu ích một lần
+-- 10b. Má»—i tÃ i khoáº£n chá»‰ Ä‘Æ°á»£c Ä‘Ã¡nh dáº¥u má»™t Ä‘Ã¡nh giÃ¡ lÃ  há»¯u Ã­ch má»™t láº§n
 CREATE TABLE review_likes (
     review_id INT NOT NULL,
     user_id INT NOT NULL,
@@ -204,7 +206,7 @@ CREATE TABLE review_likes (
     CONSTRAINT FK_ReviewLikes_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 11. Bảng Danh Sách Yêu Thích (Wishlists)
+-- 11. Báº£ng Danh SÃ¡ch YÃªu ThÃ­ch (Wishlists)
 CREATE TABLE wishlists (
     id INT IDENTITY(1,1) PRIMARY KEY,
     user_id INT NOT NULL,
@@ -215,20 +217,20 @@ CREATE TABLE wishlists (
     CONSTRAINT FK_Wishlists_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
--- 12. Bảng Tạp Chí Thời Trang (Blogs / Articles)
+-- 12. Báº£ng Táº¡p ChÃ­ Thá»i Trang (Blogs / Articles)
 CREATE TABLE blogs (
     id INT IDENTITY(1,1) PRIMARY KEY,
     title NVARCHAR(255) NOT NULL,
     slug NVARCHAR(255) NOT NULL UNIQUE,
-    category NVARCHAR(100) NOT NULL, -- XU HƯỚNG, HAUTE COUTURE, PHỐI ĐỒ
+    category NVARCHAR(100) NOT NULL, -- XU HÆ¯á»šNG, HAUTE COUTURE, PHá»I Äá»’
     summary NVARCHAR(MAX),
     content NVARCHAR(MAX) NOT NULL,
     cover_image NVARCHAR(MAX),
-    author_name NVARCHAR(100) DEFAULT N'AURALIÈ Editorial Team',
+    author_name NVARCHAR(100) DEFAULT N'AURALIÃˆ Editorial Team',
     published_at DATETIME2 DEFAULT GETDATE()
 );
 
--- 13. Bảng Phiên Trò Chuyện Trợ Lý AI (AI Chat Sessions)
+-- 13. Báº£ng PhiÃªn TrÃ² Chuyá»‡n Trá»£ LÃ½ AI (AI Chat Sessions)
 CREATE TABLE ai_chat_sessions (
     id INT IDENTITY(1,1) PRIMARY KEY,
     session_code NVARCHAR(64) NOT NULL UNIQUE,
@@ -240,7 +242,7 @@ CREATE TABLE ai_chat_sessions (
     CONSTRAINT FK_ChatSessions_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
--- 14. Bảng Nhật Ký Tin Nhắn Trợ Lý AI (AI Chat Messages)
+-- 14. Báº£ng Nháº­t KÃ½ Tin Nháº¯n Trá»£ LÃ½ AI (AI Chat Messages)
 CREATE TABLE ai_chat_messages (
     id INT IDENTITY(1,1) PRIMARY KEY,
     session_id INT NOT NULL,
@@ -250,28 +252,31 @@ CREATE TABLE ai_chat_messages (
     attachment_url NVARCHAR(MAX),
     intent_detected NVARCHAR(50), -- RECOMMEND_OUTFIT, SIZE_GUIDE, COUPON_REQUEST, ORDER_TRACKING
     metadata_json NVARCHAR(MAX),
+    feedback_status NVARCHAR(20) NULL, -- HELPFUL, NOT_HELPFUL
+    feedback_note NVARCHAR(500) NULL,
+    feedback_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_ChatMessages_Sessions FOREIGN KEY (session_id) REFERENCES ai_chat_sessions(id) ON DELETE CASCADE
 );
 
--- 15. Bảng Vector Đặc Trưng AI Tìm Kiếm Hình Ảnh (AI Computer Vision Embeddings)
+-- 15. Báº£ng Vector Äáº·c TrÆ°ng AI TÃ¬m Kiáº¿m HÃ¬nh áº¢nh (AI Computer Vision Embeddings)
 CREATE TABLE ai_image_embeddings (
     id INT IDENTITY(1,1) PRIMARY KEY,
     product_id INT NOT NULL,
     image_url NVARCHAR(MAX) NOT NULL,
-    feature_vector_json NVARCHAR(MAX) NOT NULL, -- Chuỗi JSON lưu 512 chiều feature vector
+    feature_vector_json NVARCHAR(MAX) NOT NULL, -- Chuá»—i JSON lÆ°u 512 chiá»u feature vector
     detected_category NVARCHAR(100),
     confidence_score DECIMAL(5, 2) DEFAULT 98.50,
     indexed_at DATETIME2 DEFAULT GETDATE(),
     CONSTRAINT FK_ImageEmbeddings_Products FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
--- 16. Bảng Phục Hồi Giỏ Hàng Bỏ Quên & Tiếp Thị Lại (Abandoned Carts Recovery)
+-- 16. Báº£ng Phá»¥c Há»“i Giá» HÃ ng Bá» QuÃªn & Tiáº¿p Thá»‹ Láº¡i (Abandoned Carts Recovery)
 CREATE TABLE abandoned_carts (
     id INT IDENTITY(1,1) PRIMARY KEY,
     user_id INT NULL,
     user_email NVARCHAR(150) NOT NULL,
-    cart_data_json NVARCHAR(MAX) NOT NULL, -- Dữ liệu JSON các sản phẩm trong giỏ
+    cart_data_json NVARCHAR(MAX) NOT NULL, -- Dá»¯ liá»‡u JSON cÃ¡c sáº£n pháº©m trong giá»
     abandoned_at DATETIME2 DEFAULT GETDATE(),
     reminder_sent_count INT DEFAULT 0,
     last_notified_at DATETIME2,
@@ -280,7 +285,7 @@ CREATE TABLE abandoned_carts (
     CONSTRAINT FK_AbandonedCarts_Users FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 17. Bảng Quản Lý Nhập Kho Hàng Loạt (Inventory Batch Import Logs)
+-- 17. Báº£ng Quáº£n LÃ½ Nháº­p Kho HÃ ng Loáº¡t (Inventory Batch Import Logs)
 CREATE TABLE inventory_imports (
     id INT IDENTITY(1,1) PRIMARY KEY,
     batch_code NVARCHAR(50) NOT NULL UNIQUE,
@@ -292,7 +297,7 @@ CREATE TABLE inventory_imports (
     created_at DATETIME2 DEFAULT GETDATE()
 );
 
--- 18. Bảng Lịch Sử Giao Dịch Thanh Toán (Payment Transactions - SePay QR, COD)
+-- 18. Báº£ng Lá»‹ch Sá»­ Giao Dá»‹ch Thanh ToÃ¡n (Payment Transactions - SePay QR, COD)
 CREATE TABLE payment_transactions (
     id INT IDENTITY(1,1) PRIMARY KEY,
     transaction_code NVARCHAR(64) NOT NULL UNIQUE,
@@ -305,7 +310,7 @@ CREATE TABLE payment_transactions (
     CONSTRAINT FK_PaymentTransactions_Orders FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
 
--- 19. Bảng Lịch Sử Trạng Thái Đơn Hàng
+-- 19. Báº£ng Lá»‹ch Sá»­ Tráº¡ng ThÃ¡i ÄÆ¡n HÃ ng
 CREATE TABLE order_status_history (
     id INT IDENTITY(1,1) PRIMARY KEY,
     order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -316,7 +321,7 @@ CREATE TABLE order_status_history (
     changed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 20. Bảng Giao Dịch SePay Chưa Khớp
+-- 20. Báº£ng Giao Dá»‹ch SePay ChÆ°a Khá»›p
 CREATE TABLE sepay_unmatched_transactions (
     id INT IDENTITY(1,1) PRIMARY KEY,
     transaction_code NVARCHAR(64) NOT NULL UNIQUE,
@@ -332,7 +337,7 @@ CREATE TABLE sepay_unmatched_transactions (
     received_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 21. Bảng Nhật Ký Hoàn Tiền
+-- 21. Báº£ng Nháº­t KÃ½ HoÃ n Tiá»n
 CREATE TABLE refund_records (
     id INT IDENTITY(1,1) PRIMARY KEY,
     refund_code NVARCHAR(64) NOT NULL UNIQUE,
@@ -348,7 +353,7 @@ CREATE TABLE refund_records (
     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 22. Bảng Sổ Biến Động Tồn Kho
+-- 22. Báº£ng Sá»• Biáº¿n Äá»™ng Tá»“n Kho
 CREATE TABLE inventory_movements (
     id INT IDENTITY(1,1) PRIMARY KEY,
     variant_id INT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
@@ -364,7 +369,7 @@ CREATE TABLE inventory_movements (
     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 23. Bảng Lịch Sử Thay Đổi Hạng Thành Viên
+-- 23. Báº£ng Lá»‹ch Sá»­ Thay Äá»•i Háº¡ng ThÃ nh ViÃªn
 CREATE TABLE membership_history (
     id INT IDENTITY(1,1) PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -377,13 +382,13 @@ CREATE TABLE membership_history (
 );
 GO
 
-PRINT N'>>> Đã khởi tạo hoàn tất 18 bảng CSDL!';
+PRINT N'>>> ÄÃ£ khá»Ÿi táº¡o hoÃ n táº¥t 18 báº£ng CSDL!';
 GO
 
 -- ===================================================================
--- 3. NẠP DỮ LIỆU MẪU (SEED DATA CHUẨN ĐỒ ÁN TỐT NGHIỆP)
+-- 3. Náº P Dá»® LIá»†U MáºªU (SEED DATA CHUáº¨N Äá»’ ÃN Tá»T NGHIá»†P)
 -- ===================================================================
-PRINT N'>>> Bắt đầu nạp dữ liệu mẫu vào SQL Server...';
+PRINT N'>>> Báº¯t Ä‘áº§u náº¡p dá»¯ liá»‡u máº«u vÃ o SQL Server...';
 GO
 
 -- 1. Roles
@@ -397,118 +402,129 @@ GO
 -- 2. Users (VIP Loyalty & Admin)
 SET IDENTITY_INSERT users ON;
 INSERT INTO users (id, full_name, email, password_hash, phone, address, role_id, vip_tier, vip_points, total_spent) VALUES
-(1, N'Quản Trị Viên Executive', N'admin@auralie.fashion', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0909000111', N'Atelier AURALIÈ, 15 Đồng Khởi, Q.1, TP.HCM', 1, N'PLATINUM VIP', 9999, 500000000.00),
-(2, N'Nguyễn Thanh Vân', N'thanhvan.nguyen@gmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0908888999', N'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', 2, N'PLATINUM VIP', 2450, 125000000.00),
-(3, N'Phạm Hoàng My', N'hoangmy.pham@hotmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0912345678', N'Villa Golden River Aqua 1, Q.1, TP.HCM', 2, N'GOLD VIP', 1350, 68500000.00),
-(4, N'Trần Đình Trọng', N'trong.tran@outlook.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0933112233', N'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', 2, N'SILVER VIP', 450, 24000000.00),
-(5, N'Lê Bảo Long', N'long.le@gmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0977665544', N'Khu Biệt Thự Thảo Điền, Q.2, TP.HCM', 2, N'SILVER VIP', 250, 12500000.00);
+(1, N'Quáº£n Trá»‹ ViÃªn Executive', N'admin@auralie.fashion', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0909000111', N'Atelier AURALIÃˆ, 15 Äá»“ng Khá»Ÿi, Q.1, TP.HCM', 1, N'PLATINUM VIP', 9999, 500000000.00),
+(2, N'Nguyá»…n Thanh VÃ¢n', N'thanhvan.nguyen@gmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0908888999', N'CÄƒn há»™ 45.02, ThÃ¡p Landmark 81, Q.BÃ¬nh Tháº¡nh, TP.HCM', 2, N'PLATINUM VIP', 2450, 125000000.00),
+(3, N'Pháº¡m HoÃ ng My', N'hoangmy.pham@hotmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0912345678', N'Villa Golden River Aqua 1, Q.1, TP.HCM', 2, N'GOLD VIP', 1350, 68500000.00),
+(4, N'Tráº§n ÄÃ¬nh Trá»ng', N'trong.tran@outlook.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0933112233', N'Khu ÄÃ´ Thá»‹ Sala, TP.Thá»§ Äá»©c, TP.HCM', 2, N'SILVER VIP', 450, 24000000.00),
+(5, N'LÃª Báº£o Long', N'long.le@gmail.com', N'$2b$10$wB9L1yX50vHsqJ9lK8u2eO8XWp.vC7/U.BwQ58G78Z1jZg1cZk1kO', N'0977665544', N'Khu Biá»‡t Thá»± Tháº£o Äiá»n, Q.2, TP.HCM', 2, N'SILVER VIP', 250, 12500000.00);
 SET IDENTITY_INSERT users OFF;
 GO
 
--- 3. Categories (5 Danh mục thời trang xa xỉ)
+-- 3. Categories (5 Danh má»¥c thá»i trang xa xá»‰)
 SET IDENTITY_INSERT categories ON;
 INSERT INTO categories (id, name, slug, description) VALUES
-(1, N'Áo Vest & Blazer', N'vest-blazer', N'Bộ sưu tập áo vest và blazer tailored may đo chuẩn Châu Âu cho phong cách thượng lưu'),
-(2, N'Váy & Đầm Dạ Hội', N'vay-dam', N'Đầm lụa tơ tằm, đầm dạ hội sang trọng kiêu sa đính đá quý thủ công'),
-(3, N'Áo Khoác Thu Đông', N'ao-khoac', N'Áo khoác dạ măng-tô, áo choàng len Cashmere ấm áp và đẳng cấp'),
-(4, N'Túi Xách Da Cao Cấp', N'tui-xach', N'Túi xách da bò thuộc Ý, da đà điểu và ví cầm tay khâu tay tinh xảo'),
-(5, N'Giày & Phụ Kiện', N'giay-phu-kien', N'Boots da bò, Loafers da bê cao cấp và phụ kiện trang sức mạ vàng 18K');
+(1, N'Ão Vest & Blazer', N'vest-blazer', N'Bá»™ sÆ°u táº­p Ã¡o vest vÃ  blazer tailored may Ä‘o chuáº©n ChÃ¢u Ã‚u cho phong cÃ¡ch thÆ°á»£ng lÆ°u'),
+(2, N'VÃ¡y & Äáº§m Dáº¡ Há»™i', N'vay-dam', N'Äáº§m lá»¥a tÆ¡ táº±m, Ä‘áº§m dáº¡ há»™i sang trá»ng kiÃªu sa Ä‘Ã­nh Ä‘Ã¡ quÃ½ thá»§ cÃ´ng'),
+(3, N'Ão KhoÃ¡c Thu ÄÃ´ng', N'ao-khoac', N'Ão khoÃ¡c dáº¡ mÄƒng-tÃ´, Ã¡o choÃ ng len Cashmere áº¥m Ã¡p vÃ  Ä‘áº³ng cáº¥p'),
+(4, N'TÃºi XÃ¡ch Da Cao Cáº¥p', N'tui-xach', N'TÃºi xÃ¡ch da bÃ² thuá»™c Ã, da Ä‘Ã  Ä‘iá»ƒu vÃ  vÃ­ cáº§m tay khÃ¢u tay tinh xáº£o'),
+(5, N'GiÃ y & Phá»¥ Kiá»‡n', N'giay-phu-kien', N'Boots da bÃ², Loafers da bÃª cao cáº¥p vÃ  phá»¥ kiá»‡n trang sá»©c máº¡ vÃ ng 18K');
 SET IDENTITY_INSERT categories OFF;
 GO
 
--- 4. Products (20 Sản phẩm cho 5 danh mục)
+-- 4. Products (20 Sáº£n pháº©m cho 5 danh má»¥c)
 SET IDENTITY_INSERT products ON;
-INSERT INTO products (id, name, slug, description, base_price, category_id, tag, material, fit, lining, hardware, origin) VALUES
--- Danh mục 1: Áo Vest & Blazer
-(1, N'Bộ Vest May Đo Hai Hàng Khuy Cổ Điển', N'double-breasted-tailored-suit', N'Áo Vest may đo độc bản từ len Cashmere nhập khẩu Ý. Thiết kế Double-Breasted quyền lực chuẩn phom Châu Âu.', 12500000.00, 1, N'NEW ARRIVAL', N'100% Cashmere Lụa Ý', N'European Tailored Fit', N'Lụa Cupro Thượng Hạng', N'Khuy Sừng / Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Đồng Khởi'),
-(2, N'Bộ Blazer Đen Phối Boots Cổ Cao', N'black-blazer-high-boots-set', N'Bộ Blazer đen huyền bí phối cùng boots cổ cao hiện đại. Điểm nhấn chiết eo thon gọn và đường cắt thủ công.', 16800000.00, 1, N'BESTSELLER', N'Len Cừu Merinos & Silk', N'Slim Structured Cut', N'Lụa Tơ Tằm Bảo Lộc', N'Khuy Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
-(3, N'Áo Tuxedo Nhung Cashmere Hoàng Gia', N'royal-cashmere-velvet-tuxedo', N'Tuxedo nhung cao cấp phối ve áo lụa satin bóng. Trang phục hoàn hảo cho các đêm dạ tiệc Black Tie.', 19500000.00, 1, N'EXCLUSIVE', N'Nhung Velvet Cashmere', N'Tailored Black Tie Fit', N'Lụa Satin Cao Cấp', N'Khuy Bọc Lụa Thủ Công', N'Atelier AURALIÈ'),
-(4, N'Áo Blazer Len Cừu Ý May Đo Thủ Công', N'italian-wool-tailored-blazer', N'Blazer may thủ công từ len cừu Ý cao cấp. Phom dáng quyền lực dành riêng cho quý ông và quý cô công sở thượng lưu.', 14800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Regular Tailored Fit', N'Lụa Cupro Mát Mịn', N'Khuy Gỗ Mun Khắc Logo', N'Atelier AURALIÈ'),
+INSERT INTO products (id, name, slug, description, category_id, tag, material, fit, lining, hardware, origin) VALUES
+-- Danh má»¥c 1: Ão Vest & Blazer
+(1, N'Bá»™ Vest May Äo Hai HÃ ng Khuy Cá»• Äiá»ƒn', N'double-breasted-tailored-suit', N'Ão Vest may Ä‘o Ä‘á»™c báº£n tá»« len Cashmere nháº­p kháº©u Ã. Thiáº¿t káº¿ Double-Breasted quyá»n lá»±c chuáº©n phom ChÃ¢u Ã‚u.', 1, N'NEW ARRIVAL', N'100% Cashmere Lá»¥a Ã', N'European Tailored Fit', N'Lá»¥a Cupro ThÆ°á»£ng Háº¡ng', N'Khuy Sá»«ng / KhÃ³a Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ Äá»“ng Khá»Ÿi'),
+(2, N'Bá»™ Blazer Äen Phá»‘i Boots Cá»• Cao', N'black-blazer-high-boots-set', N'Bá»™ Blazer Ä‘en huyá»n bÃ­ phá»‘i cÃ¹ng boots cá»• cao hiá»‡n Ä‘áº¡i. Äiá»ƒm nháº¥n chiáº¿t eo thon gá»n vÃ  Ä‘Æ°á»ng cáº¯t thá»§ cÃ´ng.', 1, N'BESTSELLER', N'Len Cá»«u Merinos & Silk', N'Slim Structured Cut', N'Lá»¥a TÆ¡ Táº±m Báº£o Lá»™c', N'Khuy Kim Loáº¡i Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(3, N'Ão Tuxedo Nhung Cashmere HoÃ ng Gia', N'royal-cashmere-velvet-tuxedo', N'Tuxedo nhung cao cáº¥p phá»‘i ve Ã¡o lá»¥a satin bÃ³ng. Trang phá»¥c hoÃ n háº£o cho cÃ¡c Ä‘Ãªm dáº¡ tiá»‡c Black Tie.', 1, N'EXCLUSIVE', N'Nhung Velvet Cashmere', N'Tailored Black Tie Fit', N'Lá»¥a Satin Cao Cáº¥p', N'Khuy Bá»c Lá»¥a Thá»§ CÃ´ng', N'Atelier AURALIÃˆ'),
+(4, N'Ão Blazer Len Cá»«u Ã May Äo Thá»§ CÃ´ng', N'italian-wool-tailored-blazer', N'Blazer may thá»§ cÃ´ng tá»« len cá»«u Ã cao cáº¥p. Phom dÃ¡ng quyá»n lá»±c dÃ nh riÃªng cho quÃ½ Ã´ng vÃ  quÃ½ cÃ´ cÃ´ng sá»Ÿ thÆ°á»£ng lÆ°u.', 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Regular Tailored Fit', N'Lá»¥a Cupro MÃ¡t Má»‹n', N'Khuy Gá»— Mun Kháº¯c Logo', N'Atelier AURALIÃˆ'),
 
--- Danh mục 2: Váy & Đầm Dạ Hội
-(5, N'Đầm Lụa Tơ Tằm Dáng Trench Tối Giản', N'minimalist-silk-trench-dress', N'Đầm dạ hội phong cách Trench Dress may từ lụa tơ tằm nguyên chất với gam màu thanh lịch tôn vinh thần thái kiêu sa.', 18900000.00, 2, N'BESTSELLER', N'100% Lụa Tơ Tằm Tự Nhiên', N'Slim Evening Gown Cut', N'Chiffon Silk Thoáng Mát', N'Đai Lưng Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
-(6, N'Đầm Dạ Hội Nhung Ngọc Lục Bảo Auralia', N'auralia-emerald-velvet-gown', N'Đầm dạ hội chất liệu nhung ngọc lục bảo quý phái. Đường xẻ tà quyến rũ đính kết đá Swarovsky thủ công.', 21500000.00, 2, N'LIMITED', N'Nhung Lụa Pháp Thượng Hạng', N'Fitted Mermaid Silhouette', N'Lụa Habotai Siêu Mềm', N'Đá Swarovsky Áo', N'Atelier AURALIÈ'),
-(7, N'Đầm Dạ Hội Lụa Satin Xanh Đêm', N'midnight-satin-evening-gown', N'Đầm satin xanh đêm dạ tiệc Haute Couture với thiết kế tà váy lộng lẫy và chi tiết hở lưng thanh thoát.', 25000000.00, 2, N'EXCLUSIVE', N'Satin Duchesse Nhập Khẩu', N'Floor-Length Evening Cut', N'Lụa Lót Tơ Tằm', N'Dây Khóa Giọt Nước Vàng', N'Atelier AURALIÈ'),
-(8, N'Đầm Cocktail Lụa Voan Dập Ly', N'chiffon-silk-cocktail-dress', N'Đầm cocktail lụa Chiffon dập ly mềm mại, uyển chuyển theo từng bước chân trong các buổi tiệc gala nhẹ nhàng.', 15500000.00, 2, N'NEW ARRIVAL', N'100% Chiffon Silk Lụa', N'A-Line Pleated Silhouette', N'Lớp Lót Lụa Dệt Tay', N'Khóa Kéo Ẩn Tinh Tế', N'Atelier AURALIÈ'),
+-- Danh má»¥c 2: VÃ¡y & Äáº§m Dáº¡ Há»™i
+(5, N'Äáº§m Lá»¥a TÆ¡ Táº±m DÃ¡ng Trench Tá»‘i Giáº£n', N'minimalist-silk-trench-dress', N'Äáº§m dáº¡ há»™i phong cÃ¡ch Trench Dress may tá»« lá»¥a tÆ¡ táº±m nguyÃªn cháº¥t vá»›i gam mÃ u thanh lá»‹ch tÃ´n vinh tháº§n thÃ¡i kiÃªu sa.', 2, N'BESTSELLER', N'100% Lá»¥a TÆ¡ Táº±m Tá»± NhiÃªn', N'Slim Evening Gown Cut', N'Chiffon Silk ThoÃ¡ng MÃ¡t', N'Äai LÆ°ng Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ Haute Couture'),
+(6, N'Äáº§m Dáº¡ Há»™i Nhung Ngá»c Lá»¥c Báº£o Auralia', N'auralia-emerald-velvet-gown', N'Äáº§m dáº¡ há»™i cháº¥t liá»‡u nhung ngá»c lá»¥c báº£o quÃ½ phÃ¡i. ÄÆ°á»ng xáº» tÃ  quyáº¿n rÅ© Ä‘Ã­nh káº¿t Ä‘Ã¡ Swarovsky thá»§ cÃ´ng.', 2, N'LIMITED', N'Nhung Lá»¥a PhÃ¡p ThÆ°á»£ng Háº¡ng', N'Fitted Mermaid Silhouette', N'Lá»¥a Habotai SiÃªu Má»m', N'ÄÃ¡ Swarovsky Ão', N'Atelier AURALIÃˆ'),
+(7, N'Äáº§m Dáº¡ Há»™i Lá»¥a Satin Xanh ÄÃªm', N'midnight-satin-evening-gown', N'Äáº§m satin xanh Ä‘Ãªm dáº¡ tiá»‡c Haute Couture vá»›i thiáº¿t káº¿ tÃ  vÃ¡y lá»™ng láº«y vÃ  chi tiáº¿t há»Ÿ lÆ°ng thanh thoÃ¡t.', 2, N'EXCLUSIVE', N'Satin Duchesse Nháº­p Kháº©u', N'Floor-Length Evening Cut', N'Lá»¥a LÃ³t TÆ¡ Táº±m', N'DÃ¢y KhÃ³a Giá»t NÆ°á»›c VÃ ng', N'Atelier AURALIÃˆ'),
+(8, N'Äáº§m Cocktail Lá»¥a Voan Dáº­p Ly', N'chiffon-silk-cocktail-dress', N'Äáº§m cocktail lá»¥a Chiffon dáº­p ly má»m máº¡i, uyá»ƒn chuyá»ƒn theo tá»«ng bÆ°á»›c chÃ¢n trong cÃ¡c buá»•i tiá»‡c gala nháº¹ nhÃ ng.', 2, N'NEW ARRIVAL', N'100% Chiffon Silk Lá»¥a', N'A-Line Pleated Silhouette', N'Lá»›p LÃ³t Lá»¥a Dá»‡t Tay', N'KhÃ³a KÃ©o áº¨n Tinh Táº¿', N'Atelier AURALIÃˆ'),
 
--- Danh mục 3: Áo Khoác Thu Đông
-(9, N'Áo Len Cashmere Dáng Rộng Cao Cấp', N'oversized-cashmere-wool-sweater', N'Áo len dáng rộng dệt từ 100% sợi Cashmere nguyên chất siêu nhẹ, giữ ấm vượt trội trong mùa đông lạnh giá.', 8200000.00, 3, N'NEW ARRIVAL', N'100% Cashmere Sợi Đôi', N'Relaxed Oversized Fit', N'Không Lớp Lót (Dệt Liền)', N'Nhãn Da Bò Dập Chìm', N'Atelier AURALIÈ Winter Craft'),
-(10, N'Áo Khoác Dạ Ngắn May Đo Xanh Đêm', N'midnight-navy-tailored-jacket', N'Áo khoác dạ ngắn tông màu Navy hoàng gia chống nhăn và chống gió tuyệt đối cho các chuyến công du quốc tế.', 14200000.00, 3, N'BESTSELLER', N'Dạ Lông Cừu Dày Dặn', N'Modern Cropped Tailored', N'Lụa Cupro Thêu Chữ Ký', N'Khuy Bấm Mạ Vàng', N'Atelier AURALIÈ'),
-(11, N'Áo Măng Tô Cashmere Dáng Dài Alpine', N'alpine-cashmere-trench-coat', N'Áo khoác dạ Măng-tô dáng dài hai hàng khuy kinh điển, đai thắt eo da bò thuộc tôn trọn vóc dáng thanh thoát.', 22800000.00, 3, N'LIMITED', N'100% Cashmere Thượng Hải', N'Long Trench Classic Cut', N'Lụa Satin Hai Mặt', N'Đai Khóa Da Bò & Mạ Vàng', N'Atelier AURALIÈ'),
-(12, N'Áo Khoác Dạ Lông Cừu Hai Mặt Dáng Dài', N'double-faced-wool-long-coat', N'Áo khoác dạ hai mặt khâu tay không đường may lộ, tôn vinh kỹ thuật thủ công bậc thầy của thợ may Châu Âu.', 17900000.00, 3, N'EXCLUSIVE', N'Len Lông Cừu Hai Mặt', N'Straight Flowing Fit', N'Khâu Tay Liền Vải', N'Đai Buộc Len Đồng Chất', N'Atelier AURALIÈ'),
+-- Danh má»¥c 3: Ão KhoÃ¡c Thu ÄÃ´ng
+(9, N'Ão Len Cashmere DÃ¡ng Rá»™ng Cao Cáº¥p', N'oversized-cashmere-wool-sweater', N'Ão len dÃ¡ng rá»™ng dá»‡t tá»« 100% sá»£i Cashmere nguyÃªn cháº¥t siÃªu nháº¹, giá»¯ áº¥m vÆ°á»£t trá»™i trong mÃ¹a Ä‘Ã´ng láº¡nh giÃ¡.', 3, N'NEW ARRIVAL', N'100% Cashmere Sá»£i ÄÃ´i', N'Relaxed Oversized Fit', N'KhÃ´ng Lá»›p LÃ³t (Dá»‡t Liá»n)', N'NhÃ£n Da BÃ² Dáº­p ChÃ¬m', N'Atelier AURALIÃˆ Winter Craft'),
+(10, N'Ão KhoÃ¡c Dáº¡ Ngáº¯n May Äo Xanh ÄÃªm', N'midnight-navy-tailored-jacket', N'Ão khoÃ¡c dáº¡ ngáº¯n tÃ´ng mÃ u Navy hoÃ ng gia chá»‘ng nhÄƒn vÃ  chá»‘ng giÃ³ tuyá»‡t Ä‘á»‘i cho cÃ¡c chuyáº¿n cÃ´ng du quá»‘c táº¿.', 3, N'BESTSELLER', N'Dáº¡ LÃ´ng Cá»«u DÃ y Dáº·n', N'Modern Cropped Tailored', N'Lá»¥a Cupro ThÃªu Chá»¯ KÃ½', N'Khuy Báº¥m Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(11, N'Ão MÄƒng TÃ´ Cashmere DÃ¡ng DÃ i Alpine', N'alpine-cashmere-trench-coat', N'Ão khoÃ¡c dáº¡ MÄƒng-tÃ´ dÃ¡ng dÃ i hai hÃ ng khuy kinh Ä‘iá»ƒn, Ä‘ai tháº¯t eo da bÃ² thuá»™c tÃ´n trá»n vÃ³c dÃ¡ng thanh thoÃ¡t.', 3, N'LIMITED', N'100% Cashmere ThÆ°á»£ng Háº£i', N'Long Trench Classic Cut', N'Lá»¥a Satin Hai Máº·t', N'Äai KhÃ³a Da BÃ² & Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(12, N'Ão KhoÃ¡c Dáº¡ LÃ´ng Cá»«u Hai Máº·t DÃ¡ng DÃ i', N'double-faced-wool-long-coat', N'Ão khoÃ¡c dáº¡ hai máº·t khÃ¢u tay khÃ´ng Ä‘Æ°á»ng may lá»™, tÃ´n vinh ká»¹ thuáº­t thá»§ cÃ´ng báº­c tháº§y cá»§a thá»£ may ChÃ¢u Ã‚u.', 3, N'EXCLUSIVE', N'Len LÃ´ng Cá»«u Hai Máº·t', N'Straight Flowing Fit', N'KhÃ¢u Tay Liá»n Váº£i', N'Äai Buá»™c Len Äá»“ng Cháº¥t', N'Atelier AURALIÃˆ'),
 
--- Danh mục 4: Túi Xách Da Cao Cấp
-(13, N'Túi Xách Da Bò Thuộc Nâu Di Sản', N'heritage-tan-leather-handbag', N'Túi xách da thuộc thảo mộc màu nâu di sản. Khóa xoay kim loại mạ vàng 18K khâu tay chỉ sáp tiêu chuẩn Atelier Ý.', 24000000.00, 4, N'BESTSELLER', N'Da Bò Thuộc Thảo Mộc Nappa', N'Structured Luxury Handbag', N'Da Cừu Siêu Mịn', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
-(14, N'Túi Tote Da Đà Điểu Họa Tiết Monogram', N'monogram-ostrich-leather-tote', N'Túi Tote da đà điểu tự nhiên khắc họa tiết Monogram độc quyền, ngăn chứa rộng rãi bọc da nhung êm ái.', 32500000.00, 4, N'LIMITED', N'Da Đà Điểu Nam Phi', N'Spacious Luxury Tote', N'Vải Nhung Đỏ Rượu Vang', N'Đinh Tán & Khóa Mạ Vàng', N'Atelier AURALIÈ Leathercraft'),
-(15, N'Túi Đeo Chéo Nắp Gập Mini Auralia', N'auralia-mini-flap-crossbody-bag', N'Túi đeo chéo nắp gập cỡ nhỏ thanh lịch với dây đeo kim loại phối da mềm, lý tưởng cho dạ tiệc nhẹ nhàng.', 18500000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Mịn Caviar', N'Compact Flap Crossbody', N'Lót Da Bò Nappa', N'Khóa Logo AURALIÈ Mạ Vàng', N'Atelier AURALIÈ'),
-(16, N'Ví Cầm Tay Dự Tiệc Vân Da Cá Sấu', N'crocodile-embossed-clutch', N'Ví cầm tay Clutch dập vân cá sấu bóng bẩy, phom dáng cứng cáp giữ trọn phong thái quyền lực trên thảm đỏ.', 21000000.00, 4, N'EXCLUSIVE', N'Da Bò Ý Dập Vân Cá Sấu', N'Rigid Evening Clutch', N'Da Cừu Đen Tuyền', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
+-- Danh má»¥c 4: TÃºi XÃ¡ch Da Cao Cáº¥p
+(13, N'TÃºi XÃ¡ch Da BÃ² Thuá»™c NÃ¢u Di Sáº£n', N'heritage-tan-leather-handbag', N'TÃºi xÃ¡ch da thuá»™c tháº£o má»™c mÃ u nÃ¢u di sáº£n. KhÃ³a xoay kim loáº¡i máº¡ vÃ ng 18K khÃ¢u tay chá»‰ sÃ¡p tiÃªu chuáº©n Atelier Ã.', 4, N'BESTSELLER', N'Da BÃ² Thuá»™c Tháº£o Má»™c Nappa', N'Structured Luxury Handbag', N'Da Cá»«u SiÃªu Má»‹n', N'KhÃ³a Máº¡ VÃ ng 18K Chá»‘ng Tráº§y', N'Cháº¿ TÃ¡c Thá»§ CÃ´ng TiÃªu Chuáº©n Ã'),
+(14, N'TÃºi Tote Da ÄÃ  Äiá»ƒu Há»a Tiáº¿t Monogram', N'monogram-ostrich-leather-tote', N'TÃºi Tote da Ä‘Ã  Ä‘iá»ƒu tá»± nhiÃªn kháº¯c há»a tiáº¿t Monogram Ä‘á»™c quyá»n, ngÄƒn chá»©a rá»™ng rÃ£i bá»c da nhung Ãªm Ã¡i.', 4, N'LIMITED', N'Da ÄÃ  Äiá»ƒu Nam Phi', N'Spacious Luxury Tote', N'Váº£i Nhung Äá» RÆ°á»£u Vang', N'Äinh TÃ¡n & KhÃ³a Máº¡ VÃ ng', N'Atelier AURALIÃˆ Leathercraft'),
+(15, N'TÃºi Äeo ChÃ©o Náº¯p Gáº­p Mini Auralia', N'auralia-mini-flap-crossbody-bag', N'TÃºi Ä‘eo chÃ©o náº¯p gáº­p cá»¡ nhá» thanh lá»‹ch vá»›i dÃ¢y Ä‘eo kim loáº¡i phá»‘i da má»m, lÃ½ tÆ°á»Ÿng cho dáº¡ tiá»‡c nháº¹ nhÃ ng.', 4, N'NEW ARRIVAL', N'Da BÃª Háº¡t Má»‹n Caviar', N'Compact Flap Crossbody', N'LÃ³t Da BÃ² Nappa', N'KhÃ³a Logo AURALIÃˆ Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(16, N'VÃ­ Cáº§m Tay Dá»± Tiá»‡c VÃ¢n Da CÃ¡ Sáº¥u', N'crocodile-embossed-clutch', N'VÃ­ cáº§m tay Clutch dáº­p vÃ¢n cÃ¡ sáº¥u bÃ³ng báº©y, phom dÃ¡ng cá»©ng cÃ¡p giá»¯ trá»n phong thÃ¡i quyá»n lá»±c trÃªn tháº£m Ä‘á».', 4, N'EXCLUSIVE', N'Da BÃ² Ã Dáº­p VÃ¢n CÃ¡ Sáº¥u', N'Rigid Evening Clutch', N'Da Cá»«u Äen Tuyá»n', N'KhÃ³a Báº¥m Nam ChÃ¢m áº¨n Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
 
--- Danh mục 5: Giày & Phụ Kiện
-(17, N'Giày Boots Da Bò Khóa Vàng 18K Hoàng Gia', N'royale-gold-buckle-boots', N'Boots da bò cao cổ mũi nhọn kiêu hãnh với điểm nhấn khóa kim loại mạ vàng 18K và đế cao su chống trượt.', 15800000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Mềm Mại', N'High Ankle Slim Fit', N'Lót Đệm Da Bò Êm Ái', N'Khóa Mạ Vàng 18K', N'Atelier AURALIÈ Shoes'),
-(18, N'Giày Lười Loafer Da Bê Ý Thủ Công', N'handcrafted-calfskin-loafers', N'Giày Loafer may thủ công từ da bê nguyên tấm màu đen bóng, cấu trúc đế may Goodyear Welted bền bỉ vĩnh cửu.', 11200000.00, 5, N'NEW ARRIVAL', N'Da Bê Ý Nhập Khẩu', N'European Classic Loafer', N'Lót Da Thuộc Khử Mùi', N'Chi Tiết Kim Loại Chống Rỉ', N'Atelier AURALIÈ'),
-(19, N'Nhẫn Cài Khăn Lụa Mạ Vàng 18K', N'18k-gold-plated-silk-scarf-ring', N'Nhẫn cài khăn lụa mạ vàng 18K đính đá quý tinh tế, món phụ kiện hoàn hảo nâng tầm trang phục dạ hội.', 5500000.00, 5, N'EXCLUSIVE', N'Đồng Thau Mạ Vàng 18K', N'Universal Ring Fit', N'Hộp Gỗ Bọc Da Lót Nhung', N'Đá CZ Nhân Tạo Cắt Giác', N'Atelier AURALIÈ Accessories'),
-(20, N'Giày Cao Gót Mũi Nhọn Da Bê Cổ Điển', N'classic-leather-stiletto-heels', N'Giày cao gót 9cm da thuộc bóng kiêu kỳ, thiết kế đế giày đỏ tạo điểm nhấn quyến rũ trong từng bước sải.', 13500000.00, 5, N'BESTSELLER', N'Da Bóng Patent Leather', N'9cm Stiletto Ergonomic Fit', N'Đệm Lót Bọt Khí Chống Mỏi', N'Gót Kim Loại Gia Cường', N'Atelier AURALIÈ'),
+-- Danh má»¥c 5: GiÃ y & Phá»¥ Kiá»‡n
+(17, N'GiÃ y Boots Da BÃ² KhÃ³a VÃ ng 18K HoÃ ng Gia', N'royale-gold-buckle-boots', N'Boots da bÃ² cao cá»• mÅ©i nhá»n kiÃªu hÃ£nh vá»›i Ä‘iá»ƒm nháº¥n khÃ³a kim loáº¡i máº¡ vÃ ng 18K vÃ  Ä‘áº¿ cao su chá»‘ng trÆ°á»£t.', 5, N'BESTSELLER', N'Da BÃ² Thuá»™c Má»m Máº¡i', N'High Ankle Slim Fit', N'LÃ³t Äá»‡m Da BÃ² ÃŠm Ãi', N'KhÃ³a Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ Shoes'),
+(18, N'GiÃ y LÆ°á»i Loafer Da BÃª Ã Thá»§ CÃ´ng', N'handcrafted-calfskin-loafers', N'GiÃ y Loafer may thá»§ cÃ´ng tá»« da bÃª nguyÃªn táº¥m mÃ u Ä‘en bÃ³ng, cáº¥u trÃºc Ä‘áº¿ may Goodyear Welted bá»n bá»‰ vÄ©nh cá»­u.', 5, N'NEW ARRIVAL', N'Da BÃª Ã Nháº­p Kháº©u', N'European Classic Loafer', N'LÃ³t Da Thuá»™c Khá»­ MÃ¹i', N'Chi Tiáº¿t Kim Loáº¡i Chá»‘ng Rá»‰', N'Atelier AURALIÃˆ'),
+(19, N'Nháº«n CÃ i KhÄƒn Lá»¥a Máº¡ VÃ ng 18K', N'18k-gold-plated-silk-scarf-ring', N'Nháº«n cÃ i khÄƒn lá»¥a máº¡ vÃ ng 18K Ä‘Ã­nh Ä‘Ã¡ quÃ½ tinh táº¿, mÃ³n phá»¥ kiá»‡n hoÃ n háº£o nÃ¢ng táº§m trang phá»¥c dáº¡ há»™i.', 5, N'EXCLUSIVE', N'Äá»“ng Thau Máº¡ VÃ ng 18K', N'Universal Ring Fit', N'Há»™p Gá»— Bá»c Da LÃ³t Nhung', N'ÄÃ¡ CZ NhÃ¢n Táº¡o Cáº¯t GiÃ¡c', N'Atelier AURALIÃˆ Accessories'),
+(20, N'GiÃ y Cao GÃ³t MÅ©i Nhá»n Da BÃª Cá»• Äiá»ƒn', N'classic-leather-stiletto-heels', N'GiÃ y cao gÃ³t 9cm da thuá»™c bÃ³ng kiÃªu ká»³, thiáº¿t káº¿ Ä‘áº¿ giÃ y Ä‘á» táº¡o Ä‘iá»ƒm nháº¥n quyáº¿n rÅ© trong tá»«ng bÆ°á»›c sáº£i.', 5, N'BESTSELLER', N'Da BÃ³ng Patent Leather', N'9cm Stiletto Ergonomic Fit', N'Äá»‡m LÃ³t Bá»t KhÃ­ Chá»‘ng Má»i', N'GÃ³t Kim Loáº¡i Gia CÆ°á»ng', N'Atelier AURALIÃˆ'),
 
--- Danh mục 1 bổ sung (IDs 21-26)
-(21, N'Áo Blazer Lụa Satin Trắng Ngà Ve Nhọn', N'ivory-satin-peak-lapel-blazer', N'Áo Blazer lụa satin màu ngà với thiết kế ve nhọn Peak-Lapel hoàng gia, mang lại vẻ thanh lịch và quyền quý tuyệt đối.', 15500000.00, 1, N'NEW ARRIVAL', N'Lụa Satin Cao Cấp & Cashmere', N'Structured Slim Fit', N'Lụa Cupro Mát Lạnh', N'Khuy Ngọc Trai Khắc Thủ Công', N'Atelier AURALIÈ Đồng Khởi'),
-(22, N'Bộ Suit Xanh Đêm Kẻ Sọc Mảnh', N'midnight-navy-pinstripe-suit', N'Bộ Suit kẻ sọc Pinstripe xanh navy cổ điển, may từ sợi lông cừu Merino Super 150s mềm mượt cho quý ông thành đạt.', 18200000.00, 1, N'EXCLUSIVE', N'100% Merino Super 150s Wool', N'Savile Row Tailored Fit', N'Lụa Habotai Chống Nhăn', N'Khuy Sừng Tự Nhiên', N'Atelier AURALIÈ Đồng Khởi'),
-(23, N'Áo Tuxedo Dạ Tiệc Nhung Đỏ Rượu Vang', N'burgundy-velvet-evening-tuxedo', N'Tuxedo nhung đỏ rượu vang Burgundy quý phái, phối ve sam cổ điển bọc lụa đen huyền thoại cho đêm dạ tiệc gala.', 21000000.00, 1, N'LIMITED', N'Nhung Lụa Ý & Satin Silk', N'Slim Evening Tuxedo Cut', N'Lụa Satin Đỏ Rượu', N'Khuy Bọc Nhung Thủ Công', N'Atelier AURALIÈ'),
-(24, N'Áo Blazer Hai Hàng Khuy Họa Tiết Răng Sói', N'double-breasted-houndstooth-blazer', N'Áo Blazer họa tiết nanh sói Houndstooth đen trắng kinh điển, thiết kế 6 khuy đôi tôn dáng chuẩn phom Châu Âu.', 16500000.00, 1, N'BESTSELLER', N'Len Cashmere & Wool Blend', N'European Double-Breasted', N'Lụa Cupro Thêu Họa Tiết', N'Khuy Kim Loại Mạ Vàng Cổ', N'Atelier AURALIÈ'),
-(25, N'Bộ Suit Len Nguyên Chất Xám Than', N'charcoal-grey-virgin-wool-suit', N'Bộ Suit màu xám than lịch lãm dệt từ 100% Virgin Wool nhập khẩu vùng Biella nước Ý, chống nhăn và thoáng khí tối ưu.', 17800000.00, 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Modern Regular Tailored', N'Lụa Bemberg Thoáng Khí', N'Khuy Gỗ Mun Đánh Bóng Tay', N'Atelier AURALIÈ'),
-(26, N'Áo Tuxedo Lụa Gấm Ngọc Lục Bảo', N'emerald-silk-jacquard-tuxedo', N'Áo Tuxedo gấm lụa Jacquard màu ngọc lục bảo dệt nổi hoa văn hoàng gia, khẳng định đẳng cấp xa xỉ tại các sự kiện thượng lưu.', 23500000.00, 1, N'EXCLUSIVE', N'Lụa Tơ Tằm Jacquard Ý', N'Tailored Black Tie Cut', N'Lụa Tơ Tằm Tự Nhiên', N'Khuy Bọc Gấm Mạ Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
+-- Danh má»¥c 1 bá»• sung (IDs 21-26)
+(21, N'Ão Blazer Lá»¥a Satin Tráº¯ng NgÃ  Ve Nhá»n', N'ivory-satin-peak-lapel-blazer', N'Ão Blazer lá»¥a satin mÃ u ngÃ  vá»›i thiáº¿t káº¿ ve nhá»n Peak-Lapel hoÃ ng gia, mang láº¡i váº» thanh lá»‹ch vÃ  quyá»n quÃ½ tuyá»‡t Ä‘á»‘i.', 1, N'NEW ARRIVAL', N'Lá»¥a Satin Cao Cáº¥p & Cashmere', N'Structured Slim Fit', N'Lá»¥a Cupro MÃ¡t Láº¡nh', N'Khuy Ngá»c Trai Kháº¯c Thá»§ CÃ´ng', N'Atelier AURALIÃˆ Äá»“ng Khá»Ÿi'),
+(22, N'Bá»™ Suit Xanh ÄÃªm Káº» Sá»c Máº£nh', N'midnight-navy-pinstripe-suit', N'Bá»™ Suit káº» sá»c Pinstripe xanh navy cá»• Ä‘iá»ƒn, may tá»« sá»£i lÃ´ng cá»«u Merino Super 150s má»m mÆ°á»£t cho quÃ½ Ã´ng thÃ nh Ä‘áº¡t.', 1, N'EXCLUSIVE', N'100% Merino Super 150s Wool', N'Savile Row Tailored Fit', N'Lá»¥a Habotai Chá»‘ng NhÄƒn', N'Khuy Sá»«ng Tá»± NhiÃªn', N'Atelier AURALIÃˆ Äá»“ng Khá»Ÿi'),
+(23, N'Ão Tuxedo Dáº¡ Tiá»‡c Nhung Äá» RÆ°á»£u Vang', N'burgundy-velvet-evening-tuxedo', N'Tuxedo nhung Ä‘á» rÆ°á»£u vang Burgundy quÃ½ phÃ¡i, phá»‘i ve sam cá»• Ä‘iá»ƒn bá»c lá»¥a Ä‘en huyá»n thoáº¡i cho Ä‘Ãªm dáº¡ tiá»‡c gala.', 1, N'LIMITED', N'Nhung Lá»¥a Ã & Satin Silk', N'Slim Evening Tuxedo Cut', N'Lá»¥a Satin Äá» RÆ°á»£u', N'Khuy Bá»c Nhung Thá»§ CÃ´ng', N'Atelier AURALIÃˆ'),
+(24, N'Ão Blazer Hai HÃ ng Khuy Há»a Tiáº¿t RÄƒng SÃ³i', N'double-breasted-houndstooth-blazer', N'Ão Blazer há»a tiáº¿t nanh sÃ³i Houndstooth Ä‘en tráº¯ng kinh Ä‘iá»ƒn, thiáº¿t káº¿ 6 khuy Ä‘Ã´i tÃ´n dÃ¡ng chuáº©n phom ChÃ¢u Ã‚u.', 1, N'BESTSELLER', N'Len Cashmere & Wool Blend', N'European Double-Breasted', N'Lá»¥a Cupro ThÃªu Há»a Tiáº¿t', N'Khuy Kim Loáº¡i Máº¡ VÃ ng Cá»•', N'Atelier AURALIÃˆ'),
+(25, N'Bá»™ Suit Len NguyÃªn Cháº¥t XÃ¡m Than', N'charcoal-grey-virgin-wool-suit', N'Bá»™ Suit mÃ u xÃ¡m than lá»‹ch lÃ£m dá»‡t tá»« 100% Virgin Wool nháº­p kháº©u vÃ¹ng Biella nÆ°á»›c Ã, chá»‘ng nhÄƒn vÃ  thoÃ¡ng khÃ­ tá»‘i Æ°u.', 1, N'NEW ARRIVAL', N'100% Italian Virgin Wool', N'Modern Regular Tailored', N'Lá»¥a Bemberg ThoÃ¡ng KhÃ­', N'Khuy Gá»— Mun ÄÃ¡nh BÃ³ng Tay', N'Atelier AURALIÃˆ'),
+(26, N'Ão Tuxedo Lá»¥a Gáº¥m Ngá»c Lá»¥c Báº£o', N'emerald-silk-jacquard-tuxedo', N'Ão Tuxedo gáº¥m lá»¥a Jacquard mÃ u ngá»c lá»¥c báº£o dá»‡t ná»•i hoa vÄƒn hoÃ ng gia, kháº³ng Ä‘á»‹nh Ä‘áº³ng cáº¥p xa xá»‰ táº¡i cÃ¡c sá»± kiá»‡n thÆ°á»£ng lÆ°u.', 1, N'EXCLUSIVE', N'Lá»¥a TÆ¡ Táº±m Jacquard Ã', N'Tailored Black Tie Cut', N'Lá»¥a TÆ¡ Táº±m Tá»± NhiÃªn', N'Khuy Bá»c Gáº¥m Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ Haute Couture'),
 
--- Danh mục 2 bổ sung (IDs 27-32)
-(27, N'Đầm Đuôi Cá Lụa Đỏ Son Hoàng Gia', N'royal-scarlet-silk-mermaid-gown', N'Đầm dạ hội đuôi cá màu đỏ Scarlet lộng lẫy bằng lụa Satin Duchesse, tà váy xòe tự nhiên tôn trọn đường cong quyến rũ.', 26800000.00, 2, N'LIMITED', N'100% Satin Duchesse Silk', N'Mermaid Silhouette', N'Lụa Tơ Tằm Habotai', N'Khóa Kéo Ẩn YKK Mạ Vàng', N'Atelier AURALIÈ Haute Couture'),
-(28, N'Đầm Dập Ly Đính Pha Lê Màu Champagne', N'champagne-crystal-plisse-dress', N'Đầm dạ tiệc màu Champagne dập ly Plissé đính kết pha lê Swarovski thủ công quanh cổ áo và eo, tỏa sáng kiêu sa.', 22500000.00, 2, N'BESTSELLER', N'Lụa Chiffon Dập Ly & Pha Lê Swarovski', N'Flowing Empire Waist', N'Lụa Dệt Tay Thoáng Mát', N'Khóa Cài Pha Lê Swarovski', N'Atelier AURALIÈ'),
-(29, N'Đầm Lệch Vai Lụa Crepe Đen Huyền Bí', N'noir-one-shoulder-crepe-gown', N'Đầm dạ hội lệch vai màu đen tuyền Noir may từ lụa Crepe cao cấp của Pháp, điểm nhấn xẻ tà cao kiêu kỳ và bí ẩn.', 19800000.00, 2, N'NEW ARRIVAL', N'Lụa Silk Crepe de Chine Pháp', N'One-Shoulder High Slit Cut', N'Lụa Lót Siêu Mịn', N'Khuy Bấm Kim Loại Mạ Vàng', N'Atelier AURALIÈ'),
-(30, N'Đầm Trễ Vai Dạ Hội Xanh Sapphire', N'sapphire-blue-off-shoulder-gown', N'Đầm dạ tiệc trễ vai xanh ngọc Sapphire lộng lẫy, chất liệu lụa Mikado dày dặn đứng phom tạo vẻ uy quyền quý phái.', 24000000.00, 2, N'EXCLUSIVE', N'Lụa Mikado Tơ Tằm Thượng Hạng', N'Off-Shoulder Ballgown Silhouette', N'Lớp Lót Lụa Đôi', N'Khóa Giọt Nước Vàng 18K', N'Atelier AURALIÈ Haute Couture'),
-(31, N'Đầm Lụa Hở Lưng Trắng Ngọc Trai', N'pearl-white-backless-silk-dress', N'Đầm lụa trắng ngọc trai hở lưng chữ V quyến rũ, thiết kế tối giản thanh lịch vượt thời gian cho những buổi tiệc tối sang trọng.', 21200000.00, 2, N'BESTSELLER', N'100% Mulberry Silk (Lụa Dâu Tằm)', N'Bias Cut Flowing Fit', N'Lụa Tơ Tằm Bảo Lộc', N'Dây Xích Vàng Đeo Lưng 18K', N'Atelier AURALIÈ'),
-(32, N'Đầm Xếp Ly Ánh Kim Vàng Hồng', N'rose-gold-metallic-pleated-gown', N'Đầm dạ hội ánh kim vàng hồng Rose Gold dập ly toàn thân lấp lánh dưới ánh đèn vũ hội, tôn vinh thần thái nữ vương.', 27500000.00, 2, N'LIMITED', N'Lụa Metallic Pleated Cao Cấp', N'A-Line Floor-Length Fit', N'Lụa Satin Mềm Mại', N'Thắt Lưng Kim Loại Mạ Vàng Hồng', N'Atelier AURALIÈ Haute Couture'),
+-- Danh má»¥c 2 bá»• sung (IDs 27-32)
+(27, N'Äáº§m ÄuÃ´i CÃ¡ Lá»¥a Äá» Son HoÃ ng Gia', N'royal-scarlet-silk-mermaid-gown', N'Äáº§m dáº¡ há»™i Ä‘uÃ´i cÃ¡ mÃ u Ä‘á» Scarlet lá»™ng láº«y báº±ng lá»¥a Satin Duchesse, tÃ  vÃ¡y xÃ²e tá»± nhiÃªn tÃ´n trá»n Ä‘Æ°á»ng cong quyáº¿n rÅ©.', 2, N'LIMITED', N'100% Satin Duchesse Silk', N'Mermaid Silhouette', N'Lá»¥a TÆ¡ Táº±m Habotai', N'KhÃ³a KÃ©o áº¨n YKK Máº¡ VÃ ng', N'Atelier AURALIÃˆ Haute Couture'),
+(28, N'Äáº§m Dáº­p Ly ÄÃ­nh Pha LÃª MÃ u Champagne', N'champagne-crystal-plisse-dress', N'Äáº§m dáº¡ tiá»‡c mÃ u Champagne dáº­p ly PlissÃ© Ä‘Ã­nh káº¿t pha lÃª Swarovski thá»§ cÃ´ng quanh cá»• Ã¡o vÃ  eo, tá»a sÃ¡ng kiÃªu sa.', 2, N'BESTSELLER', N'Lá»¥a Chiffon Dáº­p Ly & Pha LÃª Swarovski', N'Flowing Empire Waist', N'Lá»¥a Dá»‡t Tay ThoÃ¡ng MÃ¡t', N'KhÃ³a CÃ i Pha LÃª Swarovski', N'Atelier AURALIÃˆ'),
+(29, N'Äáº§m Lá»‡ch Vai Lá»¥a Crepe Äen Huyá»n BÃ­', N'noir-one-shoulder-crepe-gown', N'Äáº§m dáº¡ há»™i lá»‡ch vai mÃ u Ä‘en tuyá»n Noir may tá»« lá»¥a Crepe cao cáº¥p cá»§a PhÃ¡p, Ä‘iá»ƒm nháº¥n xáº» tÃ  cao kiÃªu ká»³ vÃ  bÃ­ áº©n.', 2, N'NEW ARRIVAL', N'Lá»¥a Silk Crepe de Chine PhÃ¡p', N'One-Shoulder High Slit Cut', N'Lá»¥a LÃ³t SiÃªu Má»‹n', N'Khuy Báº¥m Kim Loáº¡i Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(30, N'Äáº§m Trá»… Vai Dáº¡ Há»™i Xanh Sapphire', N'sapphire-blue-off-shoulder-gown', N'Äáº§m dáº¡ tiá»‡c trá»… vai xanh ngá»c Sapphire lá»™ng láº«y, cháº¥t liá»‡u lá»¥a Mikado dÃ y dáº·n Ä‘á»©ng phom táº¡o váº» uy quyá»n quÃ½ phÃ¡i.', 2, N'EXCLUSIVE', N'Lá»¥a Mikado TÆ¡ Táº±m ThÆ°á»£ng Háº¡ng', N'Off-Shoulder Ballgown Silhouette', N'Lá»›p LÃ³t Lá»¥a ÄÃ´i', N'KhÃ³a Giá»t NÆ°á»›c VÃ ng 18K', N'Atelier AURALIÃˆ Haute Couture'),
+(31, N'Äáº§m Lá»¥a Há»Ÿ LÆ°ng Tráº¯ng Ngá»c Trai', N'pearl-white-backless-silk-dress', N'Äáº§m lá»¥a tráº¯ng ngá»c trai há»Ÿ lÆ°ng chá»¯ V quyáº¿n rÅ©, thiáº¿t káº¿ tá»‘i giáº£n thanh lá»‹ch vÆ°á»£t thá»i gian cho nhá»¯ng buá»•i tiá»‡c tá»‘i sang trá»ng.', 2, N'BESTSELLER', N'100% Mulberry Silk (Lá»¥a DÃ¢u Táº±m)', N'Bias Cut Flowing Fit', N'Lá»¥a TÆ¡ Táº±m Báº£o Lá»™c', N'DÃ¢y XÃ­ch VÃ ng Äeo LÆ°ng 18K', N'Atelier AURALIÃˆ'),
+(32, N'Äáº§m Xáº¿p Ly Ãnh Kim VÃ ng Há»“ng', N'rose-gold-metallic-pleated-gown', N'Äáº§m dáº¡ há»™i Ã¡nh kim vÃ ng há»“ng Rose Gold dáº­p ly toÃ n thÃ¢n láº¥p lÃ¡nh dÆ°á»›i Ã¡nh Ä‘Ã¨n vÅ© há»™i, tÃ´n vinh tháº§n thÃ¡i ná»¯ vÆ°Æ¡ng.', 2, N'LIMITED', N'Lá»¥a Metallic Pleated Cao Cáº¥p', N'A-Line Floor-Length Fit', N'Lá»¥a Satin Má»m Máº¡i', N'Tháº¯t LÆ°ng Kim Loáº¡i Máº¡ VÃ ng Há»“ng', N'Atelier AURALIÃˆ Haute Couture'),
 
--- Danh mục 3 bổ sung (IDs 33-38)
-(33, N'Áo Khoác Dạ Đai Eo Màu Nâu Camel', N'camel-belted-wool-wrap-coat', N'Áo khoác dạ thắt đai màu nâu Camel kinh điển, dệt từ len lông cừu nguyên chất giữ ấm hoàn hảo với phom dáng mềm mại quý phái.', 23500000.00, 3, N'BESTSELLER', N'100% Pure Virgin Wool', N'Wrap Coat with Tie Belt', N'Lụa Cupro Cao Cấp', N'Khuy Ẩn & Đai Len Cùng Màu', N'Atelier AURALIÈ Winter Craft'),
-(34, N'Áo Choàng Len Cashmere Cổ Lọ Màu Yến Mạch', N'oatmeal-cashmere-turtleneck-poncho', N'Áo choàng Poncho cổ lọ màu yến mạch Oatmeal đan từ 100% Cashmere Mông Cổ siêu nhẹ, tạo nét phóng khoáng đầy thượng lưu.', 16800000.00, 3, N'NEW ARRIVAL', N'100% Mongolian Cashmere', N'Relaxed Flowing Poncho Fit', N'Không Lớp Lót (Dệt Liền Khối)', N'Viền Da Bò Khâu Tay', N'Atelier AURALIÈ'),
-(35, N'Áo Khoác Da Lót Lông Cừu Đen Biker', N'black-shearling-leather-biker-jacket', N'Áo khoác da cừu lót lông Shearling cao cấp màu đen bóng, thiết kế Biker cá tính giữ ấm tuyệt đối trong mùa băng giá.', 29000000.00, 3, N'EXCLUSIVE', N'Da Cừu Nappa & Lông Cừu Tự Nhiên', N'Structured Biker Fit', N'Lông Cừu Shearling 100%', N'Khóa Kéo Kim Loại Răng Đồng Mạ Bạc', N'Atelier AURALIÈ Leathercraft'),
-(36, N'Áo Măng Tô Dạ Họa Tiết Răng Sói', N'houndstooth-wool-trench-coat', N'Áo măng tô dạ họa tiết nanh sói Houndstooth dáng dài hai hàng khuy, ve áo bản to sang trọng chuẩn phong cách quý tộc Anh Quốc.', 25500000.00, 3, N'NEW ARRIVAL', N'Len Lông Cừu Dày Dặn Scotland', N'Long Double-Breasted Trench', N'Lụa Satin Chống Thấm Nhẹ', N'Khuy Sừng Đen Khắc Chìm Logo', N'Atelier AURALIÈ'),
-(37, N'Áo Khoác Phao Lông Vũ Chần Bông Đơn Sắc', N'monochrome-quilted-down-parka', N'Áo phao lông vũ ngỗng trắng dáng dài phong cách Monochrome siêu nhẹ, chống gió và chống nước tối ưu cho các chuyến du lịch tuyết.', 19500000.00, 3, N'BESTSELLER', N'Vải Kỹ Thuật Chống Thấm & 90% Lông Vũ Ngỗng', N'Slim Longline Puffer Fit', N'Lớp Chống Tĩnh Điện Cao Cấp', N'Khóa Kéo Chống Nước YKK Aquaguard', N'Atelier AURALIÈ Performance'),
-(38, N'Áo Khoác Dạ Ngắn Hai Hàng Khuy Trắng Ngà', N'ivory-double-breasted-peacoat', N'Áo khoác Peacoat dạ ngắn màu ngà Ivory hai hàng khuy mạ vàng, mang lại vẻ trẻ trung, năng động nhưng không kém phần đẳng cấp.', 17500000.00, 3, N'LIMITED', N'Len Lông Cừu Merinos & Silk', N'Tailored Short Peacoat', N'Lụa Cupro Thêu Logo', N'Khuy Kim Loại Mạ Vàng 18K', N'Atelier AURALIÈ'),
+-- Danh má»¥c 3 bá»• sung (IDs 33-38)
+(33, N'Ão KhoÃ¡c Dáº¡ Äai Eo MÃ u NÃ¢u Camel', N'camel-belted-wool-wrap-coat', N'Ão khoÃ¡c dáº¡ tháº¯t Ä‘ai mÃ u nÃ¢u Camel kinh Ä‘iá»ƒn, dá»‡t tá»« len lÃ´ng cá»«u nguyÃªn cháº¥t giá»¯ áº¥m hoÃ n háº£o vá»›i phom dÃ¡ng má»m máº¡i quÃ½ phÃ¡i.', 3, N'BESTSELLER', N'100% Pure Virgin Wool', N'Wrap Coat with Tie Belt', N'Lá»¥a Cupro Cao Cáº¥p', N'Khuy áº¨n & Äai Len CÃ¹ng MÃ u', N'Atelier AURALIÃˆ Winter Craft'),
+(34, N'Ão ChoÃ ng Len Cashmere Cá»• Lá» MÃ u Yáº¿n Máº¡ch', N'oatmeal-cashmere-turtleneck-poncho', N'Ão choÃ ng Poncho cá»• lá» mÃ u yáº¿n máº¡ch Oatmeal Ä‘an tá»« 100% Cashmere MÃ´ng Cá»• siÃªu nháº¹, táº¡o nÃ©t phÃ³ng khoÃ¡ng Ä‘áº§y thÆ°á»£ng lÆ°u.', 3, N'NEW ARRIVAL', N'100% Mongolian Cashmere', N'Relaxed Flowing Poncho Fit', N'KhÃ´ng Lá»›p LÃ³t (Dá»‡t Liá»n Khá»‘i)', N'Viá»n Da BÃ² KhÃ¢u Tay', N'Atelier AURALIÃˆ'),
+(35, N'Ão KhoÃ¡c Da LÃ³t LÃ´ng Cá»«u Äen Biker', N'black-shearling-leather-biker-jacket', N'Ão khoÃ¡c da cá»«u lÃ³t lÃ´ng Shearling cao cáº¥p mÃ u Ä‘en bÃ³ng, thiáº¿t káº¿ Biker cÃ¡ tÃ­nh giá»¯ áº¥m tuyá»‡t Ä‘á»‘i trong mÃ¹a bÄƒng giÃ¡.', 3, N'EXCLUSIVE', N'Da Cá»«u Nappa & LÃ´ng Cá»«u Tá»± NhiÃªn', N'Structured Biker Fit', N'LÃ´ng Cá»«u Shearling 100%', N'KhÃ³a KÃ©o Kim Loáº¡i RÄƒng Äá»“ng Máº¡ Báº¡c', N'Atelier AURALIÃˆ Leathercraft'),
+(36, N'Ão MÄƒng TÃ´ Dáº¡ Há»a Tiáº¿t RÄƒng SÃ³i', N'houndstooth-wool-trench-coat', N'Ão mÄƒng tÃ´ dáº¡ há»a tiáº¿t nanh sÃ³i Houndstooth dÃ¡ng dÃ i hai hÃ ng khuy, ve Ã¡o báº£n to sang trá»ng chuáº©n phong cÃ¡ch quÃ½ tá»™c Anh Quá»‘c.', 3, N'NEW ARRIVAL', N'Len LÃ´ng Cá»«u DÃ y Dáº·n Scotland', N'Long Double-Breasted Trench', N'Lá»¥a Satin Chá»‘ng Tháº¥m Nháº¹', N'Khuy Sá»«ng Äen Kháº¯c ChÃ¬m Logo', N'Atelier AURALIÃˆ'),
+(37, N'Ão KhoÃ¡c Phao LÃ´ng VÅ© Cháº§n BÃ´ng ÄÆ¡n Sáº¯c', N'monochrome-quilted-down-parka', N'Ão phao lÃ´ng vÅ© ngá»—ng tráº¯ng dÃ¡ng dÃ i phong cÃ¡ch Monochrome siÃªu nháº¹, chá»‘ng giÃ³ vÃ  chá»‘ng nÆ°á»›c tá»‘i Æ°u cho cÃ¡c chuyáº¿n du lá»‹ch tuyáº¿t.', 3, N'BESTSELLER', N'Váº£i Ká»¹ Thuáº­t Chá»‘ng Tháº¥m & 90% LÃ´ng VÅ© Ngá»—ng', N'Slim Longline Puffer Fit', N'Lá»›p Chá»‘ng TÄ©nh Äiá»‡n Cao Cáº¥p', N'KhÃ³a KÃ©o Chá»‘ng NÆ°á»›c YKK Aquaguard', N'Atelier AURALIÃˆ Performance'),
+(38, N'Ão KhoÃ¡c Dáº¡ Ngáº¯n Hai HÃ ng Khuy Tráº¯ng NgÃ ', N'ivory-double-breasted-peacoat', N'Ão khoÃ¡c Peacoat dáº¡ ngáº¯n mÃ u ngÃ  Ivory hai hÃ ng khuy máº¡ vÃ ng, mang láº¡i váº» tráº» trung, nÄƒng Ä‘á»™ng nhÆ°ng khÃ´ng kÃ©m pháº§n Ä‘áº³ng cáº¥p.', 3, N'LIMITED', N'Len LÃ´ng Cá»«u Merinos & Silk', N'Tailored Short Peacoat', N'Lá»¥a Cupro ThÃªu Logo', N'Khuy Kim Loáº¡i Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ'),
 
--- Danh mục 4 bổ sung (IDs 39-44)
-(39, N'Túi Xách Kelly Vân Cá Sấu Đỏ Rượu Vang', N'burgundy-croc-effect-kelly-bag', N'Túi xách phom dáng Kelly màu đỏ rượu vang dập vân cá sấu bóng mờ, quai xách tay cứng cáp cùng khóa xoay kim loại mạ vàng 18K.', 28500000.00, 4, N'LIMITED', N'Da Bò Ý Dập Vân Cá Sấu Nappa', N'Structured Kelly Silhouette', N'Da Dê Mềm Mại', N'Khóa Mạ Vàng 18K Chống Trầy', N'Chế Tác Thủ Công Tiêu Chuẩn Ý'),
-(40, N'Túi Nắp Gập Da Cừu Chần Bông Đen Tuyền', N'noir-quilted-lambskin-flap-bag', N'Túi đeo chéo nắp gập chần bông quả trám da cừu non Lambskin siêu mềm, dây xích luồn da kim loại vàng sang trọng vượt thời gian.', 26000000.00, 4, N'BESTSELLER', N'100% Da Cừu Non Lambskin', N'Medium Flap Crossbody', N'Da Đỏ Burgundy Sang Trọng', N'Khóa Logo AURALIÈ Xoay Vàng', N'Atelier AURALIÈ Leathercraft'),
-(41, N'Túi Tote Da Bê Hạt Mịn Màu Xám Nâu', N'taupe-grained-calfskin-tote', N'Túi Tote da bê hạt màu xám Taupe thanh lịch, ngăn chứa rộng đựng vừa laptop 14 inch, hoàn hảo cho quý cô công sở bận rộn.', 23000000.00, 4, N'NEW ARRIVAL', N'Da Bê Hạt Grained Calfskin', N'Everyday Spacious Tote', N'Vải Microfiber Da Lộn Êm Ái', N'Đinh Tán Đáy Túi Bảo Vệ Da', N'Atelier AURALIÈ'),
-(42, N'Ví Dự Tiệc Nhung Ngọc Lục Bảo Đính Đá', N'emerald-velvet-evening-minaudiere', N'Ví dạ tiệc Minaudière hình hộp bọc nhung ngọc lục bảo viền kim loại mạ vàng đính đá, phụ kiện thảm đỏ hoàn mỹ cho quý bà.', 19500000.00, 4, N'EXCLUSIVE', N'Nhung Lụa Pháp & Khung Đồng Thau', N'Rigid Box Evening Clutch', N'Da Nappa Mạ Ánh Kim', N'Khóa Bấm Đính Đá Quý Tự Nhiên', N'Atelier AURALIÈ'),
-(43, N'Túi Đeo Vai Dáng Yên Ngựa Da Nâu Caramel', N'caramel-saddle-leather-shoulder-bag', N'Túi đeo vai phom yên ngựa Saddle màu nâu Caramel cổ điển, đường chỉ viền khâu tay thủ công bằng sáp ong bền bỉ trọn đời.', 21500000.00, 4, N'NEW ARRIVAL', N'Da Bò Thuộc Thảo Mộc Box Calf', N'Curved Saddle Shoulder Bag', N'Lót Da Cừu Tự Nhiên', N'Khóa Móng Ngựa Mạ Vàng Cổ', N'Atelier AURALIÈ'),
-(44, N'Túi Kẹp Nách Vân Thằn Lằn Trắng Ngà', N'ivory-lizard-embossed-baguette', N'Túi kẹp nách Baguette da dập vân kỳ đà màu trắng ngà Ivory tinh tế, phong cách Y2K thời thượng kết hợp nét cổ điển Haute Couture.', 20000000.00, 4, N'BESTSELLER', N'Da Bò Ý Dập Vân Thằn Lằn (Lizard)', N'Slim Shoulder Baguette', N'Da Lộn Mềm Mại', N'Khóa Bấm Nam Châm Ẩn Mạ Vàng', N'Atelier AURALIÈ'),
+-- Danh má»¥c 4 bá»• sung (IDs 39-44)
+(39, N'TÃºi XÃ¡ch Kelly VÃ¢n CÃ¡ Sáº¥u Äá» RÆ°á»£u Vang', N'burgundy-croc-effect-kelly-bag', N'TÃºi xÃ¡ch phom dÃ¡ng Kelly mÃ u Ä‘á» rÆ°á»£u vang dáº­p vÃ¢n cÃ¡ sáº¥u bÃ³ng má», quai xÃ¡ch tay cá»©ng cÃ¡p cÃ¹ng khÃ³a xoay kim loáº¡i máº¡ vÃ ng 18K.', 4, N'LIMITED', N'Da BÃ² Ã Dáº­p VÃ¢n CÃ¡ Sáº¥u Nappa', N'Structured Kelly Silhouette', N'Da DÃª Má»m Máº¡i', N'KhÃ³a Máº¡ VÃ ng 18K Chá»‘ng Tráº§y', N'Cháº¿ TÃ¡c Thá»§ CÃ´ng TiÃªu Chuáº©n Ã'),
+(40, N'TÃºi Náº¯p Gáº­p Da Cá»«u Cháº§n BÃ´ng Äen Tuyá»n', N'noir-quilted-lambskin-flap-bag', N'TÃºi Ä‘eo chÃ©o náº¯p gáº­p cháº§n bÃ´ng quáº£ trÃ¡m da cá»«u non Lambskin siÃªu má»m, dÃ¢y xÃ­ch luá»“n da kim loáº¡i vÃ ng sang trá»ng vÆ°á»£t thá»i gian.', 4, N'BESTSELLER', N'100% Da Cá»«u Non Lambskin', N'Medium Flap Crossbody', N'Da Äá» Burgundy Sang Trá»ng', N'KhÃ³a Logo AURALIÃˆ Xoay VÃ ng', N'Atelier AURALIÃˆ Leathercraft'),
+(41, N'TÃºi Tote Da BÃª Háº¡t Má»‹n MÃ u XÃ¡m NÃ¢u', N'taupe-grained-calfskin-tote', N'TÃºi Tote da bÃª háº¡t mÃ u xÃ¡m Taupe thanh lá»‹ch, ngÄƒn chá»©a rá»™ng Ä‘á»±ng vá»«a laptop 14 inch, hoÃ n háº£o cho quÃ½ cÃ´ cÃ´ng sá»Ÿ báº­n rá»™n.', 4, N'NEW ARRIVAL', N'Da BÃª Háº¡t Grained Calfskin', N'Everyday Spacious Tote', N'Váº£i Microfiber Da Lá»™n ÃŠm Ãi', N'Äinh TÃ¡n ÄÃ¡y TÃºi Báº£o Vá»‡ Da', N'Atelier AURALIÃˆ'),
+(42, N'VÃ­ Dá»± Tiá»‡c Nhung Ngá»c Lá»¥c Báº£o ÄÃ­nh ÄÃ¡', N'emerald-velvet-evening-minaudiere', N'VÃ­ dáº¡ tiá»‡c MinaudiÃ¨re hÃ¬nh há»™p bá»c nhung ngá»c lá»¥c báº£o viá»n kim loáº¡i máº¡ vÃ ng Ä‘Ã­nh Ä‘Ã¡, phá»¥ kiá»‡n tháº£m Ä‘á» hoÃ n má»¹ cho quÃ½ bÃ .', 4, N'EXCLUSIVE', N'Nhung Lá»¥a PhÃ¡p & Khung Äá»“ng Thau', N'Rigid Box Evening Clutch', N'Da Nappa Máº¡ Ãnh Kim', N'KhÃ³a Báº¥m ÄÃ­nh ÄÃ¡ QuÃ½ Tá»± NhiÃªn', N'Atelier AURALIÃˆ'),
+(43, N'TÃºi Äeo Vai DÃ¡ng YÃªn Ngá»±a Da NÃ¢u Caramel', N'caramel-saddle-leather-shoulder-bag', N'TÃºi Ä‘eo vai phom yÃªn ngá»±a Saddle mÃ u nÃ¢u Caramel cá»• Ä‘iá»ƒn, Ä‘Æ°á»ng chá»‰ viá»n khÃ¢u tay thá»§ cÃ´ng báº±ng sÃ¡p ong bá»n bá»‰ trá»n Ä‘á»i.', 4, N'NEW ARRIVAL', N'Da BÃ² Thuá»™c Tháº£o Má»™c Box Calf', N'Curved Saddle Shoulder Bag', N'LÃ³t Da Cá»«u Tá»± NhiÃªn', N'KhÃ³a MÃ³ng Ngá»±a Máº¡ VÃ ng Cá»•', N'Atelier AURALIÃˆ'),
+(44, N'TÃºi Káº¹p NÃ¡ch VÃ¢n Tháº±n Láº±n Tráº¯ng NgÃ ', N'ivory-lizard-embossed-baguette', N'TÃºi káº¹p nÃ¡ch Baguette da dáº­p vÃ¢n ká»³ Ä‘Ã  mÃ u tráº¯ng ngÃ  Ivory tinh táº¿, phong cÃ¡ch Y2K thá»i thÆ°á»£ng káº¿t há»£p nÃ©t cá»• Ä‘iá»ƒn Haute Couture.', 4, N'BESTSELLER', N'Da BÃ² Ã Dáº­p VÃ¢n Tháº±n Láº±n (Lizard)', N'Slim Shoulder Baguette', N'Da Lá»™n Má»m Máº¡i', N'KhÃ³a Báº¥m Nam ChÃ¢m áº¨n Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
 
--- Danh mục 5 bổ sung (IDs 45-50)
-(45, N'Giày Cao Gót Lụa Satin Đính Pha Lê', N'crystal-embellished-satin-pumps', N'Giày cao gót 8cm lụa satin đính cài bông hoa pha lê lấp lánh ở mũi giày, kiệt tác giày cưới và dạ tiệc hoàng gia.', 16500000.00, 5, N'LIMITED', N'Lụa Satin Láng Mịn & Pha Lê', N'8cm Pointed-Toe Ergonomic Fit', N'Da Dê Lót Đệm Chống Đau Chân', N'Cài Hoa Pha Lê Swarovski Mạ Bạc', N'Atelier AURALIÈ Shoes'),
-(46, N'Giày Chelsea Boots Da Bê Nâu Cognac', N'cognac-chelsea-boots-calfskin', N'Giày bốt Chelsea da bê màu nâu Cognac may thủ công, thun co giãn hai bên tiện lợi cùng đế cao su đúc nguyên khối chống trượt.', 14800000.00, 5, N'BESTSELLER', N'Da Bê Ý Nguyên Tấm Aniline', N'Ankle Chelsea Classic Fit', N'Da Thuộc Thoáng Khí Khử Mùi', N'Chun Co Giãn Cao Cấp Chống Dão', N'Atelier AURALIÈ'),
-(47, N'Khăn Choàng Lụa Tơ Tằm Monogram Vàng 24K', N'24k-gold-monogram-silk-scarf', N'Khăn choàng lụa tơ tằm dệt tay 90x90cm in họa tiết Monogram dát ánh kim vàng 24K, viền khăn cuộn mép thủ công tinh tế.', 6800000.00, 5, N'NEW ARRIVAL', N'100% Lụa Tơ Tằm Tự Nhiên Twill', N'Kích Thước Vuông 90cm x 90cm', N'Viền Cuộn Tay Hand-Rolled', N'Hộp Quà Gỗ Sơn Mài Thượng Hạng', N'Atelier AURALIÈ Accessories'),
-(48, N'Giày Boots Da Lộn Cổ Cao Đen Tuyền', N'black-suede-knee-high-boots', N'Giày bốt da lộn cổ cao dưới đầu gối màu đen tuyền, gót trụ 7cm vững chãi tôn đôi chân thon dài quyến rũ trong mùa lễ hội.', 18500000.00, 5, N'EXCLUSIVE', N'Da Lộn Suede Ý Cao Cấp', N'Knee-High Slim Leg Fit', N'Da Bò Mềm Lót Toàn Thân Bốt', N'Khóa Kéo Dọc Bắp Chân Mạ Vàng', N'Atelier AURALIÈ'),
-(49, N'Cặp Khuy Măng Sét Chế Tác Mạ Vàng 18K', N'bespoke-18k-gold-cufflinks-pair', N'Cặp khuy măng sét mạ vàng 18K khảm xà cừ tự nhiên chạm khắc logo AURALIÈ độc bản, mảnh ghép hoàn hảo cho áo sơ mi may đo.', 7200000.00, 5, N'NEW ARRIVAL', N'Đồng Thau Mạ Vàng 18K & Xà Cừ Biển', N'Universal Cufflink Fit', N'Hộp Nhung Đỏ Nhập Khẩu Pháp', N'Chốt Xoay Khóa Chắc Chắn', N'Atelier AURALIÈ Jewelry'),
-(50, N'Giày Sandal Quai Mảnh Da Bóng Đỏ Đô', N'burgundy-patent-strappy-sandals', N'Sandal cao gót 9cm quai mảnh da bóng màu đỏ mận Burgundy, tôn vinh đôi bàn chân ngọc ngà trong các đêm tiệc mùa hè và thu đông.', 13900000.00, 5, N'BESTSELLER', N'Da Bò Thuộc Bóng Patent', N'9cm Ankle-Strap Evening Sandal', N'Lót Da Dê Êm Ái', N'Khóa Cài Mạ Vàng 18K', N'Atelier AURALIÈ Shoes');
+-- Danh má»¥c 5 bá»• sung (IDs 45-50)
+(45, N'GiÃ y Cao GÃ³t Lá»¥a Satin ÄÃ­nh Pha LÃª', N'crystal-embellished-satin-pumps', N'GiÃ y cao gÃ³t 8cm lá»¥a satin Ä‘Ã­nh cÃ i bÃ´ng hoa pha lÃª láº¥p lÃ¡nh á»Ÿ mÅ©i giÃ y, kiá»‡t tÃ¡c giÃ y cÆ°á»›i vÃ  dáº¡ tiá»‡c hoÃ ng gia.', 5, N'LIMITED', N'Lá»¥a Satin LÃ¡ng Má»‹n & Pha LÃª', N'8cm Pointed-Toe Ergonomic Fit', N'Da DÃª LÃ³t Äá»‡m Chá»‘ng Äau ChÃ¢n', N'CÃ i Hoa Pha LÃª Swarovski Máº¡ Báº¡c', N'Atelier AURALIÃˆ Shoes'),
+(46, N'GiÃ y Chelsea Boots Da BÃª NÃ¢u Cognac', N'cognac-chelsea-boots-calfskin', N'GiÃ y bá»‘t Chelsea da bÃª mÃ u nÃ¢u Cognac may thá»§ cÃ´ng, thun co giÃ£n hai bÃªn tiá»‡n lá»£i cÃ¹ng Ä‘áº¿ cao su Ä‘Ãºc nguyÃªn khá»‘i chá»‘ng trÆ°á»£t.', 5, N'BESTSELLER', N'Da BÃª Ã NguyÃªn Táº¥m Aniline', N'Ankle Chelsea Classic Fit', N'Da Thuá»™c ThoÃ¡ng KhÃ­ Khá»­ MÃ¹i', N'Chun Co GiÃ£n Cao Cáº¥p Chá»‘ng DÃ£o', N'Atelier AURALIÃˆ'),
+(47, N'KhÄƒn ChoÃ ng Lá»¥a TÆ¡ Táº±m Monogram VÃ ng 24K', N'24k-gold-monogram-silk-scarf', N'KhÄƒn choÃ ng lá»¥a tÆ¡ táº±m dá»‡t tay 90x90cm in há»a tiáº¿t Monogram dÃ¡t Ã¡nh kim vÃ ng 24K, viá»n khÄƒn cuá»™n mÃ©p thá»§ cÃ´ng tinh táº¿.', 5, N'NEW ARRIVAL', N'100% Lá»¥a TÆ¡ Táº±m Tá»± NhiÃªn Twill', N'KÃ­ch ThÆ°á»›c VuÃ´ng 90cm x 90cm', N'Viá»n Cuá»™n Tay Hand-Rolled', N'Há»™p QuÃ  Gá»— SÆ¡n MÃ i ThÆ°á»£ng Háº¡ng', N'Atelier AURALIÃˆ Accessories'),
+(48, N'GiÃ y Boots Da Lá»™n Cá»• Cao Äen Tuyá»n', N'black-suede-knee-high-boots', N'GiÃ y bá»‘t da lá»™n cá»• cao dÆ°á»›i Ä‘áº§u gá»‘i mÃ u Ä‘en tuyá»n, gÃ³t trá»¥ 7cm vá»¯ng chÃ£i tÃ´n Ä‘Ã´i chÃ¢n thon dÃ i quyáº¿n rÅ© trong mÃ¹a lá»… há»™i.', 5, N'EXCLUSIVE', N'Da Lá»™n Suede Ã Cao Cáº¥p', N'Knee-High Slim Leg Fit', N'Da BÃ² Má»m LÃ³t ToÃ n ThÃ¢n Bá»‘t', N'KhÃ³a KÃ©o Dá»c Báº¯p ChÃ¢n Máº¡ VÃ ng', N'Atelier AURALIÃˆ'),
+(49, N'Cáº·p Khuy MÄƒng SÃ©t Cháº¿ TÃ¡c Máº¡ VÃ ng 18K', N'bespoke-18k-gold-cufflinks-pair', N'Cáº·p khuy mÄƒng sÃ©t máº¡ vÃ ng 18K kháº£m xÃ  cá»« tá»± nhiÃªn cháº¡m kháº¯c logo AURALIÃˆ Ä‘á»™c báº£n, máº£nh ghÃ©p hoÃ n háº£o cho Ã¡o sÆ¡ mi may Ä‘o.', 5, N'NEW ARRIVAL', N'Äá»“ng Thau Máº¡ VÃ ng 18K & XÃ  Cá»« Biá»ƒn', N'Universal Cufflink Fit', N'Há»™p Nhung Äá» Nháº­p Kháº©u PhÃ¡p', N'Chá»‘t Xoay KhÃ³a Cháº¯c Cháº¯n', N'Atelier AURALIÃˆ Jewelry'),
+(50, N'GiÃ y Sandal Quai Máº£nh Da BÃ³ng Äá» ÄÃ´', N'burgundy-patent-strappy-sandals', N'Sandal cao gÃ³t 9cm quai máº£nh da bÃ³ng mÃ u Ä‘á» máº­n Burgundy, tÃ´n vinh Ä‘Ã´i bÃ n chÃ¢n ngá»c ngÃ  trong cÃ¡c Ä‘Ãªm tiá»‡c mÃ¹a hÃ¨ vÃ  thu Ä‘Ã´ng.', 5, N'BESTSELLER', N'Da BÃ² Thuá»™c BÃ³ng Patent', N'9cm Ankle-Strap Evening Sandal', N'LÃ³t Da DÃª ÃŠm Ãi', N'KhÃ³a CÃ i Máº¡ VÃ ng 18K', N'Atelier AURALIÃˆ Shoes');
 SET IDENTITY_INSERT products OFF;
 GO
 
--- 5. Product Variants (Biến thể kích cỡ, màu sắc và tồn kho)
+-- 5. Product Variants (Biáº¿n thá»ƒ kÃ­ch cá»¡, mÃ u sáº¯c vÃ  tá»“n kho)
 SET IDENTITY_INSERT product_variants ON;
 INSERT INTO product_variants (id, product_id, size, color, stock_quantity, variant_price, sku) VALUES
-(1, 1, N'S', N'Đen Tuyền (Jet Black)', 8, 12500000.00, N'AUR-SUIT-S-BK'),
-(2, 1, N'M', N'Đen Tuyền (Jet Black)', 15, 12500000.00, N'AUR-SUIT-M-BK'),
-(3, 1, N'L', N'Đen Tuyền (Jet Black)', 10, 12500000.00, N'AUR-SUIT-L-BK'),
-(4, 1, N'XL', N'Đen Tuyền (Jet Black)', 5, 12500000.00, N'AUR-SUIT-XL-BK'),
-(5, 1, N'M', N'Vàng Hoàng Gia (Royal Gold)', 6, 12500000.00, N'AUR-SUIT-M-GD'),
-(6, 1, N'L', N'Đỏ Đô (Burgundy)', 4, 12500000.00, N'AUR-SUIT-L-BG'),
-(7, 5, N'S', N'Trắng Lụa (Silk White)', 6, 18900000.00, N'AUR-DRESS-S-WH'),
-(8, 5, N'M', N'Trắng Lụa (Silk White)', 8, 18900000.00, N'AUR-DRESS-M-WH'),
-(9, 5, N'L', N'Đỏ Ruby (Ruby Red)', 5, 18900000.00, N'AUR-DRESS-L-RD'),
-(10, 13, N'FreeSize', N'Nâu Di Sản (Heritage Tan)', 12, 24000000.00, N'AUR-BAG-FS-TN'),
-(11, 13, N'FreeSize', N'Đen Tuyền (Jet Black)', 8, 24000000.00, N'AUR-BAG-FS-BK'),
-(12, 17, N'37', N'Đen Tuyền (Jet Black)', 6, 15800000.00, N'AUR-BOOTS-37-BK'),
-(13, 17, N'38', N'Đen Tuyền (Jet Black)', 9, 15800000.00, N'AUR-BOOTS-38-BK'),
-(14, 17, N'39', N'Đen Tuyền (Jet Black)', 5, 15800000.00, N'AUR-BOOTS-39-BK');
+(1, 1, N'S', N'Äen Tuyá»n (Jet Black)', 8, 12500000.00, N'AUR-SUIT-S-BK'),
+(2, 1, N'M', N'Äen Tuyá»n (Jet Black)', 15, 12500000.00, N'AUR-SUIT-M-BK'),
+(3, 1, N'L', N'Äen Tuyá»n (Jet Black)', 10, 12500000.00, N'AUR-SUIT-L-BK'),
+(4, 1, N'XL', N'Äen Tuyá»n (Jet Black)', 5, 12500000.00, N'AUR-SUIT-XL-BK'),
+(5, 1, N'M', N'VÃ ng HoÃ ng Gia (Royal Gold)', 6, 12500000.00, N'AUR-SUIT-M-GD'),
+(6, 1, N'L', N'Äá» ÄÃ´ (Burgundy)', 4, 12500000.00, N'AUR-SUIT-L-BG'),
+(7, 5, N'S', N'Tráº¯ng Lá»¥a (Silk White)', 6, 18900000.00, N'AUR-DRESS-S-WH'),
+(8, 5, N'M', N'Tráº¯ng Lá»¥a (Silk White)', 8, 18900000.00, N'AUR-DRESS-M-WH'),
+(9, 5, N'L', N'Äá» Ruby (Ruby Red)', 5, 18900000.00, N'AUR-DRESS-L-RD'),
+(10, 13, N'FreeSize', N'NÃ¢u Di Sáº£n (Heritage Tan)', 12, 24000000.00, N'AUR-BAG-FS-TN'),
+(11, 13, N'FreeSize', N'Äen Tuyá»n (Jet Black)', 8, 24000000.00, N'AUR-BAG-FS-BK'),
+(12, 17, N'37', N'Äen Tuyá»n (Jet Black)', 6, 15800000.00, N'AUR-BOOTS-37-BK'),
+(13, 17, N'38', N'Äen Tuyá»n (Jet Black)', 9, 15800000.00, N'AUR-BOOTS-38-BK'),
+(14, 17, N'39', N'Äen Tuyá»n (Jet Black)', 5, 15800000.00, N'AUR-BOOTS-39-BK');
 SET IDENTITY_INSERT product_variants OFF;
+-- Giá bán được lưu theo từng size/màu; size lớn hơn có mức chênh lệch nhỏ.
+UPDATE v
+SET variant_price = CAST(variant_price + CASE
+  WHEN TRY_CONVERT(INT, v.size) IS NOT NULL THEN (TRY_CONVERT(INT, v.size) - 36) * 20000
+  WHEN UPPER(LTRIM(RTRIM(v.size))) IN ('S', 'XS', 'FREESIZE', 'ONE SIZE') THEN 0
+  WHEN UPPER(LTRIM(RTRIM(v.size))) IN ('M', 'MEDIUM') THEN 20000
+  WHEN UPPER(LTRIM(RTRIM(v.size))) IN ('L', 'LARGE') THEN 40000
+  WHEN UPPER(LTRIM(RTRIM(v.size))) IN ('XL', 'XXL', 'XXXL') THEN 60000
+  ELSE 0
+END AS DECIMAL(18,2))
+FROM product_variants v;
 GO
 
 -- 6. Product Images Gallery
@@ -523,27 +539,27 @@ INSERT INTO product_images (id, product_id, image_url, is_thumbnail) VALUES
 SET IDENTITY_INSERT product_images OFF;
 GO
 
--- 7. Orders (Các đơn hàng thực tế của khách hàng từ Admin Dashboard & Profile)
+-- 7. Orders (CÃ¡c Ä‘Æ¡n hÃ ng thá»±c táº¿ cá»§a khÃ¡ch hÃ ng tá»« Admin Dashboard & Profile)
 SET IDENTITY_INSERT orders ON;
 INSERT INTO orders (id, user_id, order_code, total_amount, discount_amount, shipping_fee, shipping_address, phone_number, payment_method, payment_status, tracking_code, status, created_at) VALUES
-(1, 2, N'AUR-2026-992', 18900000.00, 3000000.00, 0, N'Căn hộ 45.02, Tháp Landmark 81, Q.Bình Thạnh, TP.HCM', N'0908888999', N'SEPAY_QR', N'PAID', N'GHN-VN-99210088', N'SHIPPED', DATEADD(DAY, -2, GETDATE())),
+(1, 2, N'AUR-2026-992', 18900000.00, 3000000.00, 0, N'CÄƒn há»™ 45.02, ThÃ¡p Landmark 81, Q.BÃ¬nh Tháº¡nh, TP.HCM', N'0908888999', N'SEPAY_QR', N'PAID', N'GHN-VN-99210088', N'SHIPPED', DATEADD(DAY, -2, GETDATE())),
 (2, 3, N'AUR-2026-781', 18900000.00, 0, 0, N'Villa Golden River Aqua 1, Q.1, TP.HCM', N'0912345678', N'SEPAY_QR', N'PAID', N'VNPOST-77123991', N'COMPLETED', DATEADD(DAY, -5, GETDATE())),
-(3, 4, N'AUR-2026-554', 25000000.00, 1000000.00, 0, N'Khu Đô Thị Sala, TP.Thủ Đức, TP.HCM', N'0933112233', N'SEPAY_QR', N'PAID', N'GHN-VN-55409122', N'PROCESSING', DATEADD(DAY, -1, GETDATE())),
-(4, 5, N'AUR-2026-102', 12500000.00, 0, 0, N'Khu Biệt Thự Thảo Điền, Q.2, TP.HCM', N'0977665544', N'COD', N'UNPAID', N'GHN-VN-10287411', N'PENDING', GETDATE());
+(3, 4, N'AUR-2026-554', 25000000.00, 1000000.00, 0, N'Khu ÄÃ´ Thá»‹ Sala, TP.Thá»§ Äá»©c, TP.HCM', N'0933112233', N'SEPAY_QR', N'PAID', N'GHN-VN-55409122', N'PROCESSING', DATEADD(DAY, -1, GETDATE())),
+(4, 5, N'AUR-2026-102', 12500000.00, 0, 0, N'Khu Biá»‡t Thá»± Tháº£o Äiá»n, Q.2, TP.HCM', N'0977665544', N'COD', N'UNPAID', N'GHN-VN-10287411', N'PENDING', GETDATE());
 SET IDENTITY_INSERT orders OFF;
 GO
 
--- 8. Order Items (Chi tiết sản phẩm trong đơn)
+-- 8. Order Items (Chi tiáº¿t sáº£n pháº©m trong Ä‘Æ¡n)
 SET IDENTITY_INSERT order_items ON;
 INSERT INTO order_items (id, order_id, variant_id, quantity, price) VALUES
-(1, 1, 7, 1, 18900000.00), -- Đầm Minimalist Silk Trench Dress
-(2, 2, 8, 1, 18900000.00), -- Áo khoác Alpine Cashmere Trench Coat
-(3, 3, 10, 1, 24000000.00), -- Túi Heritage Tan Leather Handbag
-(4, 4, 2, 1, 12500000.00);  -- Áo Vest Double-Breasted Tailored Suit
+(1, 1, 7, 1, 18900000.00), -- Äáº§m Minimalist Silk Trench Dress
+(2, 2, 8, 1, 18900000.00), -- Ão khoÃ¡c Alpine Cashmere Trench Coat
+(3, 3, 10, 1, 24000000.00), -- TÃºi Heritage Tan Leather Handbag
+(4, 4, 2, 1, 12500000.00);  -- Ão Vest Double-Breasted Tailored Suit
 SET IDENTITY_INSERT order_items OFF;
 GO
 
--- 9. Coupons (Mã giảm giá VIP AURALIÈ)
+-- 9. Coupons (MÃ£ giáº£m giÃ¡ VIP AURALIÃˆ)
 SET IDENTITY_INSERT coupons ON;
 INSERT INTO coupons (id, code, discount_type, discount_value, min_order_amount, max_discount_amount, usage_limit, used_count, expiry_date, is_active) VALUES
 (1, N'AURALIE2026', N'PERCENT', 20, 10000000.00, 3000000.00, 100, 14, DATEADD(MONTH, 6, GETDATE()), 1),
@@ -553,18 +569,18 @@ INSERT INTO coupons (id, code, discount_type, discount_value, min_order_amount, 
 SET IDENTITY_INSERT coupons OFF;
 GO
 
--- 10. Product Reviews (Đánh giá thực tế từ khách hàng)
+-- 10. Product Reviews (ÄÃ¡nh giÃ¡ thá»±c táº¿ tá»« khÃ¡ch hÃ ng)
 SET IDENTITY_INSERT product_reviews ON;
 INSERT INTO product_reviews (id, product_id, user_name, user_email, rating, comment, variant_info, image_url, admin_reply, is_verified_buyer, helpful_count, created_at) VALUES
-(1, 1, N'Nguyễn Thành Trung', N'trung.nguyen@gmail.com', 5, N'Áo vest may phom rất chuẩn, mặc lên đứng dáng và cực kỳ tôn vai. Vải len Cashmere mềm mịn, mặc thoáng mát không lo bị nóng. Đóng gói chỉn chu có cả móc treo bọc da xa xỉ.', N'Màu: Đen Tuyền | Kích cỡ: M', N'assets/card_1.jpg', N'Cảm ơn anh Trung đã tin chọn dòng sản phẩm may đo thủ công AURALIÈ Haute Couture. Chúc anh luôn phong độ và thành công!', 1, 18, DATEADD(DAY, -12, GETDATE())),
-(2, 1, N'Lê Phương Anh', N'phuonganh.le@yahoo.com', 5, N'Mua làm quà tặng sinh nhật cho sếp. Sếp rất khen chất liệu và đường kim mũi chỉ tỉ mỉ. Nhân viên CSKH AURALIÈ gọi điện tư vấn size cực kỳ am hiểu thời trang.', N'Màu: Đen Tuyền | Kích cỡ: S', NULL, N'AURALIÈ rất vinh hạnh được đồng hành cùng chị Phương Anh trong món quà đặc biệt này!', 1, 12, DATEADD(DAY, -8, GETDATE())),
-(3, 5, N'Phạm Hoàng My', N'hoangmy.pham@hotmail.com', 5, N'Đầm lụa sang trọng, xẻ tà quyến rũ thích hợp đi dạ tiệc thượng lưu. Chất lụa tơ tằm mềm mại như làn mây, mặc rất êm da.', N'Màu: Trắng Lụa | Kích cỡ: S', N'assets/card_2.jpg', NULL, 1, 9, DATEADD(DAY, -5, GETDATE())),
-(4, 13, N'Trần Đình Trọng', N'trong.tran@outlook.com', 5, N'Túi da thuộc thủ công màu nâu rất sang trọng, khóa kim loại mạ vàng bóng bẩy không một tì vết.', N'Màu: Nâu Di Sản | Kích cỡ: FreeSize', N'assets/card_4.jpg', N'Cảm ơn anh Trọng đã dành lời khen ngợi cho tay nghề chế tác từ các nghệ nhân Atelier Ý của AURALIÈ!', 1, 7, DATEADD(DAY, -3, GETDATE())),
-(5, 17, N'Nguyễn Thanh Vân', N'thanhvan.nguyen@gmail.com', 5, N'Boots da bò phom ôm chân vừa vặn, bước đi rất êm và tôn dáng. Khóa vàng 18K tạo điểm nhấn kiêu sa tuyệt đỉnh.', N'Màu: Đen Tuyền | Kích cỡ: 38', N'assets/card_5.jpg', N'Cảm ơn hội viên Platinum Nguyễn Thanh Vân luôn đồng hành cùng AURALIÈ!', 1, 14, DATEADD(DAY, -1, GETDATE()));
+(1, 1, N'Nguyá»…n ThÃ nh Trung', N'trung.nguyen@gmail.com', 5, N'Ão vest may phom ráº¥t chuáº©n, máº·c lÃªn Ä‘á»©ng dÃ¡ng vÃ  cá»±c ká»³ tÃ´n vai. Váº£i len Cashmere má»m má»‹n, máº·c thoÃ¡ng mÃ¡t khÃ´ng lo bá»‹ nÃ³ng. ÄÃ³ng gÃ³i chá»‰n chu cÃ³ cáº£ mÃ³c treo bá»c da xa xá»‰.', N'MÃ u: Äen Tuyá»n | KÃ­ch cá»¡: M', N'assets/card_1.jpg', N'Cáº£m Æ¡n anh Trung Ä‘Ã£ tin chá»n dÃ²ng sáº£n pháº©m may Ä‘o thá»§ cÃ´ng AURALIÃˆ Haute Couture. ChÃºc anh luÃ´n phong Ä‘á»™ vÃ  thÃ nh cÃ´ng!', 1, 18, DATEADD(DAY, -12, GETDATE())),
+(2, 1, N'LÃª PhÆ°Æ¡ng Anh', N'phuonganh.le@yahoo.com', 5, N'Mua lÃ m quÃ  táº·ng sinh nháº­t cho sáº¿p. Sáº¿p ráº¥t khen cháº¥t liá»‡u vÃ  Ä‘Æ°á»ng kim mÅ©i chá»‰ tá»‰ má»‰. NhÃ¢n viÃªn CSKH AURALIÃˆ gá»i Ä‘iá»‡n tÆ° váº¥n size cá»±c ká»³ am hiá»ƒu thá»i trang.', N'MÃ u: Äen Tuyá»n | KÃ­ch cá»¡: S', NULL, N'AURALIÃˆ ráº¥t vinh háº¡nh Ä‘Æ°á»£c Ä‘á»“ng hÃ nh cÃ¹ng chá»‹ PhÆ°Æ¡ng Anh trong mÃ³n quÃ  Ä‘áº·c biá»‡t nÃ y!', 1, 12, DATEADD(DAY, -8, GETDATE())),
+(3, 5, N'Pháº¡m HoÃ ng My', N'hoangmy.pham@hotmail.com', 5, N'Äáº§m lá»¥a sang trá»ng, xáº» tÃ  quyáº¿n rÅ© thÃ­ch há»£p Ä‘i dáº¡ tiá»‡c thÆ°á»£ng lÆ°u. Cháº¥t lá»¥a tÆ¡ táº±m má»m máº¡i nhÆ° lÃ n mÃ¢y, máº·c ráº¥t Ãªm da.', N'MÃ u: Tráº¯ng Lá»¥a | KÃ­ch cá»¡: S', N'assets/card_2.jpg', NULL, 1, 9, DATEADD(DAY, -5, GETDATE())),
+(4, 13, N'Tráº§n ÄÃ¬nh Trá»ng', N'trong.tran@outlook.com', 5, N'TÃºi da thuá»™c thá»§ cÃ´ng mÃ u nÃ¢u ráº¥t sang trá»ng, khÃ³a kim loáº¡i máº¡ vÃ ng bÃ³ng báº©y khÃ´ng má»™t tÃ¬ váº¿t.', N'MÃ u: NÃ¢u Di Sáº£n | KÃ­ch cá»¡: FreeSize', N'assets/card_4.jpg', N'Cáº£m Æ¡n anh Trá»ng Ä‘Ã£ dÃ nh lá»i khen ngá»£i cho tay nghá» cháº¿ tÃ¡c tá»« cÃ¡c nghá»‡ nhÃ¢n Atelier Ã cá»§a AURALIÃˆ!', 1, 7, DATEADD(DAY, -3, GETDATE())),
+(5, 17, N'Nguyá»…n Thanh VÃ¢n', N'thanhvan.nguyen@gmail.com', 5, N'Boots da bÃ² phom Ã´m chÃ¢n vá»«a váº·n, bÆ°á»›c Ä‘i ráº¥t Ãªm vÃ  tÃ´n dÃ¡ng. KhÃ³a vÃ ng 18K táº¡o Ä‘iá»ƒm nháº¥n kiÃªu sa tuyá»‡t Ä‘á»‰nh.', N'MÃ u: Äen Tuyá»n | KÃ­ch cá»¡: 38', N'assets/card_5.jpg', N'Cáº£m Æ¡n há»™i viÃªn Platinum Nguyá»…n Thanh VÃ¢n luÃ´n Ä‘á»“ng hÃ nh cÃ¹ng AURALIÃˆ!', 1, 14, DATEADD(DAY, -1, GETDATE()));
 SET IDENTITY_INSERT product_reviews OFF;
 GO
 
--- 11. Wishlists (Danh sách yêu thích)
+-- 11. Wishlists (Danh sÃ¡ch yÃªu thÃ­ch)
 SET IDENTITY_INSERT wishlists ON;
 INSERT INTO wishlists (id, user_id, product_id, created_at) VALUES
 (1, 2, 1, GETDATE()),
@@ -574,58 +590,58 @@ INSERT INTO wishlists (id, user_id, product_id, created_at) VALUES
 SET IDENTITY_INSERT wishlists OFF;
 GO
 
--- 12. Blogs (Tạp chí thời trang AURALIÈ Gazette - Đầy đủ 6 bài viết)
+-- 12. Blogs (Táº¡p chÃ­ thá»i trang AURALIÃˆ Gazette - Äáº§y Ä‘á»§ 6 bÃ i viáº¿t)
 SET IDENTITY_INSERT blogs ON;
 INSERT INTO blogs (id, title, slug, category, summary, content, cover_image, author_name) VALUES
-(1, N'AURALIÈ Autumn Runway 2026: Tuyên Ngôn Khái Niệm "Power Dressing" Hiện Đại', N'auralie-autumn-runway-2026-power-dressing', N'XU HƯỚNG', N'Bộ sưu tập Thu Đông 2026 đánh dấu sự lên ngôi của phom dáng cắt may kiến trúc Double-Breasted kết hợp lụa tơ tằm Mulberry thượng hạng.', N'Nội dung chi tiết bài viết phân tích tầm nhìn đằng sau những nếp gấp kiêu hãnh của giám đốc sáng tạo Elena Vũ...', N'assets/card_1.jpg', N'Elena Vũ (Giám Đốc Sáng Tạo)'),
-(2, N'Hành Trình Dệt Nên Tấm Lụa Mulberry 100% Bảo Vật AURALIÈ', N'hanh-trinh-det-lua-mulberry-100', N'NGHỆ THUẬT CẮT MAY', N'Khám phá xưởng dệt thủ công lâu đời tại Ý, nơi mỗi sợi tơ tằm đều được tuyển chọn nghiêm ngặt qua 12 công đoạn tỉ mỉ.', N'Tại xưởng may Atelier AURALIÈ, mỗi tấm lụa tơ tằm nguyên bản được dệt theo mật độ sợi vàng để đạt được độ bóng mịn và rủ tự nhiên vĩnh cửu...', N'assets/card_2.jpg', N'Nghệ Nhân Dệt Lụa Atelier Ý'),
-(3, N'5 Quy Tắc Vàng Giữ Đầm Lụa Haute Couture Luôn Như Mới', N'5-quy-tac-vang-cham-soc-dam-lua', N'BÍ QUYẾT PHONG CÁCH', N'Hướng dẫn giặt khô chuyên sâu, phương pháp bảo quản trong tủ gỗ tuyết tùng và cách là hơi nước chuẩn couture.', N'Để giữ cho đầm lụa luôn giữ được phom dáng và sắc thái kiêu sa, quý khách cần tuân thủ việc giặt khô chuyên dụng và tránh tiếp xúc trực tiếp ánh nắng gay gắt...', N'assets/card_3.jpg', N'Chuyên Gia Phục Chế Y Phục AURALIÈ'),
-(4, N'Nghệ Thuật Chọn Phụ Kiện Kim Loại Mạ Vàng Nâng Tầm Suit Công Sở', N'nghe-thuat-chon-phu-kien-ma-vang', N'XU HƯỚNG', N'Điểm xuyết nút gài khăn lụa mạ vàng 18K để tạo điểm nhấn vừa thanh lịch vừa khẳng định gu thẩm mỹ tinh tế của nữ lãnh đạo.', N'Phụ kiện kim loại mạ vàng 18K không đơn thuần là trang sức, mà là điểm cân bằng hoàn mỹ cho những bộ âu phục mang sắc thái trầm mặc...', N'assets/card_4.jpg', N'Stylist Cao Cấp AURALIÈ'),
-(5, N'Khám Phá Lounge May Đo Riêng Cho Thành Viên Platinum & Diamond', N'lounge-may-do-rieng-platinum-diamond', N'ĐẶC QUYỀN VIP', N'Không gian riêng tư sang trọng với sự hỗ trợ từ Stylist cá nhân và rượu Champagne Moët & Chandon thượng hạng.', N'Đặc quyền trải nghiệm không gian đo may độc bản tại tầng 45 Landmark 81 dành riêng cho hội viên VIP đẳng cấp nhất...', N'assets/card_5.jpg', N'Giám Đốc Dịch Vụ Khách Hàng VIP'),
-(6, N'Bảng Màu Quiet Luxury: Sự Kết Hợp Giữa Tone Cream, Camel & Gold', N'bang-mau-quiet-luxury-cream-camel-gold', N'BÍ QUYẾT PHONG CÁCH', N'Cách lựa chọn sắc độ trang phục phù hợp với tông da Châu Á để toát lên khí chất quý phái không phô trương.', N'Phong cách Quiet Luxury năm 2026 khẳng định sự tối thượng của những gam màu trung tính sang trọng được dệt nên từ sợi tự nhiên nguyên chất...', N'assets/card_1.jpg', N'Nhà Thiết Kế Chính AURALIÈ');
+(1, N'AURALIÃˆ Autumn Runway 2026: TuyÃªn NgÃ´n KhÃ¡i Niá»‡m "Power Dressing" Hiá»‡n Äáº¡i', N'auralie-autumn-runway-2026-power-dressing', N'XU HÆ¯á»šNG', N'Bá»™ sÆ°u táº­p Thu ÄÃ´ng 2026 Ä‘Ã¡nh dáº¥u sá»± lÃªn ngÃ´i cá»§a phom dÃ¡ng cáº¯t may kiáº¿n trÃºc Double-Breasted káº¿t há»£p lá»¥a tÆ¡ táº±m Mulberry thÆ°á»£ng háº¡ng.', N'Ná»™i dung chi tiáº¿t bÃ i viáº¿t phÃ¢n tÃ­ch táº§m nhÃ¬n Ä‘áº±ng sau nhá»¯ng náº¿p gáº¥p kiÃªu hÃ£nh cá»§a giÃ¡m Ä‘á»‘c sÃ¡ng táº¡o Elena VÅ©...', N'assets/card_1.jpg', N'Elena VÅ© (GiÃ¡m Äá»‘c SÃ¡ng Táº¡o)'),
+(2, N'HÃ nh TrÃ¬nh Dá»‡t NÃªn Táº¥m Lá»¥a Mulberry 100% Báº£o Váº­t AURALIÃˆ', N'hanh-trinh-det-lua-mulberry-100', N'NGHá»† THUáº¬T Cáº®T MAY', N'KhÃ¡m phÃ¡ xÆ°á»Ÿng dá»‡t thá»§ cÃ´ng lÃ¢u Ä‘á»i táº¡i Ã, nÆ¡i má»—i sá»£i tÆ¡ táº±m Ä‘á»u Ä‘Æ°á»£c tuyá»ƒn chá»n nghiÃªm ngáº·t qua 12 cÃ´ng Ä‘oáº¡n tá»‰ má»‰.', N'Táº¡i xÆ°á»Ÿng may Atelier AURALIÃˆ, má»—i táº¥m lá»¥a tÆ¡ táº±m nguyÃªn báº£n Ä‘Æ°á»£c dá»‡t theo máº­t Ä‘á»™ sá»£i vÃ ng Ä‘á»ƒ Ä‘áº¡t Ä‘Æ°á»£c Ä‘á»™ bÃ³ng má»‹n vÃ  rá»§ tá»± nhiÃªn vÄ©nh cá»­u...', N'assets/card_2.jpg', N'Nghá»‡ NhÃ¢n Dá»‡t Lá»¥a Atelier Ã'),
+(3, N'5 Quy Táº¯c VÃ ng Giá»¯ Äáº§m Lá»¥a Haute Couture LuÃ´n NhÆ° Má»›i', N'5-quy-tac-vang-cham-soc-dam-lua', N'BÃ QUYáº¾T PHONG CÃCH', N'HÆ°á»›ng dáº«n giáº·t khÃ´ chuyÃªn sÃ¢u, phÆ°Æ¡ng phÃ¡p báº£o quáº£n trong tá»§ gá»— tuyáº¿t tÃ¹ng vÃ  cÃ¡ch lÃ  hÆ¡i nÆ°á»›c chuáº©n couture.', N'Äá»ƒ giá»¯ cho Ä‘áº§m lá»¥a luÃ´n giá»¯ Ä‘Æ°á»£c phom dÃ¡ng vÃ  sáº¯c thÃ¡i kiÃªu sa, quÃ½ khÃ¡ch cáº§n tuÃ¢n thá»§ viá»‡c giáº·t khÃ´ chuyÃªn dá»¥ng vÃ  trÃ¡nh tiáº¿p xÃºc trá»±c tiáº¿p Ã¡nh náº¯ng gay gáº¯t...', N'assets/card_3.jpg', N'ChuyÃªn Gia Phá»¥c Cháº¿ Y Phá»¥c AURALIÃˆ'),
+(4, N'Nghá»‡ Thuáº­t Chá»n Phá»¥ Kiá»‡n Kim Loáº¡i Máº¡ VÃ ng NÃ¢ng Táº§m Suit CÃ´ng Sá»Ÿ', N'nghe-thuat-chon-phu-kien-ma-vang', N'XU HÆ¯á»šNG', N'Äiá»ƒm xuyáº¿t nÃºt gÃ i khÄƒn lá»¥a máº¡ vÃ ng 18K Ä‘á»ƒ táº¡o Ä‘iá»ƒm nháº¥n vá»«a thanh lá»‹ch vá»«a kháº³ng Ä‘á»‹nh gu tháº©m má»¹ tinh táº¿ cá»§a ná»¯ lÃ£nh Ä‘áº¡o.', N'Phá»¥ kiá»‡n kim loáº¡i máº¡ vÃ ng 18K khÃ´ng Ä‘Æ¡n thuáº§n lÃ  trang sá»©c, mÃ  lÃ  Ä‘iá»ƒm cÃ¢n báº±ng hoÃ n má»¹ cho nhá»¯ng bá»™ Ã¢u phá»¥c mang sáº¯c thÃ¡i tráº§m máº·c...', N'assets/card_4.jpg', N'Stylist Cao Cáº¥p AURALIÃˆ'),
+(5, N'KhÃ¡m PhÃ¡ Lounge May Äo RiÃªng Cho ThÃ nh ViÃªn Platinum & Diamond', N'lounge-may-do-rieng-platinum-diamond', N'Äáº¶C QUYá»€N VIP', N'KhÃ´ng gian riÃªng tÆ° sang trá»ng vá»›i sá»± há»— trá»£ tá»« Stylist cÃ¡ nhÃ¢n vÃ  rÆ°á»£u Champagne MoÃ«t & Chandon thÆ°á»£ng háº¡ng.', N'Äáº·c quyá»n tráº£i nghiá»‡m khÃ´ng gian Ä‘o may Ä‘á»™c báº£n táº¡i táº§ng 45 Landmark 81 dÃ nh riÃªng cho há»™i viÃªn VIP Ä‘áº³ng cáº¥p nháº¥t...', N'assets/card_5.jpg', N'GiÃ¡m Äá»‘c Dá»‹ch Vá»¥ KhÃ¡ch HÃ ng VIP'),
+(6, N'Báº£ng MÃ u Quiet Luxury: Sá»± Káº¿t Há»£p Giá»¯a Tone Cream, Camel & Gold', N'bang-mau-quiet-luxury-cream-camel-gold', N'BÃ QUYáº¾T PHONG CÃCH', N'CÃ¡ch lá»±a chá»n sáº¯c Ä‘á»™ trang phá»¥c phÃ¹ há»£p vá»›i tÃ´ng da ChÃ¢u Ã Ä‘á»ƒ toÃ¡t lÃªn khÃ­ cháº¥t quÃ½ phÃ¡i khÃ´ng phÃ´ trÆ°Æ¡ng.', N'Phong cÃ¡ch Quiet Luxury nÄƒm 2026 kháº³ng Ä‘á»‹nh sá»± tá»‘i thÆ°á»£ng cá»§a nhá»¯ng gam mÃ u trung tÃ­nh sang trá»ng Ä‘Æ°á»£c dá»‡t nÃªn tá»« sá»£i tá»± nhiÃªn nguyÃªn cháº¥t...', N'assets/card_1.jpg', N'NhÃ  Thiáº¿t Káº¿ ChÃ­nh AURALIÃˆ');
 SET IDENTITY_INSERT blogs OFF;
 GO
 
--- 13. AI Chat Sessions (Phiên trợ lý AI Stylist)
+-- 13. AI Chat Sessions (PhiÃªn trá»£ lÃ½ AI Stylist)
 SET IDENTITY_INSERT ai_chat_sessions ON;
 INSERT INTO ai_chat_sessions (id, session_code, user_id, channel, status) VALUES
 (1, N'SESS-AI-20261020-001', 2, N'WEB_WIDGET', N'ACTIVE');
 SET IDENTITY_INSERT ai_chat_sessions OFF;
 GO
 
--- 14. AI Chat Messages (Lịch sử trao đổi giữa khách và trợ lý AI)
+-- 14. AI Chat Messages (Lá»‹ch sá»­ trao Ä‘á»•i giá»¯a khÃ¡ch vÃ  trá»£ lÃ½ AI)
 SET IDENTITY_INSERT ai_chat_messages ON;
 INSERT INTO ai_chat_messages (id, session_id, sender_type, message_text, attachment_type, intent_detected) VALUES
-(1, 1, N'USER', N'Tư vấn giúp mình mẫu đầm đi dự gala dạ tiệc tối sang trọng với?', N'NONE', N'RECOMMEND_OUTFIT'),
-(2, 1, N'AI_BOT', N'Dạ AURALIÈ xin chào chị Vân! Đối với dạ tiệc gala trang trọng, em trân trọng gợi ý mẫu Minimalist Silk Trench Dress phối cùng túi xách Heritage Tan Leather Handbag. Sự kết hợp này mang lại diện mạo kiêu sa và quyền lực tuyệt đối ạ.', N'NONE', N'RECOMMEND_OUTFIT');
+(1, 1, N'USER', N'TÆ° váº¥n giÃºp mÃ¬nh máº«u Ä‘áº§m Ä‘i dá»± gala dáº¡ tiá»‡c tá»‘i sang trá»ng vá»›i?', N'NONE', N'RECOMMEND_OUTFIT'),
+(2, 1, N'AI_BOT', N'Dáº¡ AURALIÃˆ xin chÃ o chá»‹ VÃ¢n! Äá»‘i vá»›i dáº¡ tiá»‡c gala trang trá»ng, em trÃ¢n trá»ng gá»£i Ã½ máº«u Minimalist Silk Trench Dress phá»‘i cÃ¹ng tÃºi xÃ¡ch Heritage Tan Leather Handbag. Sá»± káº¿t há»£p nÃ y mang láº¡i diá»‡n máº¡o kiÃªu sa vÃ  quyá»n lá»±c tuyá»‡t Ä‘á»‘i áº¡.', N'NONE', N'RECOMMEND_OUTFIT');
 SET IDENTITY_INSERT ai_chat_messages OFF;
 GO
 
--- 15. AI Computer Vision Embeddings (Dữ liệu vector trích xuất từ ảnh)
+-- 15. AI Computer Vision Embeddings (Dá»¯ liá»‡u vector trÃ­ch xuáº¥t tá»« áº£nh)
 SET IDENTITY_INSERT ai_image_embeddings ON;
 INSERT INTO ai_image_embeddings (id, product_id, image_url, feature_vector_json, detected_category, confidence_score) VALUES
-(1, 1, N'assets/card_1.jpg', N'[0.125, 0.942, 0.881, 0.003, 0.514, 0.778, 0.334, 0.651]', N'Áo Vest Double-Breasted Tailored', 98.60),
-(2, 13, N'assets/card_4.jpg', N'[0.884, 0.112, 0.449, 0.912, 0.051, 0.228, 0.814, 0.199]', N'Túi Xách Da Thuộc Heritage Tan', 99.10);
+(1, 1, N'assets/card_1.jpg', N'[0.125, 0.942, 0.881, 0.003, 0.514, 0.778, 0.334, 0.651]', N'Ão Vest Double-Breasted Tailored', 98.60),
+(2, 13, N'assets/card_4.jpg', N'[0.884, 0.112, 0.449, 0.912, 0.051, 0.228, 0.814, 0.199]', N'TÃºi XÃ¡ch Da Thuá»™c Heritage Tan', 99.10);
 SET IDENTITY_INSERT ai_image_embeddings OFF;
 GO
 
--- 16. Abandoned Carts Recovery (Tiếp thị lại giỏ hàng bỏ quên)
+-- 16. Abandoned Carts Recovery (Tiáº¿p thá»‹ láº¡i giá» hÃ ng bá» quÃªn)
 SET IDENTITY_INSERT abandoned_carts ON;
 INSERT INTO abandoned_carts (id, user_id, user_email, cart_data_json, coupon_code_offered, status) VALUES
 (1, 2, N'thanhvan.nguyen@gmail.com', N'[{"id": 13, "name": "Heritage Tan Leather Handbag", "price": 24000000, "qty": 1}]', N'AURALIE2026', N'NOTIFIED');
 SET IDENTITY_INSERT abandoned_carts OFF;
 GO
 
--- 17. Inventory Batch Import Logs (Lịch sử nhập kho hàng loạt từ Admin Dashboard)
+-- 17. Inventory Batch Import Logs (Lá»‹ch sá»­ nháº­p kho hÃ ng loáº¡t tá»« Admin Dashboard)
 SET IDENTITY_INSERT inventory_imports ON;
 INSERT INTO inventory_imports (id, batch_code, supplier_name, total_quantity, total_cost, imported_by, notes) VALUES
-(1, N'IMP-BATCH-2026-001', N'Nhà Cung Cấp Milano Leather S.p.A (Ý)', 50, 450000000.00, N'Admin Executive', N'Nhập lô hàng len Cashmere và da thuộc thủ công BST Thu Đông 2026'),
-(2, N'IMP-BATCH-2026-002', N'Atelier Da Thuộc Florence (Ý)', 100, 680000000.00, N'Admin Executive', N'Nhập da bê thuộc Nappa hảo hạng khâu túi xách và giày boots'),
-(3, N'IMP-BATCH-2026-003', N'Xưởng Lụa Tơ Tằm Bảo Lộc (Việt Nam)', 200, 320000000.00, N'Admin Executive', N'Lụa tơ tằm Mulberry 100% nguyên bản dệt đầm dạ hội');
+(1, N'IMP-BATCH-2026-001', N'NhÃ  Cung Cáº¥p Milano Leather S.p.A (Ã)', 50, 450000000.00, N'Admin Executive', N'Nháº­p lÃ´ hÃ ng len Cashmere vÃ  da thuá»™c thá»§ cÃ´ng BST Thu ÄÃ´ng 2026'),
+(2, N'IMP-BATCH-2026-002', N'Atelier Da Thuá»™c Florence (Ã)', 100, 680000000.00, N'Admin Executive', N'Nháº­p da bÃª thuá»™c Nappa háº£o háº¡ng khÃ¢u tÃºi xÃ¡ch vÃ  giÃ y boots'),
+(3, N'IMP-BATCH-2026-003', N'XÆ°á»Ÿng Lá»¥a TÆ¡ Táº±m Báº£o Lá»™c (Viá»‡t Nam)', 200, 320000000.00, N'Admin Executive', N'Lá»¥a tÆ¡ táº±m Mulberry 100% nguyÃªn báº£n dá»‡t Ä‘áº§m dáº¡ há»™i');
 SET IDENTITY_INSERT inventory_imports OFF;
 GO
 
--- 18. Payment Transactions (Giao dịch SePay QR, COD)
+-- 18. Payment Transactions (Giao dá»‹ch SePay QR, COD)
 SET IDENTITY_INSERT payment_transactions ON;
 INSERT INTO payment_transactions (id, transaction_code, order_id, payment_method, amount, gateway_response_code, status) VALUES
 (1, N'SEPAY-TRANS-99882211', 1, N'SEPAY_QR', 18900000.00, N'00', N'SUCCESS'),
@@ -635,11 +651,11 @@ SET IDENTITY_INSERT payment_transactions OFF;
 GO
 
 PRINT N'===================================================================';
-PRINT N'>>> CHÚC MỪNG: ĐÃ KHỞI TẠO CSDL VÀ NẠP DỮ LIỆU MẪU SQL SERVER THÀNH CÔNG 100%!';
+PRINT N'>>> CHÃšC Má»ªNG: ÄÃƒ KHá»žI Táº O CSDL VÃ€ Náº P Dá»® LIá»†U MáºªU SQL SERVER THÃ€NH CÃ”NG 100%!';
 PRINT N'===================================================================';
 GO
 
--- Kiểm tra tổng kết số dòng dữ liệu từng bảng
+-- Kiá»ƒm tra tá»•ng káº¿t sá»‘ dÃ²ng dá»¯ liá»‡u tá»«ng báº£ng
 SELECT N'roles' AS TableName, COUNT(*) AS TotalRows FROM roles UNION ALL
 SELECT N'users', COUNT(*) FROM users UNION ALL
 SELECT N'categories', COUNT(*) FROM categories UNION ALL
@@ -652,3 +668,4 @@ SELECT N'product_reviews', COUNT(*) FROM product_reviews UNION ALL
 SELECT N'blogs', COUNT(*) FROM blogs UNION ALL
 SELECT N'payment_transactions', COUNT(*) FROM payment_transactions;
 GO
+

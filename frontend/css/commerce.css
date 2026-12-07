@@ -5,9 +5,40 @@
 .commerce-close { position:absolute; right:12px; top:8px; width:40px; height:40px; background:transparent; border:0; font-size:30px; cursor:pointer; color:#29251f; }
 .commerce-dialog label,.shipping-card label { display:block; margin:16px 0; font-size:.9rem; font-weight:600; }
 .commerce-dialog input,.commerce-dialog select,.shipping-card input,.shipping-card textarea { display:block; box-sizing:border-box; width:100%; padding:12px; margin-top:7px; border:1px solid #b9b1a4; border-radius:6px; background:#fff; color:#29251f; font:inherit; }
+.formatted-number-input { text-align:right; font-variant-numeric:tabular-nums lining-nums; letter-spacing:.01em; }
+.formatted-number-input:focus { border-color:#b88d35 !important; outline:2px solid rgba(184,141,53,.16); outline-offset:1px; }
+.formatted-number-input[aria-invalid="true"] { border-color:#b32727 !important; background:#fff7f7; }
 .commerce-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:24px; flex-wrap:wrap; }
 .commerce-actions button { padding:12px 18px; cursor:pointer; }
 .commerce-cancel { border:1px solid #b9b1a4; border-radius:6px; background:#fff; color:#29251f; }
+.commerce-dialog.refund-request-dialog { max-width:660px; padding:30px 32px 24px; background:linear-gradient(145deg,#fffdfa 0%,#fbf6ed 100%); border-color:#c9a24d; box-shadow:0 26px 80px rgba(32,25,14,.34), inset 0 1px 0 rgba(255,255,255,.9); }
+.commerce-dialog.batch-import-dialog { width:min(1180px, calc(100vw - 32px)); max-width:1180px; padding:26px 28px 22px; }
+.batch-import-dialog h2 { margin-bottom:14px; }
+.batch-import-dialog .commerce-actions { margin-top:16px; }
+.commerce-dialog.inventory-history-dialog { width:min(1180px, calc(100vw - 32px)); max-width:1180px; padding:26px 28px 22px; }
+.inventory-history-dialog h2 { margin-bottom:14px; }
+.refund-request-dialog h2 { margin-bottom:18px; padding-bottom:17px; border-bottom:1px solid rgba(201,162,77,.35); font-family:var(--font-sans,Arial,sans-serif); font-size:1.55rem; letter-spacing:-.02em; }
+.refund-request-form { display:grid; gap:15px; }
+.refund-request-intro { display:flex; align-items:flex-start; gap:13px; padding:15px 16px; border:1px solid #e6d5ad; border-radius:12px; background:linear-gradient(135deg,#fbf4e3,#fffdf8); }
+.refund-request-intro-icon { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border:1px solid #c9a24d; border-radius:50%; color:#aa7e27; background:#fffaf0; }
+.refund-request-eyebrow { display:block; color:#a47a28; font-size:.68rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.refund-request-intro p { margin:5px 0 0; color:#625b50; font-size:.86rem; line-height:1.55; }
+.refund-request-section-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:3px; padding-top:3px; color:#2e2a24; font-size:.82rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.refund-request-section-title::after { content:""; flex:1; height:1px; background:#e1d5c2; }
+.refund-request-section-title span { order:-2; }
+.refund-request-section-title small { order:-1; color:#a47a28; font-size:.65rem; font-weight:700; letter-spacing:.04em; text-transform:none; }
+.refund-request-form label { margin:0; color:#38322b; font-size:.82rem; font-weight:700; letter-spacing:.01em; }
+.refund-request-form label > span { color:#887f73; font-size:.73rem; font-weight:500; }
+.refund-request-form input,.refund-request-form select,.refund-request-form textarea { margin-top:7px; padding:12px 14px; border:1px solid #d3c5ae; border-radius:10px; background:rgba(255,255,255,.88); box-shadow:0 2px 8px rgba(67,51,28,.04); transition:border-color .2s,box-shadow .2s,background .2s; }
+.refund-request-form input:focus,.refund-request-form select:focus,.refund-request-form textarea:focus { border-color:#b88d35; outline:0; background:#fff; box-shadow:0 0 0 3px rgba(184,141,53,.14); }
+.refund-request-form textarea { min-height:98px; resize:vertical; line-height:1.5; }
+.refund-request-full { grid-column:1 / -1; }
+.refund-request-bank-title { margin-top:3px; }
+.refund-request-bank-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.refund-request-dialog .commerce-actions { margin-top:10px; padding-top:18px; border-top:1px solid rgba(201,162,77,.3); }
+.refund-request-dialog .commerce-actions button { min-height:42px; border-radius:9px; font-size:.77rem; font-weight:800; letter-spacing:.1em; }
+.refund-request-dialog .commerce-actions .btn-primary-luxury { min-width:158px; box-shadow:0 10px 22px rgba(172,128,43,.22); }
+.refund-request-dialog .commerce-cancel { min-width:88px; background:#fffdf9; }
 .commerce-recipient { background:#f4eee2; border-radius:8px; padding:5px 16px; }
 .commerce-details { display:grid; grid-template-columns:130px 1fr; gap:10px 16px; overflow-wrap:anywhere; }
 .commerce-details dt { font-weight:600; }
@@ -32,11 +63,30 @@
 .shipping-save-actions p { color:#777; font-size:.82rem; text-align:center; }
 @media(max-width:850px) { .shipping-form-grid { grid-template-columns:1fr; gap:20px; } .shipping-heading h1 { font-size:1.5rem; } }
 @media(max-width:480px) { .shipping-heading.page-section { padding:18px 14px 14px; } .shipping-content.page-section { padding:0 14px 24px; } .shipping-page .shipping-card { padding:20px; } .shipping-location .address-picker { grid-template-columns:1fr; } .shipping-save-actions button { min-width:0; width:100%; } }
-.cart-select-all { display:flex; gap:12px; align-items:center; padding:16px 0; font-weight:600; flex-wrap:wrap; }
-.cart-select-all span { margin-left:auto; color:#666; font-weight:400; font-size:.85rem; }
-.cart-select-all input,.cart-item-select { accent-color:#ad8635; width:20px; height:20px; cursor:pointer; flex-shrink:0; }
+.cart-select-all { display:flex; gap:12px; align-items:flex-start; padding:0 0 16px; font-weight:600; line-height:20px; flex-wrap:wrap; }
+.cart-select-all span { margin-left:auto; color:#666; font-weight:400; font-size:.85rem; line-height:20px; }
+.cart-select-all input,.cart-item-select { accent-color:#ad8635; box-sizing:border-box; width:20px !important; height:20px !important; margin:0; cursor:pointer; flex:0 0 20px; }
 .cart-delete-btn { display:inline-flex; align-items:center; justify-content:center; min-width:32px; min-height:32px; background:none; border:0; color:#a00; font-size:1.2rem; cursor:pointer; }
 .cart-stock-hint { color:#8a6a2b; font-size:.75rem; margin-top:.25rem; }
+.cart-item-card.is-locked {
+  filter: grayscale(.9);
+  opacity: .68;
+  background: #eeeeee !important;
+  border-color: #c8c8c8 !important;
+}
+.cart-item-card.is-locked img { filter: grayscale(1); }
+.cart-item-card.is-locked .cart-item-select { cursor:not-allowed; }
+.cart-item-card.is-locked .quantity-control { opacity:.65; }
+.cart-locked-notice {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  margin-top:.35rem;
+  color:#777;
+  font-size:.78rem;
+  font-weight:600;
+}
+.cart-locked-notice i { color:#777; }
 .payment-method-selector { display:none; }
 .checkout-layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:20px; align-items:start; }
 .checkout-heading.page-section { padding:24px 24px 12px; max-width:1280px; }
@@ -62,6 +112,36 @@
 .checkout-coupon { display:flex; gap:8px; margin-top:8px; }
 .checkout-coupon input { min-width:0; width:100%; border:1px solid #ccc; border-radius:6px; padding:10px; }
 .checkout-coupon button { flex:none; white-space:nowrap; padding-inline:12px; }
+.checkout-voucher-wallet { margin-top: .85rem; padding: 1rem; border: 1px solid #e5dac8; border-radius: 12px; background: linear-gradient(145deg, #fffdf9, #faf6ee); }
+.voucher-wallet-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; margin-bottom:.8rem; }
+.voucher-wallet-head strong { display:block; color:var(--primary-dark); font-size:.95rem; }
+.voucher-wallet-head small { display:block; margin-top:.25rem; color:var(--text-muted); font-size:.75rem; line-height:1.45; }
+.voucher-wallet-count { flex:none; color:#9a762b; background:#f7ecd0; border:1px solid #e2c67d; border-radius:999px; padding:.22rem .55rem; font-size:.68rem; font-weight:700; white-space:nowrap; }
+.voucher-wallet-list { display:grid; gap:.55rem; }
+.voucher-choice { position:relative; display:grid; grid-template-columns:1.05rem minmax(0,1fr) auto; align-items:start; gap:.65rem; padding:.7rem .72rem; border:1px solid #e3d9ca; border-radius:10px; background:#fff; cursor:pointer; transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.voucher-choice:hover { border-color:#c9a24d; box-shadow:0 4px 14px rgba(158,122,46,.1); }
+.voucher-choice:has(input:checked) { border-color:#c9a24d; background:#fffaf0; box-shadow:0 0 0 2px rgba(201,162,77,.12); }
+.voucher-choice input { position:absolute; opacity:0; pointer-events:none; }
+.voucher-choice-radio { width:1rem; height:1rem; margin-top:.12rem; border:1.5px solid #b9ac99; border-radius:50%; background:#fff; box-sizing:border-box; }
+.voucher-choice input:checked + .voucher-choice-radio { border:4px solid var(--accent-gold); }
+.voucher-choice-body { min-width:0; display:grid; gap:.22rem; }
+.voucher-choice-topline { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0; }
+.voucher-choice-topline strong { min-width:0; overflow:hidden; color:var(--primary-dark); font-size:.8rem; text-overflow:ellipsis; white-space:nowrap; }
+.voucher-choice-topline b { flex:none; color:#a57920; font-size:.72rem; white-space:nowrap; }
+.voucher-choice-body small { color:var(--text-muted); font-size:.7rem; line-height:1.35; }
+.voucher-choice-meta { display:flex; flex-wrap:wrap; gap:.25rem .55rem; color:#8a7a65; font-size:.66rem; line-height:1.35; }
+.voucher-choice-meta span + span { color:#a12727; }
+.voucher-choice-status { align-self:center; color:#aa812c; font-size:.68rem; font-weight:700; }
+.voucher-choice input:checked ~ .voucher-choice-status { color:#2e7d32; }
+.voucher-choice-none { background:#fbfaf7; }
+.voucher-choice-none .voucher-choice-body small { color:#8a8175; }
+.voucher-wallet-empty { margin:0; color:var(--text-muted); font-size:.8rem; line-height:1.5; }
+@media (max-width: 520px) {
+  .checkout-voucher-wallet { padding:.75rem; }
+  .voucher-choice { grid-template-columns:1.05rem minmax(0,1fr); }
+  .voucher-choice-status { display:none; }
+  .voucher-choice-topline { align-items:flex-start; flex-direction:column; gap:.15rem; }
+}
 .checkout-order-note { font-size:.85rem; color:#666; margin-top:20px; }
 .checkout-delivery select,.checkout-delivery input { font:inherit; width:100%; padding:12px; border:1px solid #b9b1a4; border-radius:6px; background:#fff; margin:8px 0 12px; box-sizing:border-box; }
 .checkout-line { display:flex; gap:16px; padding:16px 0; border-bottom:1px solid #eee; }
@@ -77,6 +157,7 @@
 .delivery-person { display:flex; flex-direction:column; gap:5px; overflow-wrap:anywhere; }
 .delivery-label { color:#777; font-size:.8rem; }
 .delivery-location p { margin:6px 0 0; line-height:1.6; overflow-wrap:anywhere; }
+.delivery-address-warning { margin:8px 0 0; color:#9b2c2c; font-size:.82rem; line-height:1.5; }
 .delivery-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
 .delivery-actions button,.delivery-actions a { color:#876222; background:#fff; border:1px solid #d7c496; border-radius:6px; padding:9px 12px; text-decoration:none; font:inherit; font-size:.85rem; cursor:pointer; white-space:nowrap; }
 .delivery-actions a { border:0; padding:9px 0; }
@@ -128,4 +209,5 @@
 #sepay-hold-countdown { margin:10px 0 16px; text-align:center; color:#80642b; font-size:.82rem; font-weight:600; }
 #sepay-hold-countdown.is-expired { color:#a12727; }
 #sepay-checkout-modal #close-sepay-modal { position:absolute; top:10px; right:12px; z-index:5; width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#fff; color:#222; border:1px solid #c9a24d; border-radius:50%; font-size:26px; cursor:pointer; }
+@media(max-width:600px) { .commerce-dialog.refund-request-dialog { padding:24px 18px 18px; border-radius:14px; } .refund-request-bank-grid { grid-template-columns:1fr; gap:15px; } .refund-request-dialog .commerce-actions { justify-content:stretch; } .refund-request-dialog .commerce-actions button { flex:1 1 140px; } }
 @media(max-width:480px) { .commerce-dialog { padding:24px 18px; } .commerce-details { grid-template-columns:1fr; gap:5px; } .commerce-details dd { margin-bottom:10px; } .shipping-card { margin:20px 12px; padding:22px; } }

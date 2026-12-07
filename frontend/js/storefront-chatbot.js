@@ -163,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
       msgContainer.appendChild(userMsg);
     };
 
-    const appendBotBubble = ({ reply, recommendedProducts = [], coupon = null }) => {
+    const appendBotBubble = ({ reply, recommendedProducts = [], coupon = null, messageId = null, feedbackStatus = null, sessionCode = null }) => {
       const botMsg = document.createElement('div');
       botMsg.style.cssText = 'background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 90%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;';
 
@@ -180,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </a>
               <div style="flex: 1; min-width:0; font-size: 0.74rem;">
                 <a href="${productHref}" class="chat-view-product-link" data-id="${pid}" style="font-weight:700; display:block; color:#121212; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escape(p.name)}</a>
-                <span style="color: var(--accent-gold); font-weight: bold;">${Number(p.price || 0).toLocaleString('vi-VN')} ₫</span>
+                <span style="color: var(--accent-gold); font-weight: bold;">${Number(p.price || 0).toLocaleString('en-US')} ₫</span>
                 <a href="${productHref}" class="chat-view-product-link" data-id="${pid}" style="display:block;font-size:0.68rem;color:#666;text-decoration:underline;margin-top:2px;">Xem chi tiết →</a>
               </div>
               <button type="button" class="chat-add-cart-btn" data-id="${pid}" data-name="${escape(p.name)}" style="background: var(--primary-dark); color: var(--accent-gold); border: 1px solid var(--accent-gold); padding: 0.35rem 0.55rem; border-radius: 4px; font-size: 0.68rem; cursor: pointer; font-weight: 600; flex-shrink:0;">
@@ -205,7 +205,64 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
       }
 
+      const feedbackMessageId = Number(messageId);
+      if (Number.isSafeInteger(feedbackMessageId) && feedbackMessageId > 0) {
+        html += `
+          <div class="ai-feedback-bar" data-ai-feedback="${feedbackMessageId}" style="display:flex;align-items:center;gap:.45rem;margin-top:.7rem;padding-top:.55rem;border-top:1px solid var(--border-light);font-size:.7rem;color:#777;">
+            <span style="margin-right:.15rem;">Câu trả lời này hữu ích?</span>
+            <button type="button" data-feedback="HELPFUL" title="Hữu ích" style="border:1px solid #d9e8dc;background:#f4fbf5;color:#2e7d32;border-radius:14px;padding:.25rem .5rem;cursor:pointer;"><i class="fa-regular fa-thumbs-up"></i> Có</button>
+            <button type="button" data-feedback="NOT_HELPFUL" title="Chưa đúng" style="border:1px solid #ead7d7;background:#fff8f8;color:#a33a3a;border-radius:14px;padding:.25rem .5rem;cursor:pointer;"><i class="fa-regular fa-thumbs-down"></i> Chưa đúng</button>
+          </div>
+        `;
+      }
+
       botMsg.innerHTML = html;
+      const feedbackBar = botMsg.querySelector('.ai-feedback-bar');
+      if (feedbackBar) {
+        const feedbackButtons = [...feedbackBar.querySelectorAll('button[data-feedback]')];
+        const paintFeedback = (value) => {
+          feedbackButtons.forEach(button => {
+            const selected = button.dataset.feedback === value;
+            button.style.fontWeight = selected ? '700' : '400';
+            button.style.boxShadow = selected ? '0 0 0 2px rgba(212,175,55,.25)' : 'none';
+          });
+          const label = feedbackBar.querySelector('span');
+          if (label && value) label.textContent = value === 'HELPFUL' ? 'Đã ghi nhận: Hữu ích.' : 'Đã ghi nhận: Chưa đúng.';
+        };
+        if (feedbackStatus) paintFeedback(feedbackStatus);
+        feedbackButtons.forEach(button => {
+          button.addEventListener('click', async () => {
+            const value = button.dataset.feedback;
+            let feedbackNote = '';
+            if (value === 'NOT_HELPFUL' && typeof window.Commerce?.dialog === 'function') {
+              const noteResult = await window.Commerce.dialog(
+                'Giúp AURALIÈ cải thiện tư vấn',
+                '<label>Điểm nào chưa đúng? <textarea name="note" maxlength="500" rows="3" placeholder="Ví dụ: Tôi hỏi quần tây nhưng AI lại gợi ý blazer."></textarea></label>',
+                'Gửi phản hồi',
+                undefined,
+                'Bỏ qua'
+              );
+              feedbackNote = String(noteResult?.note || '').trim().slice(0, 500);
+            }
+            feedbackButtons.forEach(item => { item.disabled = true; item.style.opacity = '.65'; });
+            try {
+              await window.Commerce.request('/api/v1/ai/chat/feedback', {
+                method: 'POST',
+                body: JSON.stringify({
+                  messageId: feedbackMessageId,
+                  feedback: value,
+                  ...(feedbackNote ? { note: feedbackNote } : {}),
+                  sessionCode: sessionCode || localStorage.getItem(CHAT_SESSION_KEY) || undefined
+                })
+              });
+              paintFeedback(value);
+            } catch (error) {
+              feedbackButtons.forEach(item => { item.disabled = false; item.style.opacity = '1'; });
+              await window.Commerce?.notify?.(error.message || 'Không thể ghi nhận phản hồi lúc này.');
+            }
+          });
+        });
+      }
       botMsg.querySelectorAll('.chat-product-card').forEach(cardEl => {
         cardEl.addEventListener('click', (e) => {
           if (e.target.closest('.chat-add-cart-btn')) return;
@@ -283,7 +340,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 appendBotBubble({
                   reply: m.message_text,
                   recommendedProducts: m.metadata?.recommendedProducts || [],
-                  coupon: m.metadata?.coupon || null
+                  coupon: m.metadata?.coupon || null,
+                  messageId: m.id,
+                  feedbackStatus: m.feedback_status,
+                  sessionCode: res?.session?.session_code || targetCode
                 });
               }
             });
@@ -544,7 +604,9 @@ document.addEventListener('DOMContentLoaded', () => {
         appendBotBubble({
           reply: result?.reply || 'AURALIÈ AI Concierge đã tiếp nhận yêu cầu của Quý khách.',
           recommendedProducts: result?.recommendedProducts || (result?.recommendedProduct ? [result.recommendedProduct] : []),
-          coupon: result?.coupon || null
+          coupon: result?.coupon || null,
+          messageId: result?.aiMessageId,
+          sessionCode: result?.sessionCode
         });
       } catch (error) {
         appendBotBubble({
@@ -582,7 +644,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 17. AI Image-Based Product Search Modal (Computer Vision Search)
   window.openAIImageSearchModal = () => {
-    if (document.querySelector('.image-search-dialog')) return;
+    const previousModal = document.querySelector('.image-search-dialog');
+    if (previousModal) {
+      if (previousModal.open) return;
+      previousModal.remove();
+    }
     const modal = document.createElement('dialog');
     modal.className = 'image-search-dialog';
     modal.setAttribute('aria-labelledby', 'ai-search-title');
@@ -638,23 +704,38 @@ document.addEventListener('DOMContentLoaded', () => {
       processing.style.display = 'block';
       try {
         const imageData = await readAsDataUrl(file);
-        const data = await window.Commerce.request('/api/v1/ai/search-image', {
+        const context = typeof window.getCatalogSearchContext === 'function'
+          ? window.getCatalogSearchContext()
+          : {};
+        const envelope = await window.Commerce.request('/api/v1/products/visual-search', {
           method: 'POST',
-          body: JSON.stringify({ imageData })
+          responseEnvelope: true,
+          body: JSON.stringify({ imageData, ...context, limit: 15 })
         });
-        const items = Array.isArray(data?.recommendations) ? data.recommendations : [];
+        const data = envelope?.data || [];
+        const meta = envelope?.meta || {};
+        if (document.getElementById('product-grid-container') && typeof window.activateVisualSearch === 'function') {
+          window.activateVisualSearch(imageData, envelope);
+          // Kết quả được render vào catalog giống tìm kiếm bằng văn bản.
+          // Xóa dialog ngay để lần bấm camera tiếp theo luôn tạo được phiên mới.
+          if (modal.open) modal.close();
+          modal.remove();
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const items = Array.isArray(data) ? data : [];
         resultBox.innerHTML = `
           <div style="font-size: 0.8rem; color: #2e7d32; font-weight: bold; margin-bottom: 0.5rem;">
             ✓ Phân tích AI (${data?.aiProvider === 'gemini' ? 'Gemini Vision' : 'Smart DB'}):
           </div>
-          <p style="font-size: 0.82rem; color: #333; margin: 0 0 0.75rem 0; line-height: 1.5;">${esc(data?.analysis || '')}</p>
+          <p style="font-size: 0.82rem; color: #333; margin: 0 0 0.75rem 0; line-height: 1.5;">${esc(meta?.analysis || '')}</p>
           <div style="display:flex;flex-direction:column;gap:0.5rem;">
             ${items.map(p => `
               <div style="display: flex; gap: 0.75rem; align-items: center; background: #faf8f5; padding: 0.5rem; border-radius: 6px;">
                 <img src="${esc(p.img || 'assets/card_1.jpg')}" alt="${esc(p.name)}" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;">
                 <div style="min-width:0;flex:1;">
                   <strong style="font-size: 0.85rem;display:block;">${esc(p.name)}</strong>
-                  <div style="font-size: 0.8rem; color: var(--accent-gold); font-weight: bold;">${Number(p.price || 0).toLocaleString('vi-VN')} ₫</div>
+                  <div style="font-size: 0.8rem; color: var(--accent-gold); font-weight: bold;">${Number(p.price || 0).toLocaleString('en-US')} ₫</div>
                 </div>
                 <a href="index.html?product=${Number(p.id)}#catalog" class="btn-primary-luxury ai-visual-view-btn" data-id="${Number(p.id)}" style="padding: 0.4rem 0.7rem; font-size: 0.72rem; text-decoration:none; white-space:nowrap;">Xem</a>
               </div>

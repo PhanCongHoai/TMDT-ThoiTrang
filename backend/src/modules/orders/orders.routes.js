@@ -21,6 +21,18 @@ router.get(
   OrderController.getPaymentTransactions
 );
 
+// Khách hàng gửi và xem lịch sử yêu cầu hoàn tiền thủ công của đơn hàng
+router.post(
+  '/orders/:id/refund-requests',
+  verifyToken,
+  OrderController.createRefundRequest
+);
+router.get(
+  '/orders/:id/refund-requests',
+  verifyToken,
+  OrderController.getRefundRequests
+);
+
 // Chi tiết đơn hàng (hỗ trợ kiểm tra quyền sở hữu IDOR)
 router.get(
   '/orders/:id',

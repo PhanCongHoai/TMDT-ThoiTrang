@@ -222,9 +222,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="card-body" style="padding: 1rem;">
                   <h4 class="card-title" style="font-size: 0.95rem;"><a href="index.html?search=${encodeURIComponent(p.name)}#catalog" style="color:inherit;text-decoration:none;">${escapeBlogHtml(p.name)}</a></h4>
-                  <div class="card-price-row" style="margin-top: 0.5rem;">
-                    <span class="card-price" style="font-size: 0.95rem;">${Number(p.price || 0).toLocaleString('vi-VN')} ₫</span>
-                    <button type="button" class="btn-add-cart" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;"><i class="fa-solid fa-bag-shopping"></i> Mua</button>
+                  <div class="card-price-row shop-look-price-row">
+                    <span class="card-price shop-look-price">${Number(p.price || 0).toLocaleString('en-US')} ₫</span>
+                    <button type="button" class="btn-add-cart shop-look-add-btn" aria-label="Thêm ${escapeBlogHtml(p.name)} vào giỏ hàng"><i class="fa-solid fa-bag-shopping"></i><span>Mua</span></button>
                   </div>
                 </div>
               </div>

@@ -20,8 +20,7 @@ async function run() {
   // 1. UNIT TEST: State Machine Transitions
   console.log('\n[1/4] Unit Test: Order State Machine Transitions...');
   assert.ok(OrderStateMachine.validateTransition(ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED));
-  assert.ok(OrderStateMachine.validateTransition(ORDER_STATUS.CONFIRMED, ORDER_STATUS.PROCESSING));
-  assert.ok(OrderStateMachine.validateTransition(ORDER_STATUS.PROCESSING, ORDER_STATUS.SHIPPED, { payment_method: 'COD' }));
+  assert.ok(OrderStateMachine.validateTransition(ORDER_STATUS.CONFIRMED, ORDER_STATUS.SHIPPED, { payment_method: 'COD' }));
   assert.ok(OrderStateMachine.validateTransition(ORDER_STATUS.SHIPPED, ORDER_STATUS.COMPLETED));
 
   let illegalBlocked = false;
@@ -54,7 +53,7 @@ async function run() {
   });
 
   assert.strictEqual(order.totalAmount, itemPrice, 'Backend price must override client price');
-  assert.strictEqual(order.status, 'CONFIRMED');
+  assert.strictEqual(order.status, 'PENDING');
 
   const myOrders = await OrderService.getMyOrders(regUser.user.id);
   assert.ok(myOrders.items.some(o => o.order_code === order.orderCode));

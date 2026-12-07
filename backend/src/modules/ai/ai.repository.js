@@ -71,8 +71,9 @@ class AiChatRepository {
     metadata = null
   }) {
     const metadataJson = metadata ? JSON.stringify(metadata) : null;
-    await query(`
+    const result = await query(`
       INSERT INTO ai_chat_messages (session_id, sender_type, message_text, attachment_type, attachment_url, intent_detected, metadata_json, created_at)
+      OUTPUT INSERTED.id AS message_id
       VALUES (@sessionId, @senderType, @messageText, @attachmentType, @attachmentUrl, @intentDetected, @metadataJson, SYSDATETIME());
       UPDATE ai_chat_sessions SET updated_at = SYSDATETIME() WHERE id = @sessionId;
     `, {
@@ -84,6 +85,7 @@ class AiChatRepository {
       intentDetected,
       metadataJson
     });
+    return Number(result.recordset?.[0]?.message_id || 0) || null;
   }
 
   static async getHistory(sessionCode, { userId = null, limit = 50, includeClosed = false } = {}) {
@@ -117,9 +119,11 @@ class AiChatRepository {
     }
 
     const msgRes = await query(`
-      SELECT id, sender_type, message_text, attachment_type, attachment_url, intent_detected, metadata_json, created_at
+      SELECT id, sender_type, message_text, attachment_type, attachment_url, intent_detected, metadata_json,
+             feedback_status, feedback_note, feedback_at, created_at
       FROM (
-        SELECT TOP (@limit) id, sender_type, message_text, attachment_type, attachment_url, intent_detected, metadata_json, created_at
+        SELECT TOP (@limit) id, sender_type, message_text, attachment_type, attachment_url, intent_detected, metadata_json,
+               feedback_status, feedback_note, feedback_at, created_at
         FROM ai_chat_messages
         WHERE session_id = @sessionId
         ORDER BY id DESC
@@ -133,6 +137,36 @@ class AiChatRepository {
     }));
 
     return { session, messages };
+  }
+
+  static async saveFeedback({ messageId, feedback, note = null, sessionCode, userId = null }) {
+    const result = await query(`
+      UPDATE m
+      SET feedback_status = @feedback,
+          feedback_note = @note,
+          feedback_at = SYSUTCDATETIME()
+      OUTPUT INSERTED.id AS message_id, INSERTED.feedback_status AS feedback_status,
+             INSERTED.feedback_note AS feedback_note, INSERTED.feedback_at AS feedback_at
+      FROM ai_chat_messages m
+      JOIN ai_chat_sessions s ON s.id = m.session_id
+      WHERE m.id = @messageId
+        AND m.sender_type = N'AI_BOT'
+        AND s.session_code = @sessionCode
+        AND ((s.user_id IS NULL AND @userId IS NULL) OR s.user_id = @userId)
+    `, {
+      messageId,
+      feedback,
+      note: note || null,
+      sessionCode,
+      userId: userId || null
+    });
+
+    if (!result.recordset?.length) {
+      const error = new Error('Không tìm thấy câu trả lời AI hoặc phiên trò chuyện không thuộc tài khoản này.');
+      error.statusCode = 404;
+      throw error;
+    }
+    return result.recordset[0];
   }
 
   static async listSessions({ userId = null, sessionCodes = [], page = 1, limit = 10, returnMeta = false } = {}) {
@@ -218,13 +252,31 @@ class AiChatRepository {
     return true;
   }
 
-  static async findMatchingProducts({ keywords = [], categorySlugs = [], limit = 3 } = {}) {
+  static async findMatchingProducts({ keywords = [], categorySlugs = [], searchTerm = null, minPrice = null, maxPrice = null, limit = 3 } = {}) {
     const conditions = [
       'p.is_active = 1',
       'COALESCE(c.is_active, 1) = 1',
       'COALESCE(stock.stock_quantity, 0) > 0'
     ];
     const params = { limit };
+
+    const cleanSearchTerm = typeof searchTerm === 'string' ? searchTerm.trim().slice(0, 120) : '';
+    const numericMinPrice = minPrice !== undefined && minPrice !== null && minPrice !== ''
+      && Number.isFinite(Number(minPrice)) && Number(minPrice) >= 0 ? Number(minPrice) : null;
+    const numericMaxPrice = maxPrice !== undefined && maxPrice !== null && maxPrice !== ''
+      && Number.isFinite(Number(maxPrice)) && Number(maxPrice) >= 0 ? Number(maxPrice) : null;
+    if (cleanSearchTerm) {
+      conditions.push('(p.name LIKE @searchTerm OR p.slug LIKE @searchTerm OR p.description LIKE @searchTerm)');
+      params.searchTerm = `%${cleanSearchTerm}%`;
+    }
+    if (numericMinPrice !== null) {
+      conditions.push('price.product_price >= @minPrice');
+      params.minPrice = numericMinPrice;
+    }
+    if (numericMaxPrice !== null) {
+      conditions.push('price.product_price <= @maxPrice');
+      params.maxPrice = numericMaxPrice;
+    }
 
     if (categorySlugs.length > 0) {
       conditions.push(`c.slug IN (${categorySlugs.map((_, i) => `@cat${i}`).join(',')})`);
@@ -239,13 +291,14 @@ class AiChatRepository {
 
     const res = await query(`
       SELECT TOP (@limit)
-        p.id, p.name, p.base_price AS price, p.material, p.fit,
+        p.id, p.name, COALESCE(price.product_price, 0) AS price, p.material, p.fit,
         c.name AS category, c.slug AS catSlug,
         COALESCE(img.image_url, 'assets/card_1.jpg') AS img,
         COALESCE(stock.stock_quantity, 0) AS stock_quantity
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       OUTER APPLY (SELECT SUM(pv.stock_quantity) AS stock_quantity FROM product_variants pv WHERE pv.product_id = p.id) stock
+      OUTER APPLY (SELECT MIN(pv.variant_price) AS product_price FROM product_variants pv WHERE pv.product_id = p.id) price
       LEFT JOIN (
         SELECT product_id, image_url, ROW_NUMBER() OVER(PARTITION BY product_id ORDER BY is_thumbnail DESC, id ASC) AS rn
         FROM product_images
@@ -256,16 +309,106 @@ class AiChatRepository {
     return res.recordset;
   }
 
+  static async findProductDetails({ productId = null, searchTerm = null, limit = 3 } = {}) {
+    const numericProductId = Number.isSafeInteger(Number(productId)) && Number(productId) > 0
+      ? Number(productId)
+      : null;
+    const cleanSearchTerm = typeof searchTerm === 'string' ? searchTerm.trim().slice(0, 120) : '';
+    const res = await query(`
+      SELECT TOP (@limit)
+        p.id, p.name, p.slug, p.description, COALESCE(price.product_price, 0) AS price,
+        p.material, p.fit, p.lining, p.hardware, p.origin,
+        c.name AS category, c.slug AS category_slug,
+        COALESCE(stock.stock_quantity, 0) AS stock_quantity,
+        sizes.available_sizes,
+        colors.available_colors,
+        COALESCE(img.image_url, 'assets/card_1.jpg') AS img
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      OUTER APPLY (
+        SELECT SUM(pv.stock_quantity) AS stock_quantity
+        FROM product_variants pv
+        WHERE pv.product_id = p.id
+      ) stock
+      OUTER APPLY (
+        SELECT MIN(pv.variant_price) AS product_price
+        FROM product_variants pv
+        WHERE pv.product_id = p.id
+      ) price
+      OUTER APPLY (
+        SELECT TOP 1 image_url
+        FROM product_images
+        WHERE product_id = p.id
+        ORDER BY is_thumbnail DESC, id ASC
+      ) img
+      OUTER APPLY (
+        SELECT STRING_AGG(CONVERT(nvarchar(max), values_by_size.size), N', ') AS available_sizes
+        FROM (SELECT DISTINCT size FROM product_variants WHERE product_id = p.id) values_by_size
+      ) sizes
+      OUTER APPLY (
+        SELECT STRING_AGG(CONVERT(nvarchar(max), values_by_color.color), N', ') AS available_colors
+        FROM (SELECT DISTINCT color FROM product_variants WHERE product_id = p.id) values_by_color
+      ) colors
+      WHERE p.is_active = 1
+        AND COALESCE(c.is_active, 1) = 1
+        AND (@productId IS NOT NULL AND p.id = @productId
+             OR @productId IS NULL AND @searchTerm IS NOT NULL
+             AND (p.name LIKE @searchTerm OR p.slug LIKE @searchTerm OR p.description LIKE @searchTerm))
+      ORDER BY CASE WHEN @productId IS NOT NULL AND p.id = @productId THEN 0 ELSE 1 END, p.id DESC
+    `, {
+      productId: numericProductId,
+      searchTerm: cleanSearchTerm ? `%${cleanSearchTerm}%` : null,
+      limit
+    });
+
+    return res.recordset;
+  }
+
+  static async findProductAvailability({ productId = null, searchTerm = null, size = null, color = null, limit = 5 } = {}) {
+    const numericProductId = Number.isSafeInteger(Number(productId)) && Number(productId) > 0
+      ? Number(productId)
+      : null;
+    const cleanSearchTerm = typeof searchTerm === 'string' ? searchTerm.trim().slice(0, 120) : '';
+    const cleanSize = typeof size === 'string' && size.trim() ? size.trim().slice(0, 20) : null;
+    const cleanColor = typeof color === 'string' && color.trim() ? color.trim().slice(0, 100) : null;
+    const res = await query(`
+      SELECT TOP (@limit)
+        p.id AS product_id, p.name, p.slug,
+        pv.id AS variant_id, pv.sku, pv.size, pv.color,
+        pv.stock_quantity,
+        CASE WHEN pv.stock_quantity > 0 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS in_stock
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.is_active = 1
+        AND COALESCE(c.is_active, 1) = 1
+        AND (@productId IS NULL OR p.id = @productId)
+        AND (@searchTerm IS NULL OR p.name LIKE @searchTerm OR p.slug LIKE @searchTerm)
+        AND (@size IS NULL OR pv.size = @size)
+        AND (@color IS NULL OR pv.color = @color)
+      ORDER BY CASE WHEN pv.stock_quantity > 0 THEN 0 ELSE 1 END, p.id, pv.id
+    `, {
+      productId: numericProductId,
+      searchTerm: cleanSearchTerm ? `%${cleanSearchTerm}%` : null,
+      size: cleanSize,
+      color: cleanColor,
+      limit
+    });
+    return res.recordset;
+  }
+
   static async findBestSellers(limit = 3) {
     const res = await query(`
       SELECT TOP (@limit)
-        p.id, p.name, p.base_price AS price, p.material, p.fit,
+        p.id, p.name, COALESCE(price.product_price, 0) AS price, p.material, p.fit,
         c.name AS category, c.slug AS catSlug,
         COALESCE(img.image_url, 'assets/card_1.jpg') AS img,
+        COALESCE(stock.stock_quantity, 0) AS stock_quantity,
         COALESCE(sales.sold_units, 0) AS sold_units
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       OUTER APPLY (SELECT SUM(pv.stock_quantity) AS stock_quantity FROM product_variants pv WHERE pv.product_id = p.id) stock
+      OUTER APPLY (SELECT MIN(pv.variant_price) AS product_price FROM product_variants pv WHERE pv.product_id = p.id) price
       OUTER APPLY (
         SELECT SUM(CONVERT(bigint, oi.quantity)) AS sold_units
         FROM order_items oi
@@ -313,11 +456,56 @@ class AiChatRepository {
     return res.recordset;
   }
 
+  static async findUserOrderDetails(userId, orderCode = null) {
+    const cleanCode = typeof orderCode === 'string' && orderCode.trim()
+      ? orderCode.trim().slice(0, 64).toUpperCase()
+      : null;
+    const res = await query(`
+      SELECT TOP 30
+        o.order_code, o.status, o.payment_status, o.payment_method,
+        o.total_amount, o.discount_amount, o.shipping_fee, o.created_at,
+        oi.product_name, oi.quantity, oi.price, oi.size, oi.color, oi.sku
+      FROM orders o
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      WHERE o.user_id = @userId
+        AND (@orderCode IS NULL OR UPPER(o.order_code) = @orderCode)
+      ORDER BY o.created_at DESC, oi.id ASC
+    `, { userId, orderCode: cleanCode });
+
+    const grouped = new Map();
+    for (const row of res.recordset) {
+      if (!grouped.has(row.order_code)) {
+        grouped.set(row.order_code, {
+          order_code: row.order_code,
+          status: row.status,
+          payment_status: row.payment_status,
+          payment_method: row.payment_method,
+          total_amount: row.total_amount,
+          discount_amount: row.discount_amount,
+          shipping_fee: row.shipping_fee,
+          created_at: row.created_at,
+          items: []
+        });
+      }
+      if (row.product_name) {
+        grouped.get(row.order_code).items.push({
+          product_name: row.product_name,
+          quantity: row.quantity,
+          price: row.price,
+          size: row.size,
+          color: row.color,
+          sku: row.sku
+        });
+      }
+    }
+    return [...grouped.values()].slice(0, 3);
+  }
+
   static async findUserSummary(userId) {
     if (!userId) return null;
     const { membershipJoin } = require('../users/membership');
     const res = await query(`
-      SELECT u.id, u.full_name, membership.vip_tier, u.vip_points, spent.total_spent
+      SELECT u.id, u.full_name, membership.vip_tier, u.vip_points
       FROM users u
       ${membershipJoin}
       WHERE u.id = @userId

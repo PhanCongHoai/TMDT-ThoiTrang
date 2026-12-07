@@ -1,3 +1,5 @@
+import { ConsentManager } from './consentManager.js';
+
 const SESSION_KEY = 'auralie_session_id';
 const SESSION_TS_KEY = 'auralie_session_last_ts';
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 phút không hoạt động -> session mới
@@ -55,7 +57,7 @@ export const SessionManager = {
     }
     sessionStorage.setItem(SESSION_TS_KEY, String(now));
 
-    if (isNew) {
+    if (isNew && ConsentManager.isAnalyticsAllowed()) {
       this.notifyStart(sessionId, anonymousId);
     }
     return sessionId;
@@ -89,6 +91,7 @@ export const SessionManager = {
   },
 
   sendHeartbeat(sessionId, ended = false) {
+    if (!ConsentManager.isAnalyticsAllowed()) return;
     const payload = JSON.stringify({ session_id: sessionId, ended });
     const token = sessionStorage.getItem('auralie_token');
     if (ended) {

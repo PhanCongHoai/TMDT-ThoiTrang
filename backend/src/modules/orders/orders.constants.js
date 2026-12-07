@@ -4,9 +4,9 @@
  */
 
 const ORDER_STATUS = Object.freeze({
-  PENDING: 'PENDING',       // Chờ thanh toán / Chờ xác nhận
-  CONFIRMED: 'CONFIRMED',   // Đã xác nhận / Đã thanh toán
-  PROCESSING: 'PROCESSING', // Đang đóng gói / May đo thủ công
+  PENDING: 'PENDING',       // Đang chờ kho kiểm tra và xác nhận
+  CONFIRMED: 'CONFIRMED',   // Đã xác nhận, kho đã ghi nhận xuất và chờ bên vận chuyển lấy
+  PROCESSING: 'PROCESSING', // Trạng thái cũ: đang xử lý kho
   SHIPPED: 'SHIPPED',       // Đang giao hàng
   COMPLETED: 'COMPLETED',   // Giao hàng thành công
   CANCELLED: 'CANCELLED'    // Đã hủy đơn

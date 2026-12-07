@@ -1,5 +1,6 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const Orders = require('./orders.repository');
+const VouchersRepository = require('../vouchers/vouchers.repository');
 const { ORDER_HOLD_MINUTES } = require('./orders.constants');
 
 const sessionStatus = `SELECT *, CASE WHEN expired = 1 OR expires_at <= SYSUTCDATETIME()
@@ -50,17 +51,27 @@ async function release(transaction, session) {
         `);
     }
   }
+  await Orders.releaseInventoryUnitReservation(transaction, {
+    sourceRef: session.code,
+    reason: 'Giải phóng tồn kho phiên SePay'
+  });
   if (session.coupon_id) {
     await new sql.Request(transaction).input('couponId', sql.Int, session.coupon_id)
       .query('UPDATE coupons SET used_count = used_count - 1 WHERE id = @couponId AND used_count > 0');
+  }
+  if (session.customer_voucher_id) {
+    await VouchersRepository.releaseReservation(transaction, {
+      voucherId: session.customer_voucher_id,
+      orderCode: session.code
+    });
   }
   await forSession(transaction, session.code).query('UPDATE dbo.sepay_checkout_sessions SET expired = 1 WHERE code = @code');
 }
 
 class SepayCheckoutRepository {
-  static async create(orderData, items, couponId) {
+  static async create(orderData, items, couponId, customerVoucherId) {
     return transact(async transaction => {
-      await Orders.reserveCheckout(transaction, items, couponId, { sourceType: 'SEPAY_SESSION', sourceRef: orderData.orderCode, actorId: orderData.userId });
+      await Orders.reserveCheckout(transaction, items, couponId, { sourceType: 'SEPAY_SESSION', sourceRef: orderData.orderCode, actorId: orderData.userId, customerVoucherId, userId: orderData.userId });
       const result = await forSession(transaction, orderData.orderCode)
         .input('userId', sql.Int, orderData.userId)
         .input('requestKey', sql.UniqueIdentifier, orderData.checkoutRequestKey || null)
@@ -68,13 +79,14 @@ class SepayCheckoutRepository {
         .input('orderData', sql.NVarChar(sql.MAX), JSON.stringify(orderData))
         .input('items', sql.NVarChar(sql.MAX), JSON.stringify(items))
         .input('couponId', sql.Int, couponId)
+        .input('customerVoucherId', sql.BigInt, customerVoucherId ? Number(customerVoucherId) : null)
         .input('amount', sql.Decimal(18, 2), orderData.totalAmount)
         .input('ttl', sql.Int, ORDER_HOLD_MINUTES)
         .query(`
           INSERT INTO dbo.sepay_checkout_sessions
-            (code, user_id, request_key, request_hash, order_data, items, coupon_id, total_amount, expires_at)
+            (code, user_id, request_key, request_hash, order_data, items, coupon_id, customer_voucher_id, total_amount, expires_at)
           OUTPUT INSERTED.*
-          VALUES (@code, @userId, @requestKey, @requestHash, @orderData, @items, @couponId, @amount,
+          VALUES (@code, @userId, @requestKey, @requestHash, @orderData, @items, @couponId, @customerVoucherId, @amount,
             DATEADD(minute, @ttl, SYSUTCDATETIME()))
         `);
       return result.recordset[0];
@@ -197,7 +209,7 @@ class SepayCheckoutRepository {
         let orderId = session.order_id;
         if (!orderId) {
           const data = JSON.parse(session.order_data);
-          orderId = await Orders.insertOrder(transaction, { ...data, status: 'CONFIRMED', paymentStatus: 'PAID' }, JSON.parse(session.items));
+          orderId = await Orders.insertOrder(transaction, { ...data, status: 'PENDING', paymentStatus: 'PAID' }, JSON.parse(session.items));
           await forSession(transaction, code).input('orderId', sql.Int, orderId)
             .query('UPDATE dbo.sepay_checkout_sessions SET order_id = @orderId WHERE code = @code');
         }

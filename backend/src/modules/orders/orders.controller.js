@@ -1,4 +1,5 @@
 const OrderService = require('./orders.service');
+const AdminReportsRepository = require('../admin/reports.repository');
 const ApiResponse = require('../../utils/response');
 const cache = require('../../utils/memoryCache');
 
@@ -13,8 +14,8 @@ class OrderController {
   static async createOrder(req, res, next) {
     try {
       const {
-        fullName, phone, address, cartItems, items, paymentMethod, couponCode,
-        trackingSessionId, trackingAnonymousId, toDistrictId, toWardCode
+        fullName, phone, address, cartItems, items, paymentMethod, couponCode, customerVoucherId,
+        trackingSessionId, trackingAnonymousId
       } = req.body;
       const user = req.user || null;
 
@@ -26,10 +27,9 @@ class OrderController {
         items,
         paymentMethod,
         couponCode,
+        customerVoucherId,
         trackingSessionId,
         trackingAnonymousId,
-        toDistrictId,
-        toWardCode,
         checkoutRequestKey: req.get('Idempotency-Key'),
         user
       });
@@ -80,8 +80,8 @@ class OrderController {
   static async getMyOrders(req, res, next) {
     try {
       const userId = req.user.id;
-      const { page, limit } = req.query;
-      const result = await OrderService.getMyOrders(userId, { page, limit });
+      const { page, limit, status } = req.query;
+      const result = await OrderService.getMyOrders(userId, { page, limit, status });
       return ApiResponse.success(res, result.items, 'Lấy danh sách đơn hàng cá nhân thành công', 200, {
         pagination: result.pagination
       });
@@ -113,13 +113,31 @@ class OrderController {
     }
   }
 
+  static async createRefundRequest(req, res, next) {
+    try {
+      const result = await AdminReportsRepository.createCustomerRefundRequest(req.params.id, req.body || {}, req.user);
+      return ApiResponse.success(res, result, 'Đã gửi yêu cầu hoàn tiền, vui lòng chờ admin duyệt.', 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getRefundRequests(req, res, next) {
+    try {
+      const result = await AdminReportsRepository.getCustomerRefundRequests(req.params.id, req.user);
+      return ApiResponse.success(res, result, 'Lấy lịch sử yêu cầu hoàn tiền thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async cancelOrder(req, res, next) {
     try {
       const { id } = req.params;
       const user = req.user || null;
-      const { reason } = req.body || {};
+      const { reason, reasonType } = req.body || {};
       const result = /^\d+$/.test(String(id))
-        ? await OrderService.cancelOrderWithOwnership(id, user, reason)
+        ? await OrderService.cancelOrderWithOwnership(id, user, reason, { reasonType })
         : await OrderService.cancelCheckoutSessionWithOwnership(id, user);
       invalidateOrderSideCaches();
       return ApiResponse.success(res, result, `Đã hủy đơn hàng #${id} và hoàn tồn kho thành công!`);

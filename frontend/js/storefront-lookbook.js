@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           if (catEl && pool[0].category) catEl.textContent = `${pool[0].category} (${pool.length} MẪU)`;
           if (titleEl && pool[0].name) titleEl.textContent = item.title;
-          if (descEl) descEl.textContent = `Nổi bật: ${pool.slice(0, 2).map(p => `${p.name} (${Number(p.price || 0).toLocaleString('vi-VN')} ₫)`).join(' • ')}`;
+          if (descEl) descEl.textContent = `Nổi bật: ${pool.slice(0, 2).map(p => `${p.name} (${Number(p.price || 0).toLocaleString('en-US')} ₫)`).join(' • ')}`;
         }
       });
     } catch (err) {

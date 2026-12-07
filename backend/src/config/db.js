@@ -1,6 +1,14 @@
 const sql = require('mssql');
 const { DB } = require('./env');
 
+function positiveIntEnv(name, fallback) {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+const poolMin = positiveIntEnv('DB_POOL_MIN', 5);
+const poolMax = Math.max(poolMin, positiveIntEnv('DB_POOL_MAX', 35));
+
 const config = {
   ...DB,
   server: DB.server === 'localhost' ? '127.0.0.1' : DB.server,
@@ -12,8 +20,8 @@ const config = {
     enableArithAbort: true
   },
   pool: {
-    max: 35,
-    min: 1,
+    max: poolMax,
+    min: poolMin,
     idleTimeoutMillis: 120000
   }
 };

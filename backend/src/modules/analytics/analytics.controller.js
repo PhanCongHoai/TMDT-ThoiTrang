@@ -2,6 +2,7 @@ const ApiResponse = require('../../utils/response');
 const AnalyticsService = require('./analytics.service');
 const { analyticsBus } = require('./analytics.events');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 function rangeParams(query) {
   return {
@@ -21,7 +22,7 @@ class AnalyticsController {
       const rp = rangeParams(req.query);
       const data = await cache.getOrSet(
         `analytics:overview:${JSON.stringify(rp)}`,
-        5000,
+        cacheTtl.analytics,
         () => AnalyticsService.getBehaviorOverview(rp)
       );
       return ApiResponse.success(res, data, 'Lấy tổng quan hành vi khách hàng thành công');
@@ -35,7 +36,7 @@ class AnalyticsController {
       const rp = rangeParams(req.query);
       const data = await cache.getOrSet(
         `analytics:funnel:${JSON.stringify(rp)}`,
-        5000,
+        cacheTtl.analytics,
         () => AnalyticsService.getConversionFunnel(rp)
       );
       return ApiResponse.success(res, data, 'Lấy phễu chuyển đổi thành công');
@@ -49,7 +50,7 @@ class AnalyticsController {
       const rp = rangeParams(req.query);
       const data = await cache.getOrSet(
         `analytics:timeline:${JSON.stringify(rp)}`,
-        5000,
+        cacheTtl.analytics,
         () => AnalyticsService.getBehaviorTimeline(rp)
       );
       return ApiResponse.success(res, data, 'Lấy biểu đồ xu hướng hành vi thành công');
@@ -90,7 +91,7 @@ class AnalyticsController {
       const q = { ...rangeParams(req.query), page: req.query.page, limit: req.query.limit };
       const result = await cache.getOrSet(
         `analytics:top-products:${JSON.stringify(q)}`,
-        5000,
+        cacheTtl.analytics,
         () => AnalyticsService.getTopBehaviorProducts(q)
       );
       return ApiResponse.success(res, result.items, 'Lấy top sản phẩm tương tác thành công', 200, {

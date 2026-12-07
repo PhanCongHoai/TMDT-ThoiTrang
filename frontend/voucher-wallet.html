@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ví Ưu Đãi | AURALIÈ</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/commerce.css">
+  <link rel="stylesheet" href="css/voucher-wallet.css">
+  <script src="js/api/client.js"></script>
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <div class="top-announcement-bar">
+    <div class="announcement-content">
+      <span><i class="fa-solid fa-gem"></i> AURALIÈ PRIVATE BENEFITS</span>
+      <span class="announcement-divider">|</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
+      <span class="announcement-divider">|</span>
+      <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
+    </div>
+  </div>
+
+  <header class="d-header">
+    <div class="header-left">
+      <a class="d-btn-icon" href="index.html" aria-label="Trang chủ" title="Trang chủ"><i class="fa-solid fa-arrow-left"></i></a>
+    </div>
+
+    <a href="index.html" class="d-logo">AURALIÈ<span>HAUTE COUTURE</span></a>
+
+    <nav class="desktop-nav-wrapper" aria-label="Điều hướng chính">
+      <ul class="d-nav">
+        <li><a href="index.html">Trang chủ</a></li>
+        <li><a href="index.html#catalog">Sản phẩm</a></li>
+        <li><a href="collections.html">Bộ sưu tập</a></li>
+        <li><a href="blog.html">Tạp chí</a></li>
+        <li><a href="about.html">Về chúng tôi</a></li>
+        <li><a href="contact.html">Liên hệ</a></li>
+      </ul>
+    </nav>
+
+    <div class="d-user-actions">
+      <div class="d-search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" placeholder="Tìm kiếm sản phẩm..." aria-label="Tìm kiếm sản phẩm">
+        <button type="button" class="search-image-inline-btn" onclick="openAIImageSearchModal()" aria-label="Tìm kiếm bằng hình ảnh" title="Tìm kiếm bằng hình ảnh">
+          <i class="fa-solid fa-camera" aria-hidden="true"></i>
+        </button>
+      </div>
+      <button type="button" class="d-btn-icon mobile-search-btn" title="Tìm kiếm" aria-label="Tìm kiếm">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+      <a href="wishlist.html" class="d-btn-icon" title="Yêu thích"><i class="fa-regular fa-heart"></i><span class="badge-count" id="wishlist-count">0</span></a>
+      <a href="cart.html" class="d-btn-icon" title="Giỏ hàng"><i class="fa-solid fa-bag-shopping"></i><span class="badge-count" id="cart-count">0</span></a>
+      <div class="user-dropdown-wrapper">
+        <a href="profile.html" class="d-btn-icon desktop-user-btn" title="Tài khoản cá nhân VIP"><i class="fa-regular fa-user"></i></a>
+      </div>
+    </div>
+  </header>
+  <main class="voucher-wallet-page">
+    <section class="voucher-wallet-hero"><span>AURALIÈ PRIVATE BENEFITS</span><h1>Ví Ưu Đãi</h1><p>Những đặc quyền được gửi riêng cho tài khoản của bạn.</p></section>
+    <section class="voucher-claim-section" aria-labelledby="voucher-claim-title">
+      <div class="voucher-claim-heading"><div><span>AURALIÈ FLASH BENEFITS</span><h2 id="voucher-claim-title">Voucher đang mở nhận</h2></div><a href="#voucher-wallet-list">Xem ví của tôi</a></div>
+      <div id="voucher-campaign-list" class="voucher-campaign-list"><p class="voucher-empty">Đang tải chiến dịch voucher…</p></div>
+    </section>
+    <section class="voucher-wallet-layout">
+      <div class="voucher-wallet-main"><div class="voucher-wallet-tabs" role="tablist"><button class="active" data-status="">Tất cả</button><button data-status="AVAILABLE">Có thể sử dụng</button><button data-status="USED">Đã sử dụng</button><button data-status="EXPIRED">Hết hạn</button><button data-status="REVOKED">Đã thu hồi</button></div><div id="voucher-wallet-list" class="voucher-wallet-list"><p class="voucher-empty">Đang tải Ví ưu đãi…</p></div></div>
+      <aside class="voucher-notification-panel"><div class="voucher-panel-title"><h2>Thông báo</h2><span id="voucher-unread-count">0</span></div><div id="voucher-notifications"><p class="voucher-empty">Đang tải thông báo…</p></div></aside>
+    </section>
+  </main>
+  <footer class="d-footer" aria-label="Chân trang AURALIÈ"></footer>
+  <script src="js/commerce.js"></script>
+  <script src="js/user-notifications.js"></script>
+  <script src="js/voucher-wallet.js"></script>
+</body>
+</html>

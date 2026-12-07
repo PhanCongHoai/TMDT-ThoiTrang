@@ -5,12 +5,28 @@ const InventoryService = require('./inventory.service');
 const { revenueReport } = require('./revenue.repository');
 const AdminReportsRepository = require('./reports.repository');
 const AdminRepository = require('./admin.repository');
+const InventoryUnitsRepository = require('../inventory/inventory-units.repository');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 /**
  * AdminController - Điều hướng HTTP cho phân hệ Quản trị, Tồn kho và Báo cáo tài chính.
  */
 class AdminController {
+  static async getProductDetail(req, res, next) {
+    try {
+      const productId = Number(req.params.id);
+      if (!Number.isInteger(productId) || productId <= 0) {
+        return ApiResponse.error(res, 'Mã sản phẩm không hợp lệ.', 400);
+      }
+      const product = await ProductRepository.findById(productId, { includeOutOfStock: true, includeInactive: true });
+      if (!product) return ApiResponse.error(res, 'Không tìm thấy sản phẩm.', 404);
+      return ApiResponse.success(res, product, 'Lấy chi tiết sản phẩm quản trị thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getProductVariants(req, res, next) {
     try {
       return ApiResponse.success(res, await InventoryService.getVariants(req.params.id), 'Lấy biến thể sản phẩm thành công');
@@ -32,7 +48,7 @@ class AdminController {
   static async listProducts(req, res, next) {
     try {
       const { category, search, tag, page, limit } = req.query;
-      const result = await ProductRepository.findPaginated({ category, search, tag, page, limit, includeOutOfStock: true });
+      const result = await ProductRepository.findPaginated({ category, search, tag, page, limit, includeOutOfStock: true, includeInactive: true });
       return ApiResponse.success(res, result.items, 'Lấy sản phẩm quản trị thành công', 200, {
         total: result.pagination.total,
         pagination: result.pagination
@@ -42,17 +58,24 @@ class AdminController {
     }
   }
 
-  static async updateProductCategory(req, res, next) {
+  static async setProductVisibility(req, res, next) {
     try {
       const productId = Number(req.params.id);
-      const categoryId = req.body?.categoryId;
-      if (![productId, categoryId].every(id => Number.isInteger(id) && id > 0 && id <= 2147483647)) {
-        return ApiResponse.error(res, 'Mã sản phẩm hoặc danh mục không hợp lệ.', 400);
+      const rawValue = req.body?.isActive;
+      if (!Number.isInteger(productId) || productId <= 0) {
+        return ApiResponse.error(res, 'Mã sản phẩm không hợp lệ.', 400);
       }
-      const updated = await AdminRepository.updateProductCategory(productId, categoryId);
-      if (!updated) return ApiResponse.error(res, 'Không tìm thấy sản phẩm đang bán hoặc danh mục đã chọn.', 404);
-      cache.invalidatePrefix('products:', 'categories:', 'admin:stats');
-      return ApiResponse.success(res, updated, 'Đã đổi danh mục sản phẩm.');
+      if (typeof rawValue !== 'boolean' && rawValue !== 0 && rawValue !== 1) {
+        return ApiResponse.error(res, 'isActive phải là true hoặc false.', 400);
+      }
+      const updated = await ProductRepository.setActive(productId, rawValue === true || rawValue === 1);
+      if (!updated) return ApiResponse.error(res, 'Không tìm thấy sản phẩm.', 404);
+      cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
+      return ApiResponse.success(
+        res,
+        updated,
+        updated.is_active ? 'Đã hiện sản phẩm trên cửa hàng.' : 'Đã ẩn sản phẩm khỏi cửa hàng.'
+      );
     } catch (err) {
       next(err);
     }
@@ -75,9 +98,54 @@ class AdminController {
     }
   }
 
+  static async getInventoryUnits(req, res, next) {
+    try {
+      if (!(await InventoryUnitsRepository.isEnabled())) {
+        return ApiResponse.error(res, 'Chưa cài migration truy vết từng đơn vị tồn kho.', 503);
+      }
+      const result = await InventoryUnitsRepository.list(req.query);
+      return ApiResponse.success(res, result.items, 'Lấy danh sách đơn vị tồn kho thành công', 200, {
+        total: result.total,
+        page: result.page,
+        limit: result.limit
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getInventoryUnitHistory(req, res, next) {
+    try {
+      if (!(await InventoryUnitsRepository.isEnabled())) {
+        return ApiResponse.error(res, 'Chưa cài migration truy vết từng đơn vị tồn kho.', 503);
+      }
+      const result = await InventoryUnitsRepository.history(req.params.unitCode);
+      if (!result) return ApiResponse.error(res, 'Không tìm thấy mã đơn vị tồn kho.', 404);
+      return ApiResponse.success(res, result, 'Lấy lịch sử đơn vị tồn kho thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async returnInventoryUnits(req, res, next) {
+    try {
+      const result = await InventoryUnitsRepository.returnUnits({
+        unitCodes: req.body?.unitCodes,
+        orderId: req.body?.orderId,
+        restock: req.body?.restock !== false,
+        actorId: req.user?.id || null,
+        note: req.body?.note || 'Hoàn hàng về kho'
+      });
+      cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
+      return ApiResponse.success(res, result, 'Đã hoàn các unit về kho thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getStats(req, res, next) {
     try {
-      const stats = await cache.getOrSet('admin:stats', 5000, () => AdminRepository.getDashboardStats());
+      const stats = await cache.getOrSet('admin:stats', cacheTtl.adminStats, () => AdminRepository.getDashboardStats());
       return ApiResponse.success(res, stats, 'Lấy thống kê admin thành công');
     } catch (err) {
       next(err);
@@ -127,6 +195,22 @@ class AdminController {
   static async createRefundRecord(req, res, next) {
     try {
       return ApiResponse.success(res, await AdminReportsRepository.createRefundRecord(req.body, req.user), 'Đã ghi nhận bản ghi hoàn tiền', 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateRefundWorkflowStatus(req, res, next) {
+    try {
+      return ApiResponse.success(res, await AdminReportsRepository.updateRefundStatus(
+        req.params.id,
+        req.body?.status,
+        req.user,
+        {
+          transferReference: req.body?.transferReference,
+          rejectionReason: req.body?.rejectionReason
+        }
+      ), 'Đã cập nhật trạng thái hoàn tiền');
     } catch (err) {
       next(err);
     }
@@ -186,6 +270,22 @@ class AdminController {
     }
   }
 
+  static async getAiFeedbackReport(req, res, next) {
+    try {
+      return ApiResponse.success(res, await AdminReportsRepository.getAiFeedbackReport(req.query), 'Lấy báo cáo chất lượng tư vấn AI thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getAiAuditReport(req, res, next) {
+    try {
+      return ApiResponse.success(res, await AdminReportsRepository.getAiAuditReport(req.query), 'Lấy báo cáo audit truy vấn AI thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getInventoryBatches(req, res, next) {
     try {
       const pg = parsePagination(req.query, 10, 100);
@@ -194,6 +294,15 @@ class AdminController {
         total,
         pagination: buildPaginationMeta(total, pg.page, pg.limit)
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getInventoryBatchHistory(req, res, next) {
+    try {
+      const result = await AdminRepository.getInventoryBatchHistory(req.params.batchCode);
+      return ApiResponse.success(res, result, 'Lấy lịch sử nhập kho thành công');
     } catch (err) {
       next(err);
     }

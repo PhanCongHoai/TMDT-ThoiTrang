@@ -72,7 +72,7 @@ async function runAdminOrderFilterTests() {
 
     assert(
       resPending.status === 200 && allArePending,
-      'Lọc đơn hàng theo trạng thái PENDING (Chờ Duyệt Kho)',
+      'Lọc đơn hàng theo trạng thái PENDING (Đang Chờ Kho)',
       `Số đơn PENDING: ${pendingOrders.length}`
     );
 

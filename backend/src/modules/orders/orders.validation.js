@@ -6,7 +6,7 @@ const { PAYMENT_METHOD } = require('./orders.constants');
  */
 class OrderValidation {
   static validateCreateOrder(req, res, next) {
-    const { fullName, phone, address, cartItems, items, paymentMethod } = req.body;
+    const { fullName, phone, address, cartItems, items, paymentMethod, customerVoucherId } = req.body;
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length === 0) {
       return ApiResponse.error(res, 'Họ và tên người nhận là bắt buộc.', 400);
@@ -54,6 +54,11 @@ class OrderValidation {
 
     if (paymentMethod && !Object.values(PAYMENT_METHOD).includes(paymentMethod)) {
       return ApiResponse.error(res, `Phương thức thanh toán "${paymentMethod}" không được hỗ trợ.`, 400);
+    }
+
+    if (customerVoucherId !== undefined && customerVoucherId !== null && customerVoucherId !== ''
+      && (!Number.isInteger(Number(customerVoucherId)) || Number(customerVoucherId) <= 0)) {
+      return ApiResponse.error(res, 'Voucher khách hàng không hợp lệ.', 400);
     }
 
     next();

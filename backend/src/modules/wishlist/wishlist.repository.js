@@ -16,8 +16,8 @@ class WishlistRepository {
     const whereSql = whereClauses.join(' AND ');
 
     let orderBy = 'ORDER BY w.created_at DESC, w.id DESC';
-    if (sort === 'price-asc') orderBy = 'ORDER BY p.base_price ASC, w.id DESC';
-    else if (sort === 'price-desc') orderBy = 'ORDER BY p.base_price DESC, w.id DESC';
+    if (sort === 'price-asc') orderBy = 'ORDER BY price.product_price ASC, w.id DESC';
+    else if (sort === 'price-desc') orderBy = 'ORDER BY price.product_price DESC, w.id DESC';
 
     const countRes = await query(`
       SELECT COUNT(*) AS total
@@ -38,7 +38,7 @@ class WishlistRepository {
 
     const result = await query(`
       SELECT w.id AS wishlist_id, w.created_at AS added_at,
-             p.id, p.name, p.slug, p.base_price AS price, badge.tag, p.material,
+             p.id, p.name, p.slug, COALESCE(price.product_price, 0) AS price, badge.tag, p.material,
              c.name AS category, c.slug AS category_slug,
              COALESCE(img.image_url, 'assets/card_1.jpg') AS img,
              COALESCE(AVG(CAST(r.rating AS FLOAT)), 5.0) AS rating,
@@ -46,6 +46,7 @@ class WishlistRepository {
       FROM wishlists w
       JOIN products p ON w.product_id = p.id AND p.is_active = 1
       ${productBadgeJoin}
+      OUTER APPLY (SELECT MIN(pv.variant_price) AS product_price FROM product_variants pv WHERE pv.product_id = p.id) price
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN (
         SELECT product_id, image_url, ROW_NUMBER() OVER(PARTITION BY product_id ORDER BY is_thumbnail DESC, id ASC) AS rn
@@ -53,7 +54,7 @@ class WishlistRepository {
       ) img ON p.id = img.product_id AND img.rn = 1
       LEFT JOIN product_reviews r ON p.id = r.product_id
       WHERE ${whereSql}
-      GROUP BY w.id, w.created_at, p.id, p.name, p.slug, p.base_price, badge.tag, p.material, c.name, c.slug, img.image_url
+      GROUP BY w.id, w.created_at, p.id, p.name, p.slug, price.product_price, badge.tag, p.material, c.name, c.slug, img.image_url
       ${orderBy}
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `, params);

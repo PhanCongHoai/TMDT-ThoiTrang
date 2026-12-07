@@ -6,7 +6,7 @@ const product = {
   slug: 'ao-blazer-tailored-hai-mau-nhieu-size',
   name: 'Áo Blazer Tailored Hai Màu',
   description: 'Áo blazer phom Tailored thanh lịch, phù hợp đi làm, gặp gỡ đối tác và các sự kiện trang trọng. Sản phẩm có hai màu, mỗi màu hỗ trợ đầy đủ size S, M, L và XL.',
-  basePrice: 14800000,
+  defaultPrice: 14800000,
   tag: 'NEW ARRIVAL',
   material: 'Len Wool Blend cao cấp',
   fit: 'Tailored Fit',
@@ -48,15 +48,14 @@ async function seedProduct() {
   } else {
     const inserted = await query(`
       INSERT INTO products
-        (name, slug, description, base_price, category_id, tag, material, fit, lining, hardware, origin, is_active)
+        (name, slug, description, category_id, tag, material, fit, lining, hardware, origin, is_active)
       OUTPUT INSERTED.id
       VALUES
-        (@name, @slug, @description, @basePrice, @categoryId, @tag, @material, @fit, @lining, @hardware, @origin, 1)
+        (@name, @slug, @description, @categoryId, @tag, @material, @fit, @lining, @hardware, @origin, 1)
     `, {
       name: product.name,
       slug: product.slug,
       description: product.description,
-      basePrice: product.basePrice,
       categoryId,
       tag: product.tag,
       material: product.material,
@@ -100,7 +99,7 @@ async function seedProduct() {
         size: variant.size,
         color: variant.color,
         stock: variant.stock,
-        price: product.basePrice,
+        price: product.defaultPrice + ({ S: 0, M: 20000, L: 40000, XL: 60000 }[String(variant.size).toUpperCase()] || 0),
         sku: variant.sku
       });
       console.log(`[+] Variant ${variant.color} / ${variant.size}`);

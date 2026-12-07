@@ -57,3 +57,22 @@ Mở PowerShell tại thư mục gốc dự án và chạy lệnh sau:
 ```powershell
 sqlcmd -S localhost -E -i "database\sqlserver_setup.sql" -f 65001
 ```
+
+### 5. Bật truy vết từng sản phẩm vật lý
+
+Sau khi tạo database hoặc khi nâng cấp database đang có dữ liệu, chạy migration:
+
+```powershell
+cd backend
+npm run migrate
+```
+
+Migration `20261206_inventory_unit_traceability.sql` tạo `inventory_units`,
+`inventory_unit_allocations` và `inventory_unit_events`. Các dòng tồn kho cũ
+được backfill bằng mã `LEGACY-...`; các lần nhập kho sau đó sẽ tự sinh mã unit mới.
+
+Admin có thể tra cứu `GET /api/v1/admin/inventory/units`, xem lịch sử bằng
+`GET /api/v1/admin/inventory/units/{unitCode}/history`, và hoàn một sản phẩm
+đã bán bằng `POST /api/v1/admin/inventory/units/return` với body
+`{ "unitCodes": ["SKU-U-..."], "orderId": 123, "restock": true }`.
+

@@ -148,7 +148,7 @@ window.loadAbandonedCarts = async (page = behAbandonedPage) => {
         <tr>
           <td>${customerHtml}</td>
           <td style="max-width:260px;"><strong>${Number(row.item_count || 0)} SP</strong> <span style="color:#666;font-size:11.5px;">— ${preview || 'Không có chi tiết'}</span></td>
-          <td><strong>${Number(row.total_value || 0).toLocaleString('vi-VN')} ₫</strong></td>
+          <td><strong>${Number(row.total_value || 0).toLocaleString('en-US')} ₫</strong></td>
           <td>${Number(row.idle_minutes || 0)} phút trước</td>
           <td>${badge}</td>
           <td>${journeyBtn}</td>
@@ -175,7 +175,7 @@ function formatLiveEventDetail(ev) {
   }
   if (props && typeof props === 'object') {
     if (props.keyword) parts.push(`Từ khóa: "${props.keyword}" (${props.result_count ?? 0} KQ)`);
-    if (props.order_code) parts.push(`Đơn ${props.order_code} (${Number(props.total_amount || 0).toLocaleString('vi-VN')} ₫)`);
+    if (props.order_code) parts.push(`Đơn ${props.order_code} (${Number(props.total_amount || 0).toLocaleString('en-US')} ₫)`);
     if (props.size || props.color) parts.push([props.size && `Size ${props.size}`, props.color, props.quantity && `SL ${props.quantity}`].filter(Boolean).join(' · '));
     if (props.coupon_code) parts.push(`Mã: ${props.coupon_code}`);
     if (props.category_slug) parts.push(`Danh mục: ${props.category_slug}`);
@@ -346,7 +346,7 @@ window.refreshRealtimeSnapshot = async (page = behFeedPage) => {
     const pagesEl = document.getElementById('beh-active-pages');
     const updatedEl = document.getElementById('beh-feed-updated');
     const feedPagEl = document.getElementById('beh-feed-pagination');
-    if (activeNowEl) activeNowEl.textContent = Number(rt.activeVisitors5m || 0).toLocaleString('vi-VN');
+    if (activeNowEl) activeNowEl.textContent = Number(rt.activeVisitors5m || 0).toLocaleString('en-US');
     if (rateEl) rateEl.textContent = `${rt.eventsPerMinute || 0} sự kiện/phút (${rt.eventsLast5Min || 0} / 5p)`;
     if (pagesEl) {
       const pagesHtml = Array.isArray(rt.activePages) && rt.activePages.length
@@ -387,10 +387,10 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
 
     if (ovRes.status === 'success' && ovRes.data) {
       const d = ovRes.data;
-      document.getElementById('beh-active-now').textContent = Number(d.activeVisitors5m || 0).toLocaleString('vi-VN');
+      document.getElementById('beh-active-now').textContent = Number(d.activeVisitors5m || 0).toLocaleString('en-US');
       document.getElementById('beh-events-rate').textContent = `${d.eventsPerMinute || 0} sự kiện/phút (${d.eventsLast5Min || 0} / 5p)`;
-      document.getElementById('beh-pageviews').textContent = `${Number(d.totalPageViews || 0).toLocaleString('vi-VN')} (${d.avgPagesPerSession || 0}/phiên)`;
-      document.getElementById('beh-total-events').textContent = `${Number(d.totalEvents || 0).toLocaleString('vi-VN')} tổng sự kiện · ${AdminUI.escape(d.rangeLabel || '')}`;
+      document.getElementById('beh-pageviews').textContent = `${Number(d.totalPageViews || 0).toLocaleString('en-US')} (${d.avgPagesPerSession || 0}/phiên)`;
+      document.getElementById('beh-total-events').textContent = `${Number(d.totalEvents || 0).toLocaleString('en-US')} tổng sự kiện · ${AdminUI.escape(d.rangeLabel || '')}`;
       document.getElementById('beh-visitors').textContent = `${d.uniqueVisitors} (${d.newVisitors} / ${d.returningVisitors})`;
       const bounceEl = document.getElementById('beh-bounce-rate');
       if (bounceEl) bounceEl.textContent = `Tỉ lệ thoát: ${d.bounceRate || 0}% · ${Number(d.totalSessions || 0)} phiên`;
@@ -399,7 +399,7 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
       const abRateEl = document.getElementById('beh-abandon-rate');
       const abOpenEl = document.getElementById('beh-open-abandoned');
       if (abRateEl) abRateEl.textContent = `${d.cartAbandonmentRate || 0}%`;
-      if (abOpenEl) abOpenEl.textContent = `${Number(d.openAbandonedCartsCount || 0)} giỏ (${Number(d.openAbandonedCartValue || 0).toLocaleString('vi-VN')} ₫)`;
+      if (abOpenEl) abOpenEl.textContent = `${Number(d.openAbandonedCartsCount || 0)} giỏ (${Number(d.openAbandonedCartValue || 0).toLocaleString('en-US')} ₫)`;
       document.getElementById('beh-conv-rate').textContent = `${d.purchaseConversionRate}%`;
       document.getElementById('beh-valid-orders').textContent = `${Number(d.validOrders || 0)} đơn hợp lệ`;
       document.getElementById('beh-duration').textContent = `${d.avgSessionDurationSec}s`;
@@ -565,7 +565,7 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
           <td>${Number(p.cart_adds || 0)} <span style="color:#777;font-size:11px;">(${p.view_to_cart_rate || 0}%)</span></td>
           <td>${Number(p.wishlist_count || 0)}</td>
           <td><strong>${Number(p.units_sold || 0)}</strong> <span style="color:#166534;font-size:11px;">(${p.conversion_rate || 0}%)</span></td>
-          <td>${Number(p.revenue || 0).toLocaleString('vi-VN')} ₫</td>
+          <td>${Number(p.revenue || 0).toLocaleString('en-US')} ₫</td>
           <td>${anomBadge}</td>
         </tr>
       `;

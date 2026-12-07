@@ -73,7 +73,7 @@ async function ensureVariant(product, variant, index) {
     size: variant.size,
     color: variant.color,
     stock: variant.stock,
-    price: product.base_price,
+    price: Number(product.product_price || 0) + ({ S: 0, M: 20000, L: 40000, XL: 60000 }[String(variant.size).toUpperCase()] || 0),
     sku
   });
   return true;
@@ -81,7 +81,9 @@ async function ensureVariant(product, variant, index) {
 
 async function normalizeAllProducts() {
   const productsResult = await query(`
-    SELECT p.id, p.name, p.base_price, c.slug AS category_slug
+    SELECT p.id, p.name,
+      (SELECT MIN(pv.variant_price) FROM product_variants pv WHERE pv.product_id = p.id) AS product_price,
+      c.slug AS category_slug
     FROM products p
     JOIN categories c ON c.id = p.category_id
     WHERE p.is_active = 1

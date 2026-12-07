@@ -38,7 +38,6 @@ CREATE TABLE IF NOT EXISTS products (
     name VARCHAR(200) NOT NULL,
     slug VARCHAR(200) NOT NULL UNIQUE,
     description TEXT,
-    base_price DECIMAL(12, 2) NOT NULL,
     category_id INT REFERENCES categories(id) ON DELETE CASCADE,
     tag VARCHAR(50) DEFAULT 'NEW ARRIVAL', -- NEW ARRIVAL, BESTSELLER, LIMITED, EXCLUSIVE
     is_active BOOLEAN DEFAULT TRUE,
@@ -52,7 +51,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
     size VARCHAR(20) NOT NULL,
     color VARCHAR(50) NOT NULL,
     stock_quantity INT DEFAULT 0,
-    variant_price DECIMAL(12, 2),
+    variant_price DECIMAL(12, 2) NULL,
     sku VARCHAR(50) UNIQUE
 );
 
@@ -170,6 +169,9 @@ CREATE TABLE IF NOT EXISTS ai_chat_messages (
     attachment_url TEXT,
     intent_detected VARCHAR(50), -- RECOMMEND_OUTFIT, SIZE_GUIDE, COUPON_REQUEST, ORDER_TRACKING
     metadata_json TEXT,
+    feedback_status VARCHAR(20), -- HELPFUL, NOT_HELPFUL
+    feedback_note VARCHAR(500),
+    feedback_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

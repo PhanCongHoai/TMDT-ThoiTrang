@@ -223,11 +223,11 @@ class AnalyticsService {
         GROUP BY product_id
       ),
       StockCTE AS (
-        SELECT p.id AS product_id, p.base_price, COALESCE(SUM(pv.stock_quantity), 0) AS stock_qty
+        SELECT p.id AS product_id, MIN(pv.variant_price) AS product_price, COALESCE(SUM(pv.stock_quantity), 0) AS stock_qty
         FROM products p
         LEFT JOIN product_variants pv ON p.id = pv.product_id
         WHERE p.is_active = 1
-        GROUP BY p.id, p.base_price
+        GROUP BY p.id
       )
       MERGE ProductDailyMetrics AS target
       USING (
@@ -245,7 +245,7 @@ class AnalyticsService {
           CASE WHEN COALESCE(ev.total_views, 0) > 0 
                THEN CAST(COALESCE(sa.total_orders, 0) AS DECIMAL(10,4)) / ev.total_views 
                ELSE 0 END AS conversion_rate,
-          st.base_price AS current_price,
+          st.product_price AS current_price,
           st.stock_qty AS stock_quantity,
           CASE WHEN st.stock_qty <= 0 THEN 1 ELSE 0 END AS is_out_of_stock
         FROM StockCTE st

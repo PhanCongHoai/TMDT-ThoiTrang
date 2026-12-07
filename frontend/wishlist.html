@@ -30,7 +30,7 @@
 
     .wishlist-page-header {
       background: #ffffff;
-      padding: 3rem 1.25rem 2.5rem 1.25rem;
+      padding: 1.55rem 1.25rem 1.35rem;
       border-bottom: 1px solid var(--wl-border);
       text-align: center;
       position: relative;
@@ -38,25 +38,27 @@
 
     .wishlist-supertitle {
       color: var(--wl-gold);
-      font-size: 0.78rem;
-      letter-spacing: 4px;
+      font-size: 0.66rem;
+      letter-spacing: 3px;
       font-weight: 700;
       text-transform: uppercase;
       display: inline-block;
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.35rem;
     }
 
     .wishlist-main-title {
       font-family: var(--font-serif);
-      font-size: 2.2rem;
+      font-size: clamp(1.65rem, 3vw, 1.95rem);
       color: var(--wl-dark);
-      margin: 0 0 0.5rem 0;
+      line-height: 1.15;
+      margin: 0 0 0.35rem;
       font-weight: 700;
     }
 
     .wishlist-subtitle {
       color: var(--wl-text-sub);
-      font-size: 0.95rem;
+      font-size: 0.82rem;
+      line-height: 1.45;
       max-width: 650px;
       margin: 0 auto;
     }
@@ -581,10 +583,10 @@
     /* MOBILE RESPONSIVE OPTIMIZATIONS (<= 768px) */
     @media (max-width: 768px) {
       .wishlist-page-header {
-        padding: 2rem 1rem 1.5rem 1rem;
+        padding: 1.25rem 1rem 1.1rem;
       }
       .wishlist-main-title {
-        font-size: 1.6rem;
+        font-size: 1.45rem;
       }
       .wishlist-toolbar-wrap {
         padding: 0.85rem;
@@ -655,7 +657,7 @@
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> Bộ Sưu Tập Thu Đông 2026 Mới Nhất Đã Ra Mắt</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -724,7 +726,7 @@
           </div>
 
           <ul class="user-dropdown-links">
-            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông Tin & Số Đo</a></li>
+            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông tin</a></li>
             <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi</a></li>
             <li><a href="profile.html#address"><i class="fa-solid fa-location-dot"></i> Sổ Địa Chỉ Giao Hàng</a></li>
             <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích <span class="dropdown-badge">4</span></a></li>
@@ -842,6 +844,8 @@
           <li><a href="return-policy.html">Đổi trả trong 30 ngày</a></li>
           <li><a href="shipping-policy.html">Vận chuyển hỏa tốc</a></li>
           <li><a href="privacy-policy.html">Bảo mật thông tin</a></li>
+          <li><a href="refund.html">Hoàn tiền</a></li>
+          <li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li>
         </ul>
       </div>
 
@@ -878,6 +882,7 @@
   <script src="js/storefront-journal.js"></script>
   <script src="js/storefront-lookbook.js"></script>
   <script src="js/storefront-chatbot.js"></script>
+  <script src="js/user-notifications.js"></script>
   <script src="js/app.js"></script>
 
   <!-- ===================================================================
@@ -1113,7 +1118,7 @@
         if (currentView === 'grid') {
           container.className = 'wishlist-grid-view';
           container.innerHTML = displayList.map(item => {
-            const priceFormatted = Number(item.price).toLocaleString('vi-VN') + ' ₫';
+            const priceFormatted = Number(item.price).toLocaleString('en-US') + ' ₫';
             return `
               <article class="wl-card" id="wl-item-${item.id}">
                 <div class="wl-card-img-wrap">
@@ -1156,7 +1161,7 @@
           // LIST / ROW VIEW
           container.className = 'wishlist-list-view';
           container.innerHTML = displayList.map(item => {
-            const priceFormatted = Number(item.price).toLocaleString('vi-VN') + ' ₫';
+            const priceFormatted = Number(item.price).toLocaleString('en-US') + ' ₫';
             return `
               <div class="wl-list-row" id="wl-item-${item.id}">
                 <div class="wl-list-thumb">

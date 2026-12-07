@@ -28,15 +28,12 @@ class UserValidation {
       return ApiResponse.error(res, 'Mã khách hàng không hợp lệ.', 400);
     }
     const body = req.body || {};
-    if (Object.keys(body).some(key => !['vipTier', 'roleName', 'reason'].includes(key))) {
-      return ApiResponse.error(res, 'Admin chỉ được chỉnh hạng thành viên, vai trò và lý do điều chỉnh.', 400);
+    if (Object.keys(body).some(key => !['vipTier', 'reason'].includes(key))) {
+      return ApiResponse.error(res, 'Mục Quản lý khách hàng chỉ được điều chỉnh hạng thành viên và lý do.', 400);
     }
-    const { vipTier, roleName, reason } = body;
+    const { vipTier, reason } = body;
     if (vipTier !== undefined && !tiers.includes(vipTier)) {
       return ApiResponse.error(res, 'Hạng thành viên không hợp lệ.', 400);
-    }
-    if (roleName !== undefined && !['ADMIN', 'CUSTOMER'].includes(roleName)) {
-      return ApiResponse.error(res, 'Vai trò không hợp lệ.', 400);
     }
     if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 500)) {
       return ApiResponse.error(res, 'Lý do điều chỉnh không được vượt quá 500 ký tự.', 400);

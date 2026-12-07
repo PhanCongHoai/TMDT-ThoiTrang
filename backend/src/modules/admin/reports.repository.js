@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { sql, poolPromise, query } = require('../../config/db');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
@@ -22,6 +23,30 @@ function parsePositiveInt(value, label = 'ID') {
     throw createHttpError(`${label} không hợp lệ.`);
   }
   return num;
+}
+
+function cleanText(value, maxLength) {
+  return typeof value === 'string' && value.trim()
+    ? value.trim().slice(0, maxLength)
+    : null;
+}
+
+function refundCapQuery() {
+  return `
+    SELECT COALESCE(SUM(amount), 0) AS total_paid
+    FROM payment_transactions
+    WHERE order_id = @orderId
+      AND status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')
+  `;
+}
+
+function refundReservedQuery() {
+  return `
+    SELECT COALESCE(SUM(amount), 0) AS reserved_refund
+    FROM dbo.refund_records
+    WHERE order_id = @orderId
+      AND status IN ('PENDING', 'APPROVED', 'CONFIRMED')
+  `;
 }
 
 function validateReportFilters({ period = 'month', from, to, productId } = {}) {
@@ -59,6 +84,199 @@ function toCsvLines(rows) {
 }
 
 class AdminReportsRepository {
+  /**
+   * Báo cáo chất lượng hội thoại AI từ phản hồi trực tiếp của khách hàng.
+   * Chỉ lấy phản hồi trên tin nhắn AI_BOT, không đưa dữ liệu thô của khách
+   * ra ngoài API nếu chưa được admin đăng nhập.
+   */
+  static async getAiFeedbackReport({ from, to, feedback = 'ALL', page, limit } = {}) {
+    if (from !== undefined && from !== '' && !isValidDay(from)) {
+      throw createHttpError('Ngày bắt đầu (from) không đúng định dạng YYYY-MM-DD.');
+    }
+    if (to !== undefined && to !== '' && !isValidDay(to)) {
+      throw createHttpError('Ngày kết thúc (to) không đúng định dạng YYYY-MM-DD.');
+    }
+    if (from && to && from > to) {
+      throw createHttpError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+    }
+
+    const cleanFeedback = String(feedback || 'ALL').trim().toUpperCase();
+    if (!['ALL', 'HELPFUL', 'NOT_HELPFUL'].includes(cleanFeedback)) {
+      throw createHttpError('Bộ lọc phản hồi AI không hợp lệ.');
+    }
+    const pg = parsePagination({ page, limit }, 10, 100);
+    const result = await query(`
+      SELECT
+        m.id AS message_id,
+        m.feedback_status,
+        m.feedback_note,
+        m.feedback_at,
+        m.intent_detected,
+        CASE WHEN JSON_VALUE(m.metadata_json, '$.aiGuardrailApplied') = 'true' THEN 1 ELSE 0 END AS ai_guardrail_applied,
+        m.message_text AS ai_reply,
+        s.session_code,
+        s.user_id,
+        (SELECT TOP 1 um.message_text
+         FROM ai_chat_messages um
+         WHERE um.session_id = m.session_id AND um.sender_type = N'USER'
+         ORDER BY um.id ASC) AS first_question,
+        u.full_name AS user_name,
+        u.email AS user_email
+      INTO #AiFeedbackRows
+      FROM ai_chat_messages m
+      JOIN ai_chat_sessions s ON s.id = m.session_id
+      LEFT JOIN users u ON u.id = s.user_id
+      WHERE m.sender_type = N'AI_BOT'
+        AND m.feedback_status IS NOT NULL
+        AND (@from IS NULL OR m.feedback_at >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(m.feedback_at AS date) <= CONVERT(date, @to))
+        AND (@feedback = N'ALL' OR m.feedback_status = @feedback);
+
+      SELECT
+        COUNT(*) AS total_feedback,
+        COALESCE(SUM(CASE WHEN feedback_status = N'HELPFUL' THEN 1 ELSE 0 END), 0) AS helpful_count,
+        COALESCE(SUM(CASE WHEN feedback_status = N'NOT_HELPFUL' THEN 1 ELSE 0 END), 0) AS not_helpful_count,
+        COALESCE(SUM(CASE WHEN feedback_note IS NOT NULL AND LTRIM(RTRIM(feedback_note)) <> N'' THEN 1 ELSE 0 END), 0) AS noted_count,
+        (SELECT COUNT(*)
+         FROM ai_chat_messages gm
+         WHERE gm.sender_type = N'AI_BOT'
+           AND JSON_VALUE(gm.metadata_json, '$.aiGuardrailApplied') = 'true'
+           AND (@from IS NULL OR gm.created_at >= CONVERT(date, @from))
+           AND (@to IS NULL OR CAST(gm.created_at AS date) <= CONVERT(date, @to))) AS guardrail_count
+      FROM #AiFeedbackRows;
+
+      SELECT feedback_status, COUNT(*) AS total
+      FROM #AiFeedbackRows
+      GROUP BY feedback_status
+      ORDER BY feedback_status;
+
+      SELECT intent_detected, COUNT(*) AS total
+      FROM #AiFeedbackRows
+      GROUP BY intent_detected
+      ORDER BY total DESC, intent_detected;
+
+      SELECT message_id, feedback_status, feedback_note, feedback_at, intent_detected, ai_guardrail_applied,
+             ai_reply, session_code, user_id, first_question, user_name, user_email
+      FROM #AiFeedbackRows
+      ORDER BY feedback_at DESC, message_id DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
+
+      SELECT COUNT(*) AS total FROM #AiFeedbackRows;
+    `, {
+      from: from || null,
+      to: to || null,
+      feedback: cleanFeedback,
+      offset: pg.offset,
+      limit: pg.limit
+    });
+
+    const summary = result.recordsets[0]?.[0] || {};
+    const total = Number(result.recordsets[4]?.[0]?.total || 0);
+    return {
+      filters: { from: from || null, to: to || null, feedback: cleanFeedback },
+      summary: {
+        totalFeedback: Number(summary.total_feedback || 0),
+        helpfulCount: Number(summary.helpful_count || 0),
+        notHelpfulCount: Number(summary.not_helpful_count || 0),
+        notedCount: Number(summary.noted_count || 0),
+        guardrailCount: Number(summary.guardrail_count || 0),
+        helpfulRate: Number(summary.total_feedback || 0)
+          ? Math.round((Number(summary.helpful_count || 0) / Number(summary.total_feedback)) * 1000) / 10
+          : 0
+      },
+      statusDistribution: result.recordsets[1] || [],
+      intentDistribution: result.recordsets[2] || [],
+      items: result.recordsets[3] || [],
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
+    };
+  }
+
+  /**
+   * Báo cáo audit truy vấn của AI: intent, provider, guardrail và trạng thái
+   * từng công cụ Backend. Chỉ đọc metadata đã được chuẩn hóa, không trả SQL
+   * hoặc dữ liệu bí mật cho giao diện admin.
+   */
+  static async getAiAuditReport({ from, to, page, limit } = {}) {
+    if (from !== undefined && from !== '' && !isValidDay(from)) {
+      throw createHttpError('Ngày bắt đầu (from) không đúng định dạng YYYY-MM-DD.');
+    }
+    if (to !== undefined && to !== '' && !isValidDay(to)) {
+      throw createHttpError('Ngày kết thúc (to) không đúng định dạng YYYY-MM-DD.');
+    }
+    if (from && to && from > to) {
+      throw createHttpError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+    }
+    const pg = parsePagination({ page, limit }, 20, 100);
+    const result = await query(`
+      SELECT m.id, m.intent_detected, m.metadata_json, m.created_at
+      INTO #AiAuditMessages
+      FROM ai_chat_messages m
+      WHERE m.sender_type = N'AI_BOT'
+        AND (@from IS NULL OR m.created_at >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(m.created_at AS date) <= CONVERT(date, @to));
+
+      SELECT m.id AS message_id,
+             tools.[key] AS tool_name,
+             JSON_VALUE(tools.[value], '$.status') AS tool_status,
+             TRY_CONVERT(int, JSON_VALUE(tools.[value], '$.recordCount')) AS record_count
+      INTO #AiAuditToolStatuses
+      FROM #AiAuditMessages m
+      CROSS APPLY OPENJSON(m.metadata_json, '$.queryAudit') tools;
+      SELECT
+        COUNT(*) AS ai_response_count,
+        COALESCE(SUM(CASE WHEN JSON_VALUE(metadata_json, '$.aiProvider') = 'gemini' THEN 1 ELSE 0 END), 0) AS gemini_count,
+        COALESCE(SUM(CASE WHEN JSON_VALUE(metadata_json, '$.aiProvider') = 'smart_db' THEN 1 ELSE 0 END), 0) AS smart_db_count,
+        COALESCE(SUM(CASE WHEN JSON_VALUE(metadata_json, '$.aiGuardrailApplied') = 'true' THEN 1 ELSE 0 END), 0) AS guardrail_count,
+        COALESCE(SUM(CASE WHEN JSON_VALUE(metadata_json, '$.evidenceValidation') NOT IN ('EVIDENCE_CHECKED', 'EMPTY_REPLY') THEN 1 ELSE 0 END), 0) AS evidence_repair_count
+      FROM #AiAuditMessages;
+
+      SELECT tool_status, COUNT(*) AS total
+      FROM #AiAuditToolStatuses
+      GROUP BY tool_status
+      ORDER BY total DESC, tool_status;
+
+      SELECT tool_name, tool_status, COUNT(*) AS total,
+             COALESCE(SUM(record_count), 0) AS returned_records
+      FROM #AiAuditToolStatuses
+      GROUP BY tool_name, tool_status
+      ORDER BY tool_name, tool_status;
+
+      SELECT intent_detected, COUNT(*) AS total
+      FROM #AiAuditMessages
+      GROUP BY intent_detected
+      ORDER BY total DESC, intent_detected;
+
+      SELECT id AS message_id, intent_detected,
+             JSON_VALUE(metadata_json, '$.aiProvider') AS ai_provider,
+             JSON_VALUE(metadata_json, '$.aiGuardrailApplied') AS guardrail_applied,
+             JSON_VALUE(metadata_json, '$.evidenceValidation') AS evidence_validation,
+             created_at
+      FROM #AiAuditMessages
+      ORDER BY created_at DESC, id DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
+
+      SELECT COUNT(*) AS total FROM #AiAuditMessages;
+    `, { from: from || null, to: to || null, offset: pg.offset, limit: pg.limit });
+
+    const summary = result.recordsets[0]?.[0] || {};
+    const total = Number(result.recordsets[5]?.[0]?.total || 0);
+    return {
+      filters: { from: from || null, to: to || null },
+      summary: {
+        aiResponseCount: Number(summary.ai_response_count || 0),
+        geminiCount: Number(summary.gemini_count || 0),
+        smartDbCount: Number(summary.smart_db_count || 0),
+        guardrailCount: Number(summary.guardrail_count || 0),
+        evidenceRepairCount: Number(summary.evidence_repair_count || 0)
+      },
+      toolStatusDistribution: result.recordsets[1] || [],
+      toolDistribution: result.recordsets[2] || [],
+      intentDistribution: result.recordsets[3] || [],
+      items: result.recordsets[4] || [],
+      pagination: buildPaginationMeta(total, pg.page, pg.limit)
+    };
+  }
+
   /**
    * 1. Báo cáo Dòng tiền theo ngày thu / hoàn thực tế (Cash Flow)
    */
@@ -431,7 +649,7 @@ class AdminReportsRepository {
   static async getRefundsReport({ period = 'month', from, to, status = 'ALL', productId, page, limit } = {}) {
     const filters = validateReportFilters({ period, from, to, productId });
     const pg = parsePagination({ page, limit }, 10, 100);
-    const allowedStatuses = ['ALL', 'PENDING', 'CONFIRMED', 'REJECTED'];
+    const allowedStatuses = ['ALL', 'PENDING', 'APPROVED', 'CONFIRMED', 'REJECTED'];
     const cleanStatus = String(status || 'ALL').trim().toUpperCase();
     if (!allowedStatuses.includes(cleanStatus)) {
       throw createHttpError('Trạng thái hoàn tiền lọc không hợp lệ.');
@@ -444,7 +662,7 @@ class AdminReportsRepository {
       productId: filters.productId || undefined
     });
 
-    const periodExpr = PERIOD_EXPRESSIONS[filters.period]('rr.refunded_at');
+    const periodExpr = PERIOD_EXPRESSIONS[filters.period]('COALESCE(rr.refunded_at, rr.requested_at)');
     const refundRes = await query(`
       WITH RefundLines AS (
         SELECT
@@ -457,8 +675,19 @@ class AdminReportsRepository {
           pt.transaction_code,
           rr.amount,
           rr.reason,
+          rr.request_type,
           rr.status,
+          rr.requested_by_name,
+          rr.approved_by_name,
           rr.processed_by_name,
+          rr.bank_name,
+          rr.bank_account_name,
+          rr.bank_account_number,
+          rr.transfer_reference,
+          rr.requested_at,
+          rr.approved_at,
+          rr.transferred_at,
+          rr.rejection_reason,
           rr.refunded_at,
           COALESCE(oi.product_name, N'Hoàn cấp đơn hàng') AS product_name,
           pv.product_id
@@ -467,16 +696,35 @@ class AdminReportsRepository {
         LEFT JOIN order_items oi ON oi.id = rr.order_item_id
         LEFT JOIN product_variants pv ON pv.id = oi.variant_id
         LEFT JOIN payment_transactions pt ON pt.id = rr.payment_transaction_id
-        WHERE (@from IS NULL OR rr.refunded_at >= CONVERT(date, @from))
-          AND (@to IS NULL OR CAST(rr.refunded_at AS date) <= CONVERT(date, @to))
+        WHERE (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+          AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
           AND (@status = 'ALL' OR rr.status = @status)
           AND (@productId IS NULL OR pv.product_id = @productId)
       )
       SELECT
         COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END), 0) AS confirmed_refunds,
         COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0) AS pending_refunds,
+        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount ELSE 0 END), 0) AS approved_refunds,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS confirmed_count,
+        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pending_count,
+        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approved_count,
         COUNT(*) AS total_records
       FROM RefundLines;
+
+      SELECT
+        CONVERT(char(10), ${periodExpr}, 23) AS period,
+        ROUND(COALESCE(SUM(CASE WHEN rr.status = 'CONFIRMED' THEN rr.amount ELSE 0 END), 0), 0) AS confirmed_refunds,
+        COUNT(*) AS refund_count
+      FROM dbo.refund_records rr
+      JOIN orders refund_order ON refund_order.id = rr.order_id
+      LEFT JOIN order_items oi ON oi.id = rr.order_item_id
+      LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+      WHERE rr.status = 'CONFIRMED'
+        AND (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
+        AND (@productId IS NULL OR pv.product_id = @productId)
+      GROUP BY ${periodExpr}
+      ORDER BY period;
 
       SELECT
         CONVERT(char(10), ${periodExpr}, 23) AS period,
@@ -487,11 +735,28 @@ class AdminReportsRepository {
       LEFT JOIN order_items oi ON oi.id = rr.order_item_id
       LEFT JOIN product_variants pv ON pv.id = oi.variant_id
       WHERE rr.status = 'CONFIRMED'
-        AND (@from IS NULL OR rr.refunded_at >= CONVERT(date, @from))
-        AND (@to IS NULL OR CAST(rr.refunded_at AS date) <= CONVERT(date, @to))
+        AND (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
         AND (@productId IS NULL OR pv.product_id = @productId)
       GROUP BY ${periodExpr}
       ORDER BY period;
+
+      SELECT
+        pv.product_id,
+        COALESCE(p.name, oi.product_name, N'Không gắn sản phẩm cụ thể') AS product_name,
+        ROUND(COALESCE(SUM(rr.amount), 0), 0) AS refunded_amount,
+        COUNT(*) AS refund_count
+      FROM dbo.refund_records rr
+      JOIN orders refund_order ON refund_order.id = rr.order_id
+      LEFT JOIN order_items oi ON oi.id = rr.order_item_id
+      LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+      LEFT JOIN products p ON p.id = pv.product_id
+      WHERE rr.status = 'CONFIRMED'
+        AND (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
+        AND (@productId IS NULL OR pv.product_id = @productId)
+      GROUP BY pv.product_id, COALESCE(p.name, oi.product_name, N'Không gắn sản phẩm cụ thể')
+      ORDER BY refunded_amount DESC;
 
       SELECT
         pv.product_id,
@@ -504,23 +769,26 @@ class AdminReportsRepository {
       LEFT JOIN product_variants pv ON pv.id = oi.variant_id
       LEFT JOIN products p ON p.id = pv.product_id
       WHERE rr.status = 'CONFIRMED'
-        AND (@from IS NULL OR rr.refunded_at >= CONVERT(date, @from))
-        AND (@to IS NULL OR CAST(rr.refunded_at AS date) <= CONVERT(date, @to))
+        AND (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
         AND (@productId IS NULL OR pv.product_id = @productId)
       GROUP BY pv.product_id, COALESCE(p.name, oi.product_name, N'Không gắn sản phẩm cụ thể')
       ORDER BY refunded_amount DESC;
 
       SELECT
         rr.id, rr.refund_code, rr.order_id, o.order_code, rr.order_item_id, rr.payment_transaction_id,
-        pt.transaction_code, rr.amount, rr.reason, rr.status, rr.processed_by_name, rr.refunded_at,
+        pt.transaction_code, rr.amount, rr.reason, rr.request_type, rr.status,
+        rr.requested_by_name, rr.approved_by_name, rr.processed_by_name,
+        rr.bank_name, rr.bank_account_name, rr.bank_account_number, rr.transfer_reference,
+        rr.requested_at, rr.approved_at, rr.transferred_at, rr.rejection_reason, rr.refunded_at,
         COALESCE(oi.product_name, N'Toàn đơn') AS item_name
       FROM dbo.refund_records rr
       JOIN orders o ON o.id = rr.order_id
       LEFT JOIN order_items oi ON oi.id = rr.order_item_id
       LEFT JOIN product_variants pv ON pv.id = oi.variant_id
       LEFT JOIN payment_transactions pt ON pt.id = rr.payment_transaction_id
-      WHERE (@from IS NULL OR rr.refunded_at >= CONVERT(date, @from))
-        AND (@to IS NULL OR CAST(rr.refunded_at AS date) <= CONVERT(date, @to))
+      WHERE (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
         AND (@status = 'ALL' OR rr.status = @status)
         AND (@productId IS NULL OR pv.product_id = @productId)
       ORDER BY rr.refunded_at DESC
@@ -538,22 +806,31 @@ class AdminReportsRepository {
     const summaryRow = refundRes.recordsets[0][0] || {};
     const confirmedRefundTotal = Number(summaryRow.confirmed_refunds || 0);
     const pendingRefundTotal = Number(summaryRow.pending_refunds || 0);
+    const approvedRefundTotal = Number(summaryRow.approved_refunds || 0);
+    const confirmedRefundCount = Number(summaryRow.confirmed_count || 0);
+    const pendingRefundCount = Number(summaryRow.pending_count || 0);
+    const approvedRefundCount = Number(summaryRow.approved_count || 0);
 
+    // Tất cả khoản hoàn dùng cho thống kê hoàn tiền; chỉ khoản hoàn của đơn
+    // COMPLETED mới được trừ khỏi doanh thu hoàn tất.
     const periodRefundMap = new Map(refundRes.recordsets[1].map(r => [r.period, Number(r.confirmed_refunds || 0)]));
-    const recognizedRefundTotal = [...periodRefundMap.values()].reduce((sum, value) => sum + value, 0);
-    const productRefundMap = new Map(refundRes.recordsets[2].filter(r => r.product_id).map(r => [Number(r.product_id), Number(r.refunded_amount || 0)]));
+    const recognizedPeriodRefundMap = new Map(refundRes.recordsets[2].map(r => [r.period, Number(r.confirmed_refunds || 0)]));
+    const recognizedRefundTotal = [...recognizedPeriodRefundMap.values()].reduce((sum, value) => sum + value, 0);
+    const productRefundMap = new Map(refundRes.recordsets[3].filter(r => r.product_id).map(r => [Number(r.product_id), Number(r.refunded_amount || 0)]));
+    const recognizedProductRefundMap = new Map(refundRes.recordsets[4].filter(r => r.product_id).map(r => [Number(r.product_id), Number(r.refunded_amount || 0)]));
 
     const timelineMap = new Map(revData.timeline.map(r => [r.period, r]));
     const allPeriods = [...new Set([...timelineMap.keys(), ...periodRefundMap.keys()])].sort();
     const byPeriod = allPeriods.map(periodKey => {
       const row = timelineMap.get(periodKey) || {};
       const refunded = periodRefundMap.get(periodKey) || 0;
+      const recognizedRefunded = recognizedPeriodRefundMap.get(periodKey) || 0;
       const booked = Number(row.revenue || 0);
       return {
         period: periodKey,
         booked_revenue: booked,
         refunded_amount: refunded,
-        net_revenue: booked - refunded,
+        net_revenue: booked - recognizedRefunded,
         order_count: Number(row.order_count || 0),
         units: Number(row.units || 0)
       };
@@ -562,6 +839,7 @@ class AdminReportsRepository {
     const productMap = new Map(revData.products.filter(r => r.product_id).map(r => [Number(r.product_id), r]));
     const byProduct = revData.products.map(row => {
       const refunded = row.product_id ? (productRefundMap.get(Number(row.product_id)) || 0) : 0;
+      const recognizedRefunded = row.product_id ? (recognizedProductRefundMap.get(Number(row.product_id)) || 0) : 0;
       const booked = Number(row.revenue || 0);
       return {
         product_id: row.product_id,
@@ -569,10 +847,10 @@ class AdminReportsRepository {
         units: Number(row.units || 0),
         booked_revenue: booked,
         refunded_amount: refunded,
-        net_revenue: booked - refunded
+        net_revenue: booked - recognizedRefunded
       };
     });
-    for (const refRow of refundRes.recordsets[2]) {
+    for (const refRow of refundRes.recordsets[3]) {
       const pid = refRow.product_id ? Number(refRow.product_id) : null;
       if (pid && !productMap.has(pid)) {
         const refunded = Number(refRow.refunded_amount || 0);
@@ -582,7 +860,7 @@ class AdminReportsRepository {
           units: 0,
           booked_revenue: 0,
           refunded_amount: refunded,
-          net_revenue: -refunded
+          net_revenue: 0
         });
       }
     }
@@ -594,13 +872,17 @@ class AdminReportsRepository {
         grossRevenue,
         confirmedRefundTotal,
         pendingRefundTotal,
+        approvedRefundTotal,
+        confirmedRefundCount,
+        pendingRefundCount,
+        approvedRefundCount,
         recognizedRefundTotal,
         netRevenueAfterRefund: grossRevenue - recognizedRefundTotal,
         totalRecords: totalRefundRecords
       },
       byPeriod,
       byProduct,
-      records: refundRes.recordsets[3],
+      records: refundRes.recordsets[5],
       pagination: buildPaginationMeta(totalRefundRecords, pg.page, pg.limit)
     };
   }
@@ -631,9 +913,26 @@ class AdminReportsRepository {
     try {
       const orderRes = await new sql.Request(transaction)
         .input('orderId', sql.Int, cleanOrderId)
-        .query(`SELECT id, order_code, total_amount, payment_status FROM orders WITH (UPDLOCK, ROWLOCK) WHERE id = @orderId`);
+        .query(`
+          SELECT id, order_code, total_amount, payment_status, status, tracking_code,
+                 CASE WHEN status = 'CANCELLED'
+                           AND tracking_code IS NULL
+                           AND payment_status IN ('PAID', 'PARTIALLY_PAID')
+                      THEN 1 ELSE 0 END AS refund_eligible
+          FROM orders WITH (UPDLOCK, ROWLOCK)
+          WHERE id = @orderId
+        `);
       const order = orderRes.recordset[0];
       if (!order) throw createHttpError('Không tìm thấy đơn hàng.', 404);
+      if (String(order.status).toUpperCase() !== 'CANCELLED') {
+        throw createHttpError('Đơn hàng phải được hủy trước khi tạo yêu cầu hoàn tiền.');
+      }
+      if (!['PAID', 'PARTIALLY_PAID'].includes(String(order.payment_status).toUpperCase())) {
+        throw createHttpError('Đơn hàng chưa được thanh toán nên chưa đủ điều kiện hoàn tiền.');
+      }
+      if (!order.refund_eligible) {
+        throw createHttpError('Đơn hàng này không đủ điều kiện hoàn tiền theo chính sách.');
+      }
 
       const paidRes = await new sql.Request(transaction)
         .input('orderId', sql.Int, cleanOrderId)
@@ -646,13 +945,13 @@ class AdminReportsRepository {
 
       const existingRefundRes = await new sql.Request(transaction)
         .input('orderId', sql.Int, cleanOrderId)
-        .query(`SELECT COALESCE(SUM(amount), 0) AS already_refunded FROM dbo.refund_records WHERE order_id = @orderId AND status IN ('PENDING', 'CONFIRMED')`);
+        .query(`SELECT COALESCE(SUM(amount), 0) AS already_refunded FROM dbo.refund_records WHERE order_id = @orderId AND status IN ('PENDING', 'APPROVED', 'CONFIRMED')`);
       const alreadyRefunded = Number(existingRefundRes.recordset[0]?.already_refunded || 0);
       if (alreadyRefunded + numericAmount > refundableCap) {
         throw createHttpError(`Tổng số tiền hoàn (${(alreadyRefunded + numericAmount).toLocaleString('vi-VN')} ₫) vượt quá số đã thu (${refundableCap.toLocaleString('vi-VN')} ₫).`);
       }
 
-      const refundCode = `RF-${order.order_code}-${Date.now().toString().slice(-6)}`;
+      const refundCode = `RF-${order.order_code}-${randomUUID().slice(0, 8).toUpperCase()}`;
       const insertRes = await new sql.Request(transaction)
         .input('refundCode', sql.NVarChar(64), refundCode)
         .input('orderId', sql.Int, cleanOrderId)
@@ -693,10 +992,162 @@ class AdminReportsRepository {
   /**
    * Cập nhật trạng thái bản ghi hoàn tiền (CONFIRMED / REJECTED)
    */
-  static async updateRefundStatus(refundId, status, actor = null) {
+  /**
+   * Khách hàng gửi yêu cầu hoàn tiền. Hệ thống chỉ giữ tiền ở trạng thái chờ duyệt;
+   * admin phải chuyển khoản bên ngoài rồi mới xác nhận hoàn tất.
+   */
+  static async createCustomerRefundRequest(orderId, {
+    requestType,
+    amount,
+    reason,
+    bankName,
+    bankAccountName,
+    bankAccountNumber,
+    customerNote
+  } = {}, actor = null) {
+    const cleanOrderId = parsePositiveInt(orderId, 'Mã đơn hàng');
+    const cleanType = String(requestType || '').trim().toUpperCase();
+    if (!cleanOrderId) throw createHttpError('Mã đơn hàng không hợp lệ.');
+    if (!actor?.id) throw createHttpError('Yêu cầu đăng nhập để gửi yêu cầu hoàn tiền.', 401);
+    if (cleanType !== 'ORDER_CANCELLATION') {
+      throw createHttpError('Chỉ hỗ trợ hoàn tiền cho đơn đã thanh toán, đã xác nhận và chưa vận chuyển.');
+    }
+
+    const cleanBankName = cleanText(bankName, 120);
+    const cleanAccountName = cleanText(bankAccountName, 160);
+    const cleanAccountNumber = cleanText(bankAccountNumber, 80);
+    if (!cleanBankName || !cleanAccountName || !cleanAccountNumber) {
+      throw createHttpError('Vui lòng nhập ngân hàng, tên chủ tài khoản và số tài khoản để nhận tiền.');
+    }
+
+    const defaultReasons = {
+      PRODUCT_DEFECT: 'Sản phẩm bị lỗi',
+      WRONG_ITEM: 'Shop giao sai sản phẩm',
+      RETURN_WITHIN_POLICY: 'Yêu cầu trả hàng trong chính sách',
+      OVERPAYMENT: 'Khách chuyển khoản thừa',
+      DUPLICATE_PAYMENT: 'Khách thanh toán trùng',
+      SHOP_UNABLE_TO_FULFILL: 'Shop không thể cung cấp sản phẩm',
+      ORDER_CANCELLATION: 'Khách yêu cầu hoàn tiền do hủy đơn'
+    };
+    const cleanReason = cleanText(reason, 500) || defaultReasons[cleanType] || 'Yêu cầu hoàn tiền';
+    const pool = await poolPromise;
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+      const orderRes = await new sql.Request(transaction)
+        .input('orderId', sql.Int, cleanOrderId)
+        .query(`
+          SELECT id, user_id, order_code, total_amount, payment_status, status, tracking_code,
+                 CASE WHEN status = 'CANCELLED'
+                           AND tracking_code IS NULL
+                           AND payment_status IN ('PAID', 'PARTIALLY_PAID')
+                      THEN 1 ELSE 0 END AS refund_eligible
+          FROM orders WITH (UPDLOCK, ROWLOCK)
+          WHERE id = @orderId
+        `);
+      const order = orderRes.recordset[0];
+      if (!order) throw createHttpError('Không tìm thấy đơn hàng.', 404);
+      if (Number(order.user_id) !== Number(actor.id)) {
+        throw createHttpError('Bạn không có quyền gửi yêu cầu cho đơn hàng này.', 403);
+      }
+      if (!order.refund_eligible) {
+        throw createHttpError('Đơn hàng này không đủ điều kiện hoàn tiền theo chính sách.');
+      }
+      if (String(order.status).toUpperCase() !== 'CANCELLED') {
+        throw createHttpError('Vui lòng hủy đơn hàng trước khi gửi yêu cầu hoàn tiền.');
+      }
+      if (!['PAID', 'PARTIALLY_PAID'].includes(String(order.payment_status).toUpperCase())) {
+        throw createHttpError('Đơn hàng chưa được thanh toán nên chưa đủ điều kiện hoàn tiền.');
+      }
+
+      const openRes = await new sql.Request(transaction)
+        .input('orderId', sql.Int, cleanOrderId)
+        .query(`SELECT COUNT(*) AS open_count FROM dbo.refund_records WHERE order_id = @orderId AND status IN ('PENDING', 'APPROVED')`);
+      if (Number(openRes.recordset[0]?.open_count || 0) > 0) {
+        throw createHttpError('Đơn hàng đang có yêu cầu hoàn tiền chờ xử lý.');
+      }
+
+      const paidRes = await new sql.Request(transaction)
+        .input('orderId', sql.Int, cleanOrderId)
+        .query(refundCapQuery());
+      const totalPaid = Number(paidRes.recordset[0]?.total_paid || 0);
+      const refundableCap = totalPaid > 0 ? totalPaid : (order.payment_status === 'PAID' ? Number(order.total_amount) : 0);
+      const reservedRes = await new sql.Request(transaction)
+        .input('orderId', sql.Int, cleanOrderId)
+        .query(refundReservedQuery());
+      const reserved = Number(reservedRes.recordset[0]?.reserved_refund || 0);
+      const remaining = refundableCap - reserved;
+      if (remaining <= 0) throw createHttpError('Đơn hàng không còn số tiền được phép hoàn.');
+
+      const numericAmount = amount === undefined || amount === null || amount === '' ? remaining : Number(amount);
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) throw createHttpError('Số tiền hoàn phải lớn hơn 0.');
+      if (numericAmount > remaining) {
+        throw createHttpError(`Số tiền yêu cầu vượt quá số tiền còn được hoàn (${remaining.toLocaleString('vi-VN')} ₫).`);
+      }
+
+      const refundCode = `RF-REQ-${order.order_code}-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const insertRes = await new sql.Request(transaction)
+        .input('refundCode', sql.NVarChar(64), refundCode)
+        .input('orderId', sql.Int, cleanOrderId)
+        .input('amount', sql.Decimal(18, 2), numericAmount)
+        .input('reason', sql.NVarChar(500), cleanReason)
+        .input('requestType', sql.NVarChar(40), cleanType)
+        .input('requestedBy', sql.Int, actor.id)
+        .input('requestedByName', sql.NVarChar(100), actor.fullName || actor.email || 'Khách hàng')
+        .input('payoutMethod', sql.NVarChar(40), 'MANUAL_BANK_TRANSFER')
+        .input('bankName', sql.NVarChar(120), cleanBankName)
+        .input('bankAccountName', sql.NVarChar(160), cleanAccountName)
+        .input('bankAccountNumber', sql.NVarChar(80), cleanAccountNumber)
+        .input('customerNote', sql.NVarChar(1000), cleanText(customerNote, 1000))
+        .query(`
+          INSERT INTO dbo.refund_records
+            (refund_code, order_id, amount, reason, request_type, status,
+             requested_by, requested_by_name, requested_at, payout_method,
+             bank_name, bank_account_name, bank_account_number, customer_note)
+          OUTPUT INSERTED.*
+          VALUES (@refundCode, @orderId, @amount, @reason, @requestType, N'PENDING',
+                  @requestedBy, @requestedByName, SYSUTCDATETIME(), @payoutMethod,
+                  @bankName, @bankAccountName, @bankAccountNumber, @customerNote)
+        `);
+      await transaction.commit();
+      return insertRes.recordset[0];
+    } catch (error) {
+      await transaction.rollback().catch(() => {});
+      throw error;
+    }
+  }
+
+  static async getCustomerRefundRequests(orderId, actor = null) {
+    const cleanOrderId = parsePositiveInt(orderId, 'Mã đơn hàng');
+    if (!cleanOrderId || !actor?.id) throw createHttpError('Yêu cầu đăng nhập để xem yêu cầu hoàn tiền.', 401);
+    const result = await query(`
+      SELECT rr.id, rr.refund_code, rr.order_id, rr.amount, rr.reason, rr.request_type,
+             rr.status, rr.requested_at, rr.approved_at, rr.transferred_at,
+             rr.transfer_reference, rr.rejection_reason, rr.bank_name,
+             rr.bank_account_name,
+             CASE WHEN LEN(rr.bank_account_number) > 4
+                  THEN CONCAT(REPLICATE('*', LEN(rr.bank_account_number) - 4), RIGHT(rr.bank_account_number, 4))
+                  ELSE rr.bank_account_number END AS bank_account_number_masked
+      FROM dbo.refund_records rr
+      JOIN orders o ON o.id = rr.order_id
+      WHERE rr.order_id = @orderId AND o.user_id = @userId
+      ORDER BY rr.created_at DESC, rr.id DESC
+    `, { orderId: cleanOrderId, userId: Number(actor.id) });
+    return result.recordset;
+  }
+
+  static async updateRefundStatus(refundId, status, actor = null, { transferReference = null, rejectionReason = null } = {}) {
     const id = parsePositiveInt(refundId, 'Mã bản ghi hoàn tiền');
     const cleanStatus = String(status || '').trim().toUpperCase();
-    if (!['CONFIRMED', 'REJECTED'].includes(cleanStatus)) {
+    const cleanTransferReference = cleanText(transferReference, 120);
+    const cleanRejectionReason = cleanText(rejectionReason, 500);
+    if (cleanStatus === 'CONFIRMED' && !cleanTransferReference) {
+      throw createHttpError('Vui lòng nhập mã giao dịch/chứng từ chuyển khoản trước khi xác nhận.');
+    }
+    if (cleanStatus === 'REJECTED' && !cleanRejectionReason) {
+      throw createHttpError('Vui lòng nhập lý do từ chối yêu cầu hoàn tiền.');
+    }
+    if (!['APPROVED', 'CONFIRMED', 'REJECTED'].includes(cleanStatus)) {
       throw createHttpError('Trạng thái mới phải là CONFIRMED hoặc REJECTED.');
     }
 
@@ -714,7 +1165,11 @@ class AdminReportsRepository {
         `);
       const existing = currentRes.recordset[0];
       if (!existing) throw createHttpError('Không tìm thấy bản ghi hoàn tiền.', 404);
-      if (existing.status !== 'PENDING') {
+      const allowedTransitions = {
+        PENDING: ['APPROVED', 'CONFIRMED', 'REJECTED'],
+        APPROVED: ['CONFIRMED', 'REJECTED']
+      };
+      if (!allowedTransitions[existing.status]?.includes(cleanStatus)) {
         throw createHttpError(`Bản ghi hoàn tiền đã ở trạng thái ${existing.status}, không thể cập nhật.`);
       }
 
@@ -723,11 +1178,19 @@ class AdminReportsRepository {
         .input('status', sql.NVarChar(30), cleanStatus)
         .input('processedBy', sql.Int, actor?.id || null)
         .input('processedByName', sql.NVarChar(100), actor?.fullName || actor?.email || 'Admin')
+        .input('rejectionReason', sql.NVarChar(500), cleanRejectionReason)
+        .input('transferReference', sql.NVarChar(120), cleanTransferReference)
         .query(`
           UPDATE dbo.refund_records
           SET status = @status,
               processed_by = COALESCE(@processedBy, processed_by),
               processed_by_name = COALESCE(@processedByName, processed_by_name),
+              rejection_reason = CASE WHEN @status = 'REJECTED' THEN @rejectionReason ELSE rejection_reason END,
+              approved_by = CASE WHEN @status = 'APPROVED' THEN @processedBy ELSE approved_by END,
+              approved_by_name = CASE WHEN @status = 'APPROVED' THEN @processedByName ELSE approved_by_name END,
+              approved_at = CASE WHEN @status = 'APPROVED' THEN SYSUTCDATETIME() ELSE approved_at END,
+              transfer_reference = CASE WHEN @status = 'CONFIRMED' THEN @transferReference ELSE transfer_reference END,
+              transferred_at = CASE WHEN @status = 'CONFIRMED' THEN SYSUTCDATETIME() ELSE transferred_at END,
               refunded_at = CASE WHEN @status = 'CONFIRMED' THEN SYSUTCDATETIME() ELSE refunded_at END
           OUTPUT INSERTED.*
           WHERE id = @id
@@ -736,18 +1199,23 @@ class AdminReportsRepository {
       if (cleanStatus === 'CONFIRMED') {
         const orderRes = await new sql.Request(transaction)
           .input('orderId', sql.Int, existing.order_id)
-          .query(`SELECT id, total_amount FROM orders WHERE id = @orderId`);
+          .query(`SELECT id, total_amount, payment_status FROM orders WHERE id = @orderId`);
         const paidRes = await new sql.Request(transaction)
           .input('orderId', sql.Int, existing.order_id)
-          .query(`SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payment_transactions WHERE order_id = @orderId AND status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')`);
+          .query(refundCapQuery());
         const confirmedRes = await new sql.Request(transaction)
           .input('orderId', sql.Int, existing.order_id)
           .query(`SELECT COALESCE(SUM(amount), 0) AS confirmed_total FROM dbo.refund_records WHERE order_id = @orderId AND status = 'CONFIRMED'`);
-        const cap = Number(paidRes.recordset[0]?.total_paid || 0) || Number(orderRes.recordset[0]?.total_amount || 0);
-        if (cap > 0 && Number(confirmedRes.recordset[0]?.confirmed_total || 0) >= cap) {
+        const cap = Number(paidRes.recordset[0]?.total_paid || 0) || (orderRes.recordset[0]?.payment_status === 'PAID' ? Number(orderRes.recordset[0]?.total_amount || 0) : 0);
+        const confirmedTotal = Number(confirmedRes.recordset[0]?.confirmed_total || 0);
+        if (cap > 0 && confirmedTotal >= cap) {
           await new sql.Request(transaction)
             .input('orderId', sql.Int, existing.order_id)
             .query(`UPDATE orders SET payment_status = N'REFUNDED' WHERE id = @orderId`);
+        } else if (confirmedTotal > 0) {
+          await new sql.Request(transaction)
+            .input('orderId', sql.Int, existing.order_id)
+            .query(`UPDATE orders SET payment_status = N'PARTIALLY_PAID' WHERE id = @orderId AND payment_status <> N'REFUNDED'`);
         }
       }
 
@@ -779,19 +1247,19 @@ class AdminReportsRepository {
       ['BÁO CÁO DOANH THU AURALIÈ HAUTE COUTURE (SERVER EXPORT)'],
       ['Kỳ tổng hợp', refundReport.filters.period, 'Từ ngày', refundReport.filters.from || 'Tất cả', 'Đến ngày', refundReport.filters.to || 'Tất cả'],
       ['Sản phẩm lọc', selectedProduct, 'Số dòng theo kỳ', refundReport.byPeriod.length, 'Số dòng sản phẩm', refundReport.byProduct.length],
-      ['Tổng doanh thu trước hoàn', refundReport.summary.grossRevenue, 'Hoàn trên đơn hoàn tất', refundReport.summary.recognizedRefundTotal, 'Doanh thu sau hoàn ròng', refundReport.summary.netRevenueAfterRefund],
+      ['Hoàn tiền đã xác nhận tất cả đơn', refundReport.summary.confirmedRefundTotal, 'Hoàn trên đơn hoàn tất', refundReport.summary.recognizedRefundTotal, 'Doanh thu sau hoàn ròng', refundReport.summary.netRevenueAfterRefund],
       ['Công thức tính', 'Giá trị đơn đã hoàn tất theo ngày hoàn tất, sau giảm giá, trừ khoản hoàn đã xác nhận trên các đơn này.'],
       [],
       ['PHẦN 1: DOANH THU THEO KỲ'],
-      ['Kỳ', 'Số đơn', 'Số lượng bán', 'Doanh thu trước hoàn (VND)', 'Tiền hoàn xác nhận (VND)', 'Doanh thu sau hoàn (VND)'],
-      ...refundReport.byPeriod.map(r => [r.period, r.order_count, r.units, r.booked_revenue, r.refunded_amount, r.net_revenue]),
+      ['Kỳ', 'Số đơn hoàn tất', 'Số lượng bán', 'Hoàn tiền tất cả đơn (VND)', 'Doanh thu sau hoàn đơn hoàn tất (VND)'],
+      ...refundReport.byPeriod.map(r => [r.period, r.order_count, r.units, r.refunded_amount, r.net_revenue]),
       [],
       ['PHẦN 2: DOANH THU THEO SẢN PHẨM'],
-      ['Mã SP', 'Tên sản phẩm', 'Số lượng bán', 'Doanh thu trước hoàn (VND)', 'Tiền hoàn xác nhận (VND)', 'Doanh thu sau hoàn (VND)'],
-      ...refundReport.byProduct.map(r => [r.product_id || '', r.product_name, r.units, r.booked_revenue, r.refunded_amount, r.net_revenue]),
+      ['Mã SP', 'Tên sản phẩm', 'Số lượng bán', 'Hoàn tiền tất cả đơn (VND)', 'Doanh thu sau hoàn đơn hoàn tất (VND)'],
+      ...refundReport.byProduct.map(r => [r.product_id || '', r.product_name, r.units, r.refunded_amount, r.net_revenue]),
       [],
       ['PHẦN 3: DOANH THU THEO DANH MỤC'],
-      ['Danh mục', 'Doanh thu trước hoàn (VND)'],
+      ['Danh mục', 'Doanh thu đơn hoàn tất (VND)'],
       ...rawReport.categories.map(r => [r.category, Number(r.revenue || 0)])
     ];
 
@@ -928,7 +1396,7 @@ class AdminReportsRepository {
           COALESCE(SUM(CASE WHEN im.movement_type = 'IMPORT' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS imported_qty,
           COALESCE(SUM(CASE WHEN im.movement_type IN ('EXPORT', 'WRITE_OFF') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN ABS(im.quantity_delta) ELSE 0 END), 0) AS write_off_qty,
           COALESCE(SUM(CASE WHEN im.movement_type IN ('EXPORT', 'WRITE_OFF') AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to))
-            THEN ABS(im.quantity_delta) * COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price) ELSE 0 END), 0) AS loss_value,
+            THEN ABS(im.quantity_delta) * COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price) ELSE 0 END), 0) AS loss_value,
           COALESCE(SUM(CASE WHEN im.movement_type = 'RESERVE' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN ABS(im.quantity_delta) ELSE 0 END), 0) AS reserved_qty,
           COALESCE(SUM(CASE WHEN (im.movement_type = 'RETURN' OR (im.movement_type = 'RELEASE' AND im.source_type = 'ORDER')) AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS returned_qty,
           COALESCE(SUM(CASE WHEN im.movement_type = 'RELEASE' AND im.source_type <> 'ORDER' AND (@from IS NULL OR im.created_at >= CONVERT(date, @from)) AND (@to IS NULL OR CAST(im.created_at AS date) <= CONVERT(date, @to)) THEN im.quantity_delta ELSE 0 END), 0) AS released_qty
@@ -938,7 +1406,7 @@ class AdminReportsRepository {
         WHERE p.is_active = 1
           AND (@productId IS NULL OR pv.product_id = @productId)
           AND (@variantId IS NULL OR pv.id = @variantId)
-        GROUP BY pv.id, pv.product_id, p.name, pv.size, pv.color, pv.sku, pv.stock_quantity, pv.cost_price, p.cost_price, pv.variant_price, p.base_price
+        GROUP BY pv.id, pv.product_id, p.name, pv.size, pv.color, pv.sku, pv.stock_quantity, pv.cost_price, p.cost_price, pv.variant_price
       )
       SELECT
         variant_id, product_id, product_name, size, color, sku, current_stock,
@@ -985,7 +1453,7 @@ class AdminReportsRepository {
       )
       SELECT l.*, p.name AS product_name, pv.size, pv.color, pv.sku,
         CASE WHEN l.movement_type = 'WRITE_OFF' THEN ABS(l.quantity_delta) *
-          COALESCE(l.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price) ELSE 0 END AS loss_value
+          COALESCE(l.unit_loss, pv.cost_price, p.cost_price, pv.variant_price) ELSE 0 END AS loss_value
       INTO #LedgerFiltered
       FROM Ledger l JOIN products p ON p.id = l.product_id
       JOIN product_variants pv ON pv.id = l.variant_id
@@ -1119,7 +1587,7 @@ class AdminReportsRepository {
 
     const loss = await query(`
       SELECT COALESCE(SUM(ABS(im.quantity_delta) *
-        COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price, p.base_price)), 0) AS total
+        COALESCE(im.unit_loss, pv.cost_price, p.cost_price, pv.variant_price)), 0) AS total
       FROM dbo.inventory_movements im
       JOIN product_variants pv ON pv.id = im.variant_id JOIN products p ON p.id = pv.product_id
       WHERE im.movement_type IN ('WRITE_OFF', 'EXPORT')

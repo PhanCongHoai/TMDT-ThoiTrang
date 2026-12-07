@@ -1,5 +1,6 @@
 -- Performance indexes for core storefront, order, checkout, review, and AI chat tables
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_products_active_cat_price' AND object_id = OBJECT_ID('dbo.products'))
+IF COL_LENGTH('dbo.products', 'base_price') IS NOT NULL
+AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_products_active_cat_price' AND object_id = OBJECT_ID('dbo.products'))
   CREATE NONCLUSTERED INDEX IX_products_active_cat_price ON dbo.products (is_active, category_id, base_price) INCLUDE (name, slug, material, fit);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_product_variants_product_stock' AND object_id = OBJECT_ID('dbo.product_variants'))

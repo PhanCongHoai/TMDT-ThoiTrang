@@ -1,9 +1,9 @@
 (() => {
   const esc = value => Commerce.escape(value);
-  const money = value => Number(value || 0).toLocaleString('vi-VN') + ' ₫';
+  const money = value => Number(value || 0).toLocaleString('en-US') + ' ₫';
   const text = value => value === null || value === undefined || value === '' ? 'Chưa cung cấp' : esc(value);
   const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleString('vi-VN') : 'Chưa cung cấp';
-  const status = value => ({PENDING:'Chờ xử lý',CONFIRMED:'Đã xác nhận',PROCESSING:'Đang chuẩn bị',SHIPPED:'Đang giao',COMPLETED:'Hoàn thành',CANCELLED:'Đã hủy'}[value] || value || 'Chưa có');
+  const status = value => ({PENDING:'Đang chờ kho xác nhận',CONFIRMED:'Đã xác nhận',PROCESSING:'Kho đang xử lý',SHIPPED:'Đang giao',COMPLETED:'Hoàn thành',CANCELLED:'Đã hủy'}[value] || value || 'Chưa có');
   const productRows = new Map();
   async function getAdminArray(url, attempt = 0) {
     let response;
@@ -27,9 +27,10 @@
     if (!Array.isArray(result.data)) throw new Error('Dữ liệu danh sách từ API không đúng định dạng.');
     return result;
   }
-  async function loadProductsData({ page = 1, limit = 10, search = '' } = {}) {
+  async function loadProductsData({ page = 1, limit = 10, search = '', category = '' } = {}) {
     const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)), limit: String(Math.max(1, Number(limit) || 10)) });
     if (search && String(search).trim()) params.set('search', String(search).trim());
+    if (category && String(category).trim()) params.set('category', String(category).trim());
     const result = await getAdminArray(`/api/v1/admin/products?${params.toString()}`);
     const ids = result.data.map(p => Number(p.id)).filter(id => Number.isInteger(id) && id > 0);
     let inventoryResult = { status: 'success', data: [] };
@@ -46,24 +47,29 @@
     tbody.innerHTML=`<tr><td colspan="8" class="admin-product-load-error"><strong>Không tải được danh sách sản phẩm</strong><p>${esc(error.message || 'Vui lòng thử tải lại dữ liệu.')}</p><button type="button" class="btn-primary-luxury" id="retry-admin-products">Thử lại</button></td></tr>`;
     tbody.querySelector('#retry-admin-products').onclick=()=>window.loadAdminProducts();
   }
-  const deleting = new Set();
-  async function deleteProduct(id) {
-    if (deleting.has(id)) return;
-    deleting.add(id);
+  const visibilityUpdating = new Set();
+  async function toggleProductVisibility(id, nextIsActive) {
+    if (visibilityUpdating.has(id)) return;
+    visibilityUpdating.add(id);
     try {
       const product = productRows.get(Number(id));
-      const confirmed = await Commerce.dialog('Xác nhận xóa sản phẩm', `<p>Bạn có chắc muốn xóa/ẩn sản phẩm <strong>${esc(product?.name || `#${id}`)}</strong>?</p><p>Sản phẩm sẽ ngừng hiển thị trong danh sách bán hàng.</p>`, 'Xác nhận xóa');
+      const actionLabel = nextIsActive ? 'hiện lại' : 'ẩn';
+      const confirmed = await Commerce.dialog(`Xác nhận ${actionLabel} sản phẩm`, `<p>Bạn có chắc muốn <strong>${actionLabel}</strong> sản phẩm <strong>${esc(product?.name || `#${id}`)}</strong>?</p><p>Dữ liệu sản phẩm, đơn hàng và doanh thu vẫn được giữ nguyên.</p>`, `Xác nhận ${actionLabel}`);
       if (!confirmed) return;
-      await Commerce.request(`/api/v1/products/${id}`, {method:'DELETE'});
-      await Commerce.notify('Đã xóa/ẩn sản phẩm thành công.');
+      await Commerce.request(`/api/v1/admin/products/${id}/visibility`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: nextIsActive })
+      });
+      await Commerce.notify(nextIsActive ? 'Đã hiện lại sản phẩm.' : 'Đã ẩn sản phẩm khỏi cửa hàng.');
       window.loadAdminProducts();
       window.refreshAdminStats?.();
     } catch (error) { await Commerce.notify(error.message); }
-    finally { deleting.delete(id); }
+    finally { visibilityUpdating.delete(id); }
   }
   function stockCell(inventory) {
     if (!inventory) return '<span class="admin-muted">Chưa tải được</span>';
-    return `<strong class="stock-remaining">${Number(inventory.remaining_quantity).toLocaleString('vi-VN')}</strong><small class="stock-breakdown">Tổng: ${Number(inventory.total_quantity).toLocaleString('vi-VN')}<br>Đã đi đơn: ${Number(inventory.allocated_quantity).toLocaleString('vi-VN')}</small>`;
+    return `<strong class="stock-remaining">${Number(inventory.remaining_quantity).toLocaleString('en-US')}</strong><small class="stock-breakdown">Tổng: ${Number(inventory.total_quantity).toLocaleString('en-US')}<br>Đã đi đơn: ${Number(inventory.allocated_quantity).toLocaleString('en-US')}</small>`;
   }
   let stockDialogOpen=false;
   async function adjustStock() {
@@ -138,8 +144,8 @@
         };
         const preview=()=>{
           const current=state();
-          form.querySelector('#stock-current').textContent=loadedProductId&&!loading?current.before.toLocaleString('vi-VN'):'—';
-          form.querySelector('#stock-after').textContent=loadedProductId&&!loading&&Number.isInteger(current.quantity)?current.after.toLocaleString('vi-VN'):'—';
+          form.querySelector('#stock-current').textContent=loadedProductId&&!loading?current.before.toLocaleString('en-US'):'—';
+          form.querySelector('#stock-after').textContent=loadedProductId&&!loading&&Number.isInteger(current.quantity)?current.after.toLocaleString('en-US'):'—';
           form.querySelector('#stock-after').classList.toggle('inventory-negative',current.after<0);
           form.querySelector('#stock-variant-note').textContent=loading?'Đang tải tồn kho...':!loadedProductId?'Chọn sản phẩm để tải tồn kho.':!fields.size.value.trim()||!fields.color.value.trim()?'Chọn kích thước và màu sắc. Khi nhập kho, có thể nhập size/màu mới.':current.variant?'Tồn kho của đúng kích thước và màu sắc đã chọn.':fields.operation.value==='IMPORT'?'Biến thể mới sẽ được tạo khi bạn xác nhận nhập kho.':'Chưa có biến thể này để xuất kho.';
           submit.disabled=!current.valid;
@@ -207,14 +213,31 @@
       if (!products.length) { await Commerce.notify('Chưa có sản phẩm để nhập kho.'); return; }
       const productOptions = `<option value="">Chọn sản phẩm</option>${products.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
       const row = index => `<div class="batch-import-row" data-batch-row="${index}">
-        <label>Sản phẩm<select data-batch-product required>${productOptions}</select></label>
-        <label>Biến thể<select data-batch-variant required disabled><option value="">Chọn sản phẩm trước</option></select></label>
-        <label>Số lượng<input data-batch-quantity type="number" min="1" step="1" value="1" required></label>
+        <span class="batch-import-row-number" aria-hidden="true">${index + 1}</span>
+        <label>Sản phẩm<select data-batch-product required>${productOptions}</select><small class="batch-field-error" data-batch-error></small></label>
+        <label>Biến thể<select data-batch-variant required disabled><option value="">Chọn sản phẩm trước</option></select><small class="batch-field-error" data-batch-error></small></label>
+        <label>Số lượng<input data-batch-quantity type="number" min="1" step="1" value="1" required><small class="batch-field-error" data-batch-error></small></label>
+        <label>Giá vốn / sản phẩm<input data-batch-unit-cost type="number" min="0" step="0.01" value="0" required><small class="batch-field-error" data-batch-error></small></label>
+        <button type="button" class="batch-import-remove" data-batch-remove aria-label="Xóa dòng nhập kho">×</button>
       </div>`;
-      const saved = await Commerce.dialog('Nhập lô hàng vào kho', `<p class="admin-muted">Chọn các biến thể có trong lô. Hệ thống sẽ tăng tồn kho và ghi sổ biến động trong cùng một giao dịch.</p>
-        <div class="batch-import-fields"><label>Mã lô hàng<input name="batchCode" required maxlength="50" placeholder="VD: LOT-2026-001"></label><label>Nhà cung cấp<input name="supplier" maxlength="150" placeholder="Tên nhà cung cấp"></label><label>Ghi chú<textarea name="notes" maxlength="500" rows="2"></textarea></label></div>
-        <div class="batch-import-list">${[0, 1, 2, 3, 4].map(row).join('')}</div>`, 'Ghi nhận nhập kho', async (form, close) => {
-        const rows = [...form.querySelectorAll('[data-batch-row]')];
+      const saved = await Commerce.dialog('Nhập lô hàng vào kho', `<p class="admin-muted">Thêm bao nhiêu biến thể tùy lô hàng. Hệ thống sẽ kiểm tra trùng biến thể, sinh mã unit và ghi sổ trong cùng một giao dịch.</p>
+        <div class="batch-import-fields"><label>Mã lô hàng<input name="batchCode" required maxlength="50" placeholder="VD: LOT-2026-001"><small class="batch-field-error" data-batch-error></small></label><label>Nhà cung cấp<input name="supplier" maxlength="150" placeholder="Tên nhà cung cấp"></label><label>Ghi chú<textarea name="notes" maxlength="500" rows="3" placeholder="Ví dụ: Nhập hàng BST Thu Đông, hóa đơn INV-001..."></textarea></label></div>
+        <div class="batch-import-controls">
+          <button type="button" class="review-pill" data-batch-add-row>+ Thêm dòng</button>
+          <button type="button" class="review-pill" data-batch-add-five>+ 5 dòng</button>
+          <span class="admin-muted" data-batch-row-count>1 dòng</span>
+          <strong class="batch-import-summary" data-batch-summary>0 sản phẩm · 0 ₫</strong>
+        </div>
+        <div class="batch-import-list" data-batch-list>${row(0)}</div>`, 'Ghi nhận nhập kho', async (form, close) => {
+        const MAX_BATCH_ROWS = 100;
+        const list = form.querySelector('[data-batch-list]');
+        const countNode = form.querySelector('[data-batch-row-count]');
+        const summaryNode = form.querySelector('[data-batch-summary]');
+        const formError = document.createElement('div');
+        formError.className = 'batch-import-form-error';
+        formError.setAttribute('role', 'alert');
+        formError.hidden = true;
+        form.querySelector('.batch-import-controls')?.before(formError);
         const loadVariants = async rowEl => {
           const productId = Number(rowEl.querySelector('[data-batch-product]').value);
           const variantSelect = rowEl.querySelector('[data-batch-variant]');
@@ -227,14 +250,102 @@
             variantSelect.disabled = false;
           } catch (error) { variantSelect.innerHTML = `<option value="">${esc(error.message)}</option>`; }
         };
-        rows.forEach(rowEl => rowEl.querySelector('[data-batch-product]').onchange = () => void loadVariants(rowEl));
+        const getRows = () => [...form.querySelectorAll('[data-batch-row]')];
+        const clearFieldError = field => {
+          if (!field) return;
+          field.classList.remove('batch-field-invalid');
+          field.removeAttribute('aria-invalid');
+          const errorNode = field.closest('label')?.querySelector('[data-batch-error]');
+          if (errorNode) errorNode.textContent = '';
+        };
+        const setFieldError = (field, message, invalidFields) => {
+          if (!field) return;
+          field.classList.add('batch-field-invalid');
+          field.setAttribute('aria-invalid', 'true');
+          const errorNode = field.closest('label')?.querySelector('[data-batch-error]');
+          if (errorNode) errorNode.textContent = message;
+          invalidFields.push(field);
+        };
+        const clearAllFieldErrors = () => {
+          form.querySelectorAll('.batch-field-invalid').forEach(clearFieldError);
+          formError.hidden = true;
+          formError.textContent = '';
+        };
+        const updateSummary = () => {
+          const rows = getRows();
+          const quantity = rows.reduce((sum, rowEl) => sum + (Number(rowEl.querySelector('[data-batch-quantity]').value) || 0), 0);
+          const cost = rows.reduce((sum, rowEl) => sum + ((Number(rowEl.querySelector('[data-batch-quantity]').value) || 0) * (Number(rowEl.querySelector('[data-batch-unit-cost]').value) || 0)), 0);
+          if (countNode) countNode.textContent = `${rows.length} dòng`;
+          if (summaryNode) summaryNode.textContent = `${quantity.toLocaleString('en-US')} sản phẩm · ${cost.toLocaleString('en-US')} ₫`;
+        };
+        const bindRow = rowEl => {
+          rowEl.querySelector('[data-batch-product]').onchange = () => void loadVariants(rowEl);
+          rowEl.querySelectorAll('input,select').forEach(field => {
+            field.addEventListener('input', () => { clearFieldError(field); updateSummary(); });
+            field.addEventListener('change', () => { clearFieldError(field); updateSummary(); });
+          });
+          rowEl.querySelector('[data-batch-remove]').onclick = () => {
+            if (getRows().length <= 1) return;
+            rowEl.remove();
+            getRows().forEach((entry, index) => {
+              entry.dataset.batchRow = String(index);
+              const numberNode = entry.querySelector('.batch-import-row-number');
+              if (numberNode) numberNode.textContent = String(index + 1);
+            });
+            updateSummary();
+          };
+        };
+        const addRows = count => {
+          const current = getRows().length;
+          const amount = Math.max(0, Math.min(Number(count) || 0, MAX_BATCH_ROWS - current));
+          if (!amount) {
+            if (current >= MAX_BATCH_ROWS) void Commerce.notify(`Một phiếu nhập tối đa ${MAX_BATCH_ROWS} dòng biến thể.`);
+            return;
+          }
+          for (let index = 0; index < amount; index += 1) list.insertAdjacentHTML('beforeend', row(current + index));
+          getRows().slice(current).forEach(bindRow);
+          updateSummary();
+        };
+        form.querySelector('[data-batch-add-row]').onclick = () => addRows(1);
+        form.querySelector('[data-batch-add-five]').onclick = () => addRows(5);
+        form.elements.batchCode.addEventListener('input', () => clearFieldError(form.elements.batchCode));
+        bindRow(getRows()[0]);
+        updateSummary();
         form.onsubmit = async event => {
           event.preventDefault();
+          clearAllFieldErrors();
+          const rows = getRows();
+          const invalidFields = [];
+          if (!form.elements.batchCode.value.trim()) setFieldError(form.elements.batchCode, 'Vui lòng nhập mã lô hàng.', invalidFields);
+          rows.forEach(rowEl => {
+            const productField = rowEl.querySelector('[data-batch-product]');
+            const variantField = rowEl.querySelector('[data-batch-variant]');
+            const quantityField = rowEl.querySelector('[data-batch-quantity]');
+            const unitCostField = rowEl.querySelector('[data-batch-unit-cost]');
+            if (!productField.value) setFieldError(productField, 'Chọn sản phẩm.', invalidFields);
+            if (!variantField.value) setFieldError(variantField, 'Chọn biến thể.', invalidFields);
+            if (!Number.isInteger(Number(quantityField.value)) || Number(quantityField.value) < 1) setFieldError(quantityField, 'Số lượng phải từ 1.', invalidFields);
+            if (!Number.isFinite(Number(unitCostField.value)) || Number(unitCostField.value) < 0) setFieldError(unitCostField, 'Giá vốn không hợp lệ.', invalidFields);
+          });
           const items = rows.map(rowEl => ({
             variantId: Number(rowEl.querySelector('[data-batch-variant]').value),
-            quantity: Number(rowEl.querySelector('[data-batch-quantity]').value)
-          })).filter(item => item.variantId > 0 && Number.isInteger(item.quantity) && item.quantity > 0);
-          if (!items.length) { await Commerce.notify('Chọn ít nhất một biến thể và số lượng nhập hợp lệ.'); return; }
+            quantity: Number(rowEl.querySelector('[data-batch-quantity]').value),
+            unitCost: Number(rowEl.querySelector('[data-batch-unit-cost]').value)
+          })).filter(item => item.variantId > 0 && Number.isInteger(item.quantity) && item.quantity > 0 && Number.isFinite(item.unitCost) && item.unitCost >= 0);
+          const duplicate = items.find((item, index) => items.findIndex(candidate => candidate.variantId === item.variantId) !== index);
+          if (duplicate) {
+            rows.forEach(rowEl => {
+              const variantField = rowEl.querySelector('[data-batch-variant]');
+              if (items.filter(item => item.variantId === Number(variantField.value)).length > 1) setFieldError(variantField, 'Biến thể bị trùng.', invalidFields);
+            });
+          }
+          if (!items.length && !invalidFields.length) formError.textContent = 'Vui lòng thêm ít nhất một biến thể hợp lệ.';
+          if (invalidFields.length || !items.length) {
+            formError.textContent = formError.textContent || 'Vui lòng kiểm tra các ô đang báo đỏ.';
+            formError.hidden = false;
+            invalidFields[0]?.focus();
+            return;
+          }
           const submit = form.querySelector('button[type="submit"]');
           submit.disabled = true;
           try {
@@ -248,7 +359,7 @@
       if (saved) {
         await window.AdminDashboard.loadInventory?.();
         window.refreshAdminStats?.();
-        await Commerce.notify(`Đã nhập lô ${saved.batchCode || ''}: ${Number(saved.quantity || 0).toLocaleString('vi-VN')} sản phẩm.`);
+        await Commerce.notify(`Đã nhập lô ${saved.batchCode || ''}: ${Number(saved.quantity || 0).toLocaleString('en-US')} sản phẩm.`);
       }
     } catch (error) { await Commerce.notify(error.message); }
     finally { if (trigger) trigger.disabled = false; }
@@ -301,7 +412,7 @@
     }
     const thumb = selectedImages.find(img => img.isThumbnail) || selectedImages[0];
     if (preview && thumb) {
-      preview.src = thumb.imageData;
+      preview.src = thumb.imageData || thumb.imageUrl || '';
       preview.hidden = false;
     }
     if (icon) icon.hidden = true;
@@ -313,7 +424,7 @@
       galleryEl.hidden = false;
       galleryEl.innerHTML = selectedImages.map((img, idx) => `
         <div class="product-gallery-item ${img.isThumbnail ? 'is-thumb' : ''}" data-idx="${idx}">
-          <img src="${img.imageData}" alt="${esc(img.name)}">
+          <img src="${img.imageData || img.imageUrl || ''}" alt="${esc(img.name)}">
           <div class="product-gallery-actions">
             <button type="button" class="product-gallery-thumb-btn" data-action="thumb" data-idx="${idx}">
               ${img.isThumbnail ? '★ Ảnh chính' : 'Đặt chính'}
@@ -344,6 +455,22 @@
     selectedImages = [];
     const input = document.getElementById('add-prod-image');
     if (input) input.value = '';
+    renderImageGalleryPreview();
+  }
+
+  function setProductImages(images = []) {
+    selectedImages = (Array.isArray(images) ? images : [])
+      .filter(image => image && (image.image_url || image.imageUrl || image.imageData))
+      .slice(0, MAX_PRODUCT_IMAGES)
+      .map((image, index) => ({
+        name: image.name || `Ảnh hiện tại ${index + 1}`,
+        imageData: image.imageData,
+        imageUrl: image.image_url || image.imageUrl,
+        isThumbnail: image.is_thumbnail !== undefined
+          ? Boolean(image.is_thumbnail)
+          : image.isThumbnail !== undefined ? Boolean(image.isThumbnail) : index === 0
+      }));
+    if (selectedImages.length && !selectedImages.some(image => image.isThumbnail)) selectedImages[0].isThumbnail = true;
     renderImageGalleryPreview();
   }
 
@@ -503,14 +630,14 @@
           <input type="number" class="variant-bag-stock" value="0" min="0" required style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
         </div>
         <div>
-          <label style="font-weight:700; display:block; margin-bottom:0.25rem; font-size:0.78rem;">Giá Riêng (VNĐ, tùy chọn)</label>
-          <input type="number" class="variant-bag-price" placeholder="Mặc định = giá niêm yết" min="1000" step="1000" style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
+          <label style="font-weight:700; display:block; margin-bottom:0.25rem; font-size:0.78rem;">Giá Bán (VNĐ) *</label>
+          <input type="text" inputmode="numeric" data-format-number="thousands" class="variant-bag-price" placeholder="Bắt buộc nếu có hàng" min="1000" step="1000" style="width:100%; padding:0.45rem; border:1px solid var(--border-light); border-radius:4px;">
         </div>
       </div>
     ` : `
       <div style="font-size:0.76rem; color:#475569; margin-bottom:0.2rem;">
         <i class="fa-solid ${scheme.isShoe ? 'fa-shoe-prints' : 'fa-ruler-combined'}"></i>
-        ${scheme.isShoe ? 'Bảng Size Giày & Tồn Kho (EU 36 - 43)' : 'Kích Cỡ, Tồn Kho & Giá Riêng Theo Size (tùy chọn)'}
+        ${scheme.isShoe ? 'Bảng Size, Giá Bán & Tồn Kho (EU 36 - 43)' : 'Kích Cỡ, Tồn Kho & Giá Bán Theo Size'}
       </div>
       <div class="variant-size-grid">
         ${scheme.sizes.map(s => `
@@ -519,7 +646,7 @@
               <span style="font-weight:700; font-size:0.8rem;">Size ${esc(s)}</span>
               <input type="number" class="attr-size-stock" data-size="${esc(s)}" value="0" min="0" aria-label="Tồn kho size ${esc(s)}" style="width:68px; padding:0.22rem 0.35rem; font-size:0.78rem; border:1px solid #ccc; border-radius:3px;">
             </div>
-            <input type="number" class="attr-size-price" data-size="${esc(s)}" placeholder="Giá riêng (tùy chọn)" min="1000" step="1000" aria-label="Giá riêng size ${esc(s)}" style="width:100%; padding:0.22rem 0.35rem; font-size:0.73rem; border:1px solid #e2e8f0; border-radius:3px;">
+            <input type="text" inputmode="numeric" data-format-number="thousands" class="attr-size-price" data-size="${esc(s)}" placeholder="Giá bán nếu có hàng" min="1000" step="1000" aria-label="Giá bán size ${esc(s)}" style="width:100%; padding:0.22rem 0.35rem; font-size:0.73rem; border:1px solid #e2e8f0; border-radius:3px;">
           </div>
         `).join('')}
       </div>
@@ -585,6 +712,7 @@
       if (newCard) {
         groupsWrap.appendChild(newCard);
         bindCard(newCard);
+        Commerce.initFormattedNumberInputs(newCard);
         refreshRemoveButtons();
       }
     });
@@ -683,6 +811,10 @@
       container.querySelector('#attr-custom-mode')?.focus();
     });
     wireVariantGroupEvents(container, scheme);
+    Commerce.initFormattedNumberInputs(container);
+    container.querySelectorAll('.variant-bag-price, .attr-size-price').forEach(input => {
+      input.addEventListener('input', () => input.setCustomValidity(''));
+    });
   }
 
   // Khởi tạo và lắng nghe thay đổi danh mục
@@ -696,6 +828,158 @@
     }
   });
 
+  function clearProductFieldError(field) {
+    if (!field) return;
+    field.classList.remove('is-invalid');
+    field.removeAttribute('aria-invalid');
+    const host = field.classList.contains('variant-size-cell') || field.classList.contains('variant-color-card')
+      ? field
+      : field.parentElement;
+    const error = host && [...host.children].find(child => child.classList?.contains('product-field-error'));
+    error?.remove();
+    if (field.matches?.('input, select, textarea')) field.setCustomValidity('');
+  }
+
+  function clearProductValidation(form) {
+    form?.querySelectorAll('.is-invalid').forEach(field => {
+      field.classList.remove('is-invalid');
+      field.removeAttribute('aria-invalid');
+    });
+    form?.querySelectorAll('.product-field-error').forEach(error => error.remove());
+    form?.querySelectorAll('input, select, textarea').forEach(field => field.setCustomValidity(''));
+    const summary = form?.querySelector('#admin-product-validation-summary');
+    if (summary) {
+      summary.hidden = true;
+      summary.innerHTML = '';
+    }
+  }
+
+  function normalizeProductQuantity(input) {
+    if (!input) return;
+    const raw = String(input.value ?? '').trim();
+    if (/^\d+$/.test(raw)) input.value = String(Number(raw));
+  }
+
+  function markProductFieldError(field, message, errors) {
+    if (!field) return;
+    field.classList.add('is-invalid');
+    field.setAttribute?.('aria-invalid', 'true');
+    const host = field.classList.contains('variant-size-cell') || field.classList.contains('variant-color-card')
+      ? field
+      : field.parentElement || field;
+    let error = [...host.children].find(child => child.classList?.contains('product-field-error'));
+    if (!error) {
+      error = document.createElement('small');
+      error.className = 'product-field-error';
+      host.appendChild(error);
+    }
+    error.textContent = message;
+    errors.push({ field, message });
+  }
+
+  function showProductValidation(form, errors) {
+    const summary = form.querySelector('#admin-product-validation-summary');
+    if (summary) {
+      const visible = errors.slice(0, 6).map(item => `<li>${esc(item.message)}</li>`).join('');
+      const extra = errors.length > 6 ? `<li>Vui lòng kiểm tra thêm ${errors.length - 6} ô được tô đỏ.</li>` : '';
+      summary.innerHTML = `<strong>Chưa thể lưu sản phẩm</strong><span>Hãy sửa các thông tin được đánh dấu màu đỏ:</span><ul>${visible}${extra}</ul>`;
+      summary.hidden = false;
+    }
+    const first = errors[0]?.field;
+    first?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    first?.focus?.({ preventScroll: true });
+  }
+
+  function validateProductForm(form, isEditing) {
+    clearProductValidation(form);
+    const errors = [];
+    const parseMoney = value => {
+      const digits = String(value ?? '').replace(/[^0-9-]/g, '');
+      return digits ? Number(digits) : undefined;
+    };
+    const valueOf = selector => form.querySelector(selector)?.value.trim() || '';
+    const name = form.querySelector('#add-prod-name');
+    const category = form.querySelector('#add-prod-category');
+    const fit = form.querySelector('#attr-fit');
+    const material = form.querySelector('#attr-material');
+    if (!valueOf('#add-prod-name')) markProductFieldError(name, 'Nhập tên sản phẩm.', errors);
+    if (!category?.value || !Number.isInteger(Number(category.value)) || Number(category.value) <= 0) {
+      markProductFieldError(category, 'Chọn danh mục sản phẩm hợp lệ.', errors);
+    }
+    if (!fit?.value.trim()) markProductFieldError(fit, 'Chọn phom dáng / thiết kế.', errors);
+    if (!material?.value.trim()) markProductFieldError(material, 'Chọn chất liệu sản phẩm.', errors);
+
+    const cards = [...form.querySelectorAll('.variant-color-card')];
+    let variantCount = 0;
+    let hasPositiveStock = false;
+    const seenVariantKeys = new Set();
+    for (const card of cards) {
+      const colorSelect = card.querySelector('.variant-color-select');
+      const customColor = card.querySelector('.variant-color-custom');
+      const selectedColor = colorSelect?.value || '';
+      const color = selectedColor === '__custom__' ? customColor?.value.trim() || '' : selectedColor;
+      if (!color) {
+        markProductFieldError(selectedColor === '__custom__' ? customColor : colorSelect, 'Chọn màu hoặc nhập tên màu tùy chỉnh.', errors);
+      }
+
+      const bagDim = card.querySelector('.variant-bag-dim');
+      if (bagDim) {
+        const stockInput = card.querySelector('.variant-bag-stock');
+        const priceInput = card.querySelector('.variant-bag-price');
+        const rawStock = stockInput?.value.trim() || '';
+        const stock = Number(rawStock);
+        const rawPrice = priceInput?.value.trim() || '';
+        const price = parseMoney(rawPrice);
+        variantCount += 1;
+        if (rawStock === '' || !Number.isInteger(stock) || stock < 0) {
+          markProductFieldError(stockInput, 'Nhập tồn kho là số nguyên từ 0 trở lên.', errors);
+        } else if (stock > 0) {
+          hasPositiveStock = true;
+          if (stock > 0 && (!rawPrice || !Number.isFinite(price) || price <= 0)) {
+            markProductFieldError(priceInput, 'Tồn kho lớn hơn 0 phải có giá bán lớn hơn 0.', errors);
+          }
+        } else if (rawPrice && (!Number.isFinite(price) || price <= 0)) {
+          markProductFieldError(priceInput, 'Giá bán phải lớn hơn 0 hoặc để trống khi hết hàng.', errors);
+        }
+        const key = `FreeSize::${color.toLowerCase()}::${bagDim.value}`;
+        if (color && seenVariantKeys.has(key)) markProductFieldError(colorSelect, 'Biến thể màu / kích thước này đang bị trùng.', errors);
+        if (color) seenVariantKeys.add(key);
+      } else {
+        const sizeInputs = [...card.querySelectorAll('.attr-size-stock')];
+        for (const stockInput of sizeInputs) {
+          const size = stockInput.dataset.size || '';
+          const priceInput = card.querySelector(`.attr-size-price[data-size="${CSS.escape(size)}"]`);
+          const rawStock = stockInput.value.trim();
+          const stock = Number(rawStock);
+          const rawPrice = priceInput?.value.trim() || '';
+          const price = parseMoney(rawPrice);
+          variantCount += 1;
+          if (rawStock === '' || !Number.isInteger(stock) || stock < 0) {
+            markProductFieldError(stockInput, `Tồn kho size ${size} phải là số nguyên từ 0 trở lên.`, errors);
+          } else if (stock > 0) {
+            hasPositiveStock = true;
+            if (stock > 0 && (!rawPrice || !Number.isFinite(price) || price <= 0)) {
+              markProductFieldError(priceInput, `Size ${size} có tồn kho lớn hơn 0 phải có giá bán lớn hơn 0.`, errors);
+            }
+          } else if (rawPrice && (!Number.isFinite(price) || price <= 0)) {
+            markProductFieldError(priceInput, `Giá size ${size} phải lớn hơn 0 hoặc để trống khi hết hàng.`, errors);
+          }
+          const key = `${size}::${color.toLowerCase()}`;
+          if (color && seenVariantKeys.has(key)) markProductFieldError(stockInput, `Biến thể ${color} - size ${size} đang bị trùng.`, errors);
+          if (color) seenVariantKeys.add(key);
+        }
+      }
+    }
+    if (!cards.length || !variantCount) {
+      markProductFieldError(form.querySelector('#dynamic-category-fields'), 'Thêm ít nhất một biến thể màu / kích thước.', errors);
+    } else if (!isEditing && !hasPositiveStock) {
+      const firstStock = form.querySelector('.variant-bag-stock, .attr-size-stock');
+      markProductFieldError(firstStock, 'Nhập tồn kho lớn hơn 0 cho ít nhất một biến thể khi thêm sản phẩm.', errors);
+    }
+    if (errors.length) showProductValidation(form, errors);
+    return errors.length === 0;
+  }
+
   async function addProduct(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -704,23 +988,16 @@
     const label = button.innerHTML;
     form.dataset.submitting = '1'; button.disabled = true;
     try {
+      const editId = Number(form.dataset.productId || document.getElementById('admin-product-edit-id')?.value || 0);
+      const isEditing = Number.isInteger(editId) && editId > 0;
+      form.querySelectorAll('.variant-bag-stock, .attr-size-stock').forEach(normalizeProductQuantity);
+      if (!validateProductForm(form, isEditing)) return;
+      const parseMoney = value => {
+        const digits = String(value ?? '').replace(/[^0-9-]/g, '');
+        return digits ? Number(digits) : undefined;
+      };
       const name = document.getElementById('add-prod-name').value.trim();
       const categoryId = document.getElementById('add-prod-category').value;
-      const basePriceRaw = document.getElementById('add-prod-price').value;
-      const costPriceRaw = document.getElementById('add-prod-cost-price')?.value;
-      const tag = document.getElementById('add-prod-tag')?.value || '';
-      const basePrice = Number(basePriceRaw);
-      if (!Number.isFinite(basePrice) || basePrice <= 0) {
-        throw new Error('Giá bán niêm yết phải lớn hơn 0.');
-      }
-      let costPrice;
-      if (costPriceRaw !== undefined && costPriceRaw !== null && String(costPriceRaw).trim() !== '') {
-        costPrice = Number(costPriceRaw);
-        if (!Number.isFinite(costPrice) || costPrice < 0) {
-          throw new Error('Giá vốn chế tác phải là số không âm.');
-        }
-      }
-
       const fit = document.getElementById('attr-fit')?.value || 'European Tailored Fit';
       const material = document.getElementById('attr-material')?.value || '100% Cashmere';
       const lining = document.getElementById('attr-lining')?.value || '';
@@ -746,7 +1023,15 @@
             throw new Error('Số lượng tồn kho túi phải là số nguyên không âm.');
           }
           const rawPrice = card.querySelector('.variant-bag-price')?.value;
-          const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? Number(rawPrice) : undefined;
+          const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? parseMoney(rawPrice) : undefined;
+          const priceInput = card.querySelector('.variant-bag-price');
+          if (priceInput) priceInput.setCustomValidity('');
+          if (stock > 0 && (variantPrice === undefined || !Number.isFinite(variantPrice) || variantPrice <= 0)) {
+            priceInput?.setCustomValidity('Vui lòng nhập giá bán cho biến thể có tồn kho lớn hơn 0.');
+            priceInput?.reportValidity();
+            priceInput?.focus();
+            throw new Error('Mỗi biến thể có tồn kho lớn hơn 0 phải có giá bán tương ứng.');
+          }
           if (variantPrice !== undefined && (!Number.isFinite(variantPrice) || variantPrice <= 0)) {
             throw new Error('Giá riêng của biến thể túi phải lớn hơn 0.');
           }
@@ -757,7 +1042,11 @@
           }
           seenVariantKeys.add(key);
           hasPositiveStock ||= stock > 0;
-          variants.push({ size: 'FreeSize', color: resolvedColor, stock, ...(variantPrice ? { variantPrice } : {}) });
+          const variantId = Number(card.dataset.variantId || 0);
+          variants.push({
+            ...(variantId > 0 ? { id: variantId } : {}),
+            size: 'FreeSize', color: resolvedColor, stock, ...(variantPrice ? { variantPrice } : {})
+          });
         } else {
           const sizeInputs = [...card.querySelectorAll('.attr-size-stock')];
           for (const inp of sizeInputs) {
@@ -768,7 +1057,14 @@
             const sizeName = inp.dataset.size;
             const priceInp = card.querySelector(`.attr-size-price[data-size="${CSS.escape(sizeName)}"]`);
             const rawPrice = priceInp?.value;
-            const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? Number(rawPrice) : undefined;
+            const variantPrice = rawPrice !== undefined && String(rawPrice).trim() !== '' ? parseMoney(rawPrice) : undefined;
+            if (priceInp) priceInp.setCustomValidity('');
+            if (qty > 0 && (variantPrice === undefined || !Number.isFinite(variantPrice) || variantPrice <= 0)) {
+              priceInp?.setCustomValidity(`Vui lòng nhập giá bán cho size ${sizeName} có tồn kho lớn hơn 0.`);
+              priceInp?.reportValidity();
+              priceInp?.focus();
+              throw new Error(`Size ${sizeName} có tồn kho lớn hơn 0 nhưng chưa có giá bán.`);
+            }
             if (variantPrice !== undefined && (!Number.isFinite(variantPrice) || variantPrice <= 0)) {
               throw new Error(`Giá riêng cho size ${sizeName} (${cardColor}) phải lớn hơn 0.`);
             }
@@ -778,27 +1074,32 @@
             }
             seenVariantKeys.add(key);
             hasPositiveStock ||= qty > 0;
-            variants.push({ size: sizeName, color: cardColor, stock: qty, ...(variantPrice ? { variantPrice } : {}) });
+            const variantId = Number(inp.dataset.variantId || priceInp?.dataset.variantId || 0);
+            variants.push({
+              ...(variantId > 0 ? { id: variantId } : {}),
+              size: sizeName, color: cardColor, stock: qty, ...(variantPrice ? { variantPrice } : {})
+            });
           }
         }
       }
 
-      if (variants.length === 0 || !hasPositiveStock) {
+      if (variants.length === 0 || (!isEditing && !hasPositiveStock)) {
         throw new Error('Nhập tồn kho lớn hơn 0 cho ít nhất một biến thể màu / kích cỡ.');
       }
 
       const primaryColor = variants[0]?.color || 'Đen Tuyền';
       const imagesPayload = selectedImages.length > 0
-        ? selectedImages.map(img => ({ imageData: img.imageData, isThumbnail: img.isThumbnail }))
-        : undefined;
+        ? selectedImages.map(img => ({
+          ...(img.imageData ? { imageData: img.imageData } : {}),
+          ...(img.imageUrl ? { imageUrl: img.imageUrl } : {}),
+          isThumbnail: img.isThumbnail
+        }))
+        : (isEditing ? [] : undefined);
       const singleImageData = imagesPayload ? undefined : await readImage();
 
       const data = {
         name,
         categoryId: Number(categoryId),
-        basePrice,
-        ...(costPrice !== undefined ? { costPrice } : {}),
-        ...(tag ? { tag } : {}),
         origin,
         material,
         fit,
@@ -811,14 +1112,23 @@
         ...(singleImageData ? { imageData: singleImageData } : {})
       };
 
-      await Commerce.request('/api/v1/products', { method: 'POST', body: JSON.stringify(data) });
+      await Commerce.request(isEditing ? `/api/v1/products/${editId}` : '/api/v1/products', {
+        method: isEditing ? 'PATCH' : 'POST',
+        body: JSON.stringify(data)
+      });
       window.closeAddProductModal();
       form.reset();
+      delete form.dataset.mode;
+      delete form.dataset.productId;
+      const editIdInput = document.getElementById('admin-product-edit-id');
+      if (editIdInput) editIdInput.value = '';
       renderCategoryAttributes();
       resetImage();
       window.loadAdminProducts();
       window.refreshAdminStats?.();
-      await Commerce.notify('Đã thêm thiết kế mới thành công với đầy đủ thuộc tính, hình ảnh và biến thể vào cơ sở dữ liệu!');
+      await Commerce.notify(isEditing
+        ? 'Đã cập nhật sản phẩm thành công với đầy đủ thuộc tính, hình ảnh và biến thể.'
+        : 'Đã thêm sản phẩm mới thành công với đầy đủ thuộc tính, hình ảnh và biến thể!');
     } catch (error) {
       await Commerce.notify(error.message);
     }
@@ -876,7 +1186,7 @@
       let cleanup;
       await Commerce.dialog(`Hóa đơn ${order.orderCode}`, `<article class="invoice-document" id="printable-invoice-content"><header><h1>AURALIÈ HAUTE COUTURE</h1><h2>Hóa đơn đơn hàng ${esc(order.orderCode)}</h2></header>
         <dl class="admin-detail-fields"><dt>Ngày đặt hàng</dt><dd>${esc(date(order.createdAt))}</dd><dt>Người đặt (hồ sơ)</dt><dd>${text(order.customerName)}</dd><dt>Số điện thoại nhận</dt><dd>${text(order.phoneNumber)}</dd><dt>Địa chỉ nhận hàng</dt><dd>${text(order.shippingAddress)}</dd><dt>Thanh toán</dt><dd>${text(order.paymentMethod)} / ${text(order.paymentStatus)}</dd><dt>Trạng thái đơn</dt><dd>${esc(status(order.status))}</dd></dl>
-        <div class="invoice-table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Size / Màu</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${order.items.map(item=>`<tr><td>${esc(item.productName)}</td><td>${esc(item.size || '—')} / ${esc(item.color || '—')}</td><td>${Number(item.quantity)}</td><td>${money(item.price)}</td><td>${money(Number(item.price)*Number(item.quantity))}</td></tr>`).join('')}</tbody></table></div>
+        <div class="invoice-table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Size / Màu</th><th>Mã unit</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${order.items.map(item=>`<tr><td>${esc(item.productName)}</td><td>${esc(item.size || '—')} / ${esc(item.color || '—')}</td><td>${(item.unitAssignments || []).map(unit=>esc(unit.unit_code)).join('<br>') || '—'}</td><td>${Number(item.quantity)}</td><td>${money(item.price)}</td><td>${money(Number(item.price)*Number(item.quantity))}</td></tr>`).join('')}</tbody></table></div>
         <div class="invoice-totals"><p>Tạm tính: <strong>${money(order.items.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0))}</strong></p><p>Giảm giá: ${money(order.discountAmount)}</p><p>Phí giao hàng: ${money(order.shippingFee)}</p><p>Tổng thanh toán: <strong>${money(order.totalAmount)}</strong></p></div><footer>Cảm ơn quý khách đã mua sắm tại AURALIÈ.</footer></article>
         <button type="button" class="btn-primary-luxury" id="admin-print-invoice">In / Tải PDF hóa đơn</button>`, '', form => {
           const overlay=form.closest('.commerce-overlay'); overlay.id='admin-invoice-modal';
@@ -887,5 +1197,5 @@
     } catch (error) { await Commerce.notify(error.message); }
   }
   window.renderCategoryAttributes = renderCategoryAttributes;
-  window.AdminUI = { escape:esc, productRows, stockCell, deleteProduct, readImage, resetImage, addProduct, customerDetails, invoice, loadProductsData, productLoadError, adjustStock, importBatch, renderCategoryAttributes };
+  window.AdminUI = { escape:esc, productRows, stockCell, toggleProductVisibility, readImage, resetImage, setProductImages, addProduct, customerDetails, invoice, loadProductsData, productLoadError, adjustStock, importBatch, renderCategoryAttributes, clearProductValidation, clearProductFieldError, normalizeProductQuantity };
 })();

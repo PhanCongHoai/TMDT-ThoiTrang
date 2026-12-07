@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/commerce.css">
 </head>
-<body>
+<body class="blog-page">
 
   <!-- TOP ANNOUNCEMENT BAR -->
   <div class="top-announcement-bar">
     <div class="announcement-content">
       <span><i class="fa-solid fa-gem"></i> AURALIÈ JOURNAL - ẤN PHẨM MÙA THU 2026 CHÍNH THỨC PHÁT HÀNH</span>
       <span class="announcement-divider">|</span>
-      <span><i class="fa-solid fa-truck-fast"></i> Phí giao hàng tính theo GHN</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span>
       <span class="announcement-divider">|</span>
       <span><i class="fa-solid fa-phone"></i> Hotline VIP: 1900 8888</span>
     </div>
@@ -48,7 +48,10 @@
     <div class="d-user-actions">
       <div class="d-search-box">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="text" placeholder="Tìm bài viết, xu hướng...">
+        <input type="text" placeholder="Tìm kiếm sản phẩm...">
+        <button type="button" class="search-image-inline-btn" onclick="openAIImageSearchModal()" aria-label="Tìm kiếm bằng hình ảnh" title="Tìm kiếm bằng hình ảnh">
+          <i class="fa-solid fa-camera" aria-hidden="true"></i>
+        </button>
       </div>
 
       <button class="d-btn-icon mobile-search-btn" id="mobile-search-toggle" title="Tìm kiếm">
@@ -87,8 +90,8 @@
           </div>
 
           <ul class="user-dropdown-links">
-            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông Tin & Số Đo</a></li>
-            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span class="dropdown-badge gold">1 đang giao</span></a></li>
+            <li><a href="profile.html#info"><i class="fa-solid fa-user-gear"></i> Thông tin</a></li>
+            <li><a href="profile.html#orders"><i class="fa-solid fa-box-archive"></i> Đơn Hàng Của Tôi <span class="dropdown-badge gold">1</span></a></li>
             <li><a href="profile.html#address"><i class="fa-solid fa-location-dot"></i> Sổ Địa Chỉ Giao Hàng</a></li>
             <li><a href="wishlist.html"><i class="fa-solid fa-heart"></i> Danh Sách Yêu Thích <span class="dropdown-badge">2</span></a></li>
             <li><a href="contact.html"><i class="fa-solid fa-gem"></i> Đặc Quyền VIP Lounge</a></li>
@@ -132,7 +135,7 @@
   <div class="drawer-overlay" id="drawer-overlay"></div>
 
   <!-- HERO BANNER BLOG -->
-  <section class="d-hero-banner" style="min-height: 280px; text-align: center; background: linear-gradient(135deg, #111111 0%, #222222 100%); color: #fff; padding: 3.5rem 1rem;">
+  <section class="d-hero-banner blog-hero">
     <div style="max-width: 800px; margin: 0 auto;">
       <span style="color: var(--accent-gold); font-size: 0.85rem; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;">AURALIÈ EDITORIAL JOURNAL</span>
       <h1 style="font-family: var(--font-serif); font-size: 2.8rem; margin: 0.6rem 0 0.8rem; line-height: 1.2;">Nơi Khởi Nguồn Cảm Hứng & Nghệ Thuật Cut-out Haute Couture</h1>
@@ -141,7 +144,7 @@
   </section>
 
   <!-- MAIN BLOG SECTION -->
-  <main class="site-main" style="padding-top: 2rem;">
+  <main class="site-main">
     
     <!-- BLOG CATEGORY FILTER TABS -->
     <div class="blog-tabs-bar">
@@ -175,8 +178,9 @@
     <!-- MAIN GRID & SIDEBAR LAYOUT -->
     <div class="blog-layout-container">
       
-      <!-- LEFT ARTICLE GRID (2 COLUMNS) -->
-      <div class="blog-articles-grid" id="blog-articles-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.8rem; align-content: start;">
+      <!-- LEFT ARTICLE COLUMN: grid bài viết và phân trang dùng chung một cột -->
+      <div class="blog-articles-column">
+        <div class="blog-articles-grid" id="blog-articles-grid">
         
         <!-- Post 1 -->
         <article class="fashion-card blog-post-item" data-category="nghe-thuat">
@@ -274,8 +278,9 @@
           </div>
         </article>
 
+        </div>
+        <div id="blog-pagination" class="store-pagination-bar" hidden></div>
       </div>
-      <div id="blog-pagination" class="store-pagination-bar" style="grid-column: 1;" hidden></div>
 
       <!-- RIGHT SIDEBAR WIDGETS -->
       <aside class="blog-sidebar">
@@ -332,8 +337,8 @@
   </main>
 
   <!-- SITE FOOTER -->
-  <footer class="d-footer">
-    <div class="footer-container">
+  <footer class="d-footer blog-footer-home">
+    <div class="footer-container footer-grid">
       <div class="footer-col brand-col">
         <a href="index.html" class="d-logo footer-logo">AURALIÈ<span>HAUTE COUTURE</span></a>
         <p class="footer-desc">
@@ -365,6 +370,8 @@
           <li><a href="return-policy.html">Chính Sách Đổi Trả Đổi Size</a></li>
           <li><a href="shipping-policy.html">Chính Sách Vận Chuyển Hỏa Tốc</a></li>
           <li><a href="privacy-policy.html">Bảo Mật Thông Tin Khách Hàng</a></li>
+          <li><a href="refund.html">Hoàn tiền</a></li>
+          <li><a href="unboxing-guide.html">Hướng dẫn mở hàng</a></li>
         </ul>
       </div>
 
@@ -389,6 +396,7 @@
   <script src="js/storefront-journal.js"></script>
   <script src="js/storefront-lookbook.js"></script>
   <script src="js/storefront-chatbot.js"></script>
+  <script src="js/user-notifications.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

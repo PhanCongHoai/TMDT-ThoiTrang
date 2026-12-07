@@ -7,7 +7,14 @@
     "migrate": "node scripts/migrate.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node test/master.test.js"
+    "search:reindex": "node scripts/reindex_visual_search.js",
+    "test": "node test/master.test.js",
+    "test:recommendations": "node test/recommendations.test.js",
+    "test:refund": "node test/refund_workflow.test.js",
+    "test:ai-quality": "node test/ai_quality.test.js",
+    "test:voucher": "node test/voucher_issuance.test.js",
+    "test:voucher:first-come": "node test/voucher_first_come.test.js",
+    "test:voucher:business-rules": "node test/voucher_business_rules.test.js"
   },
   "keywords": [
     "express",

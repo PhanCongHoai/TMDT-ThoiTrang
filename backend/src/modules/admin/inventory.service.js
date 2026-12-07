@@ -1,5 +1,6 @@
 const { sql, poolPromise, query } = require('../../config/db');
 const { randomUUID } = require('node:crypto');
+const InventoryUnitsRepository = require('../inventory/inventory-units.repository');
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const integer = (value, min, max) => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 
@@ -33,7 +34,10 @@ async function adjust(input, actor) {
   await transaction.begin();
   try {
     const productResult=await new sql.Request(transaction).input('productId',sql.Int,data.productId)
-      .query('SELECT id, name, base_price, cost_price FROM products WITH (UPDLOCK, HOLDLOCK) WHERE id=@productId AND is_active=1');
+      .query(`SELECT p.id, p.name, p.cost_price,
+          (SELECT MIN(pv.variant_price) FROM product_variants pv WHERE pv.product_id = p.id) AS product_price
+        FROM products p WITH (UPDLOCK, HOLDLOCK)
+        WHERE p.id=@productId AND p.is_active=1`);
     const product=productResult.recordset[0];
     if (!product) throw error('Sản phẩm không tồn tại hoặc đã ngừng bán.',404);
     const old=await new sql.Request(transaction).input('batchCode',sql.NVarChar(50),batchCode)
@@ -57,7 +61,7 @@ async function adjust(input, actor) {
     if (after > 2147483647) throw error('Số lượng sau điều chỉnh vượt giới hạn cho phép.');
     if (!variant) {
       const created=await new sql.Request(transaction).input('productId',sql.Int,data.productId).input('size',sql.NVarChar(20),data.size).input('color',sql.NVarChar(100),data.color)
-        .input('quantity',sql.Int,after).input('price',sql.Decimal(18,2),product.base_price).input('sku',sql.NVarChar(50),`INV-${randomUUID()}`)
+        .input('quantity',sql.Int,after).input('price',sql.Decimal(18,2),Number(product.product_price || 0)).input('sku',sql.NVarChar(50),`INV-${randomUUID()}`)
         .query('INSERT INTO product_variants (product_id,size,color,stock_quantity,variant_price,sku) OUTPUT INSERTED.id VALUES (@productId,@size,@color,@quantity,@price,@sku)');
       variant={id:created.recordset[0].id,size:data.size,color:data.color};
     } else {
@@ -66,14 +70,37 @@ async function adjust(input, actor) {
       if (changed.rowsAffected[0] !== 1) throw error('Tồn kho vừa thay đổi. Vui lòng tải lại.',409);
     }
     const result={productId:data.productId,variantId:variant.id,productName:product.name,size:variant.size,color:variant.color,operation:data.operation,quantity:data.quantity,previousStock:before,stockQuantity:after,batchCode};
-    await new sql.Request(transaction).input('batchCode',sql.NVarChar(50),batchCode).input('quantity',sql.Int,after-before).input('actor',sql.NVarChar(100),`Admin #${actor.id}`)
+    const importResult = await new sql.Request(transaction).input('batchCode',sql.NVarChar(50),batchCode).input('quantity',sql.Int,after-before).input('actor',sql.NVarChar(100),`Admin #${actor.id}`)
       .input('notes',sql.NVarChar(sql.MAX),JSON.stringify({fingerprint,result,reason:data.reason}))
-      .query("INSERT INTO inventory_imports (batch_code,supplier_name,total_quantity,total_cost,imported_by,notes) VALUES (@batchCode,N'Điều chỉnh nội bộ',@quantity,0,@actor,@notes)");
+      .query("INSERT INTO inventory_imports (batch_code,supplier_name,total_quantity,total_cost,imported_by,notes,status,received_at,updated_at) OUTPUT INSERTED.id VALUES (@batchCode,N'Điều chỉnh nội bộ',@quantity,0,@actor,@notes,N'COMPLETED',SYSUTCDATETIME(),SYSUTCDATETIME())");
+    const inventoryImportId = importResult.recordset[0]?.id || null;
+    if (data.operation === 'IMPORT') {
+      await InventoryUnitsRepository.receiveUnits(transaction, {
+        variantId: variant.id,
+        quantity: data.quantity,
+        inventoryImportId,
+        costPrice: variant.cost_price ?? product.cost_price ?? variant.variant_price ?? product.product_price,
+        sourceType: 'INVENTORY_ADJUST',
+        sourceRef: batchCode,
+        note: data.reason || 'Nhập bổ sung tồn kho',
+        actorId: actor.id
+      });
+    } else {
+      await InventoryUnitsRepository.writeOffUnits(transaction, {
+        variantId: variant.id,
+        quantity: data.quantity,
+        eventType: data.operation === 'EXPORT' ? 'EXPORT' : 'WRITE_OFF',
+        sourceType: 'INVENTORY_ADJUST',
+        sourceRef: batchCode,
+        note: data.reason || `Điều chỉnh tồn kho (${data.operation})`,
+        actorId: actor.id
+      });
+    }
     await new sql.Request(transaction)
       .input('variantId', sql.Int, variant.id)
       .input('productId', sql.Int, data.productId)
       .input('movementType', sql.NVarChar(30), data.operation === 'IMPORT' ? 'IMPORT' : 'WRITE_OFF')
-      .input('unitLoss', sql.Decimal(18, 2), data.operation === 'IMPORT' ? null : variant.cost_price ?? product.cost_price ?? variant.variant_price ?? product.base_price)
+      .input('unitLoss', sql.Decimal(18, 2), data.operation === 'IMPORT' ? null : variant.cost_price ?? product.cost_price ?? variant.variant_price ?? product.product_price)
       .input('delta', sql.Int, after - before)
       .input('before', sql.Int, before)
       .input('after', sql.Int, after)

@@ -1,6 +1,7 @@
 const ApiResponse = require('../../utils/response');
 const RecommendationService = require('./recommendations.service');
 const cache = require('../../utils/memoryCache');
+const cacheTtl = require('../../config/cache');
 
 /**
  * RecommendationsController - Điều hướng HTTP cho hệ thống gợi ý sản phẩm.
@@ -8,7 +9,10 @@ const cache = require('../../utils/memoryCache');
 class RecommendationsController {
   static async list(req, res, next) {
     try {
-      const userId = req.user?.id || req.query.userId || null;
+      // Never trust a guest-supplied userId: recommendations must not become
+      // an account-history oracle. Guests are personalized only by their own
+      // anonymous/session identifiers.
+      const userId = req.user?.id || null;
       const sessionId = req.headers['x-session-id'] || req.query.sessionId || null;
       const anonymousId = req.headers['x-anonymous-id'] || req.query.anonymousId || null;
       const productId = req.query.productId || null;
@@ -17,7 +21,7 @@ class RecommendationsController {
       const params = { userId, sessionId, anonymousId, limit, productId };
       const result = await cache.getOrSet(
         `recommendations:list:${JSON.stringify(params)}`,
-        5000,
+        cacheTtl.recommendations,
         () => RecommendationService.getRecommendations(params)
       );
 
@@ -31,7 +35,8 @@ class RecommendationsController {
         {
           total: result.total,
           mode: result.mode,
-          contextCount: result.contextProductCount
+          contextCount: result.contextProductCount,
+          signalTypes: result.signalTypes
         }
       );
     } catch (err) {

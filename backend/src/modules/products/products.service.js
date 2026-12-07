@@ -25,8 +25,8 @@ class ProductService {
     return await ProductRepository.findPaginated(filters);
   }
 
-  static async getProductById(id) {
-    const product = await ProductRepository.findById(id);
+  static async getProductById(id, options = {}) {
+    const product = await ProductRepository.findById(id, options);
     if (!product) {
       const err = new Error('Không tìm thấy sản phẩm');
       err.statusCode = 404;
@@ -87,6 +87,33 @@ class ProductService {
 
   static async deleteProduct(id) {
     return await ProductRepository.softDelete(id);
+  }
+
+  static async updateProduct(id, data) {
+    if (!Object.prototype.hasOwnProperty.call(data, 'images')) {
+      return await ProductRepository.updateBasic(id, data);
+    }
+
+    const rawItems = Array.isArray(data.images) ? data.images : [];
+    const savedFiles = [];
+    const resolvedImages = [];
+    try {
+      for (const entry of rawItems) {
+        const item = typeof entry === 'string' ? { imageData: entry } : (entry || {});
+        if (item.imageData) {
+          const saved = await ProductImage.save(ProductImage.parseImage(item.imageData));
+          savedFiles.push(saved);
+          resolvedImages.push({ url: saved.url, isThumbnail: Boolean(item.isThumbnail) });
+        } else if (typeof item.imageUrl === 'string' && item.imageUrl.trim()) {
+          resolvedImages.push({ url: item.imageUrl.trim(), isThumbnail: Boolean(item.isThumbnail) });
+        }
+      }
+      if (resolvedImages.length > 0 && !resolvedImages.some(image => image.isThumbnail)) resolvedImages[0].isThumbnail = true;
+      return await ProductRepository.updateBasic(id, { ...data, images: resolvedImages });
+    } catch (error) {
+      await Promise.all(savedFiles.map(file => ProductImage.remove(file)));
+      throw error;
+    }
   }
 
   static async getCategories() {
