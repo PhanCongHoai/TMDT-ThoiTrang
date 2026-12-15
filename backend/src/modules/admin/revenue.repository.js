@@ -20,10 +20,15 @@ async function revenueReport({ period = 'month', from, to, productId } = {}) {
   const periodSql = periodExpressions[period]('created_at');
   const result = await query(`
     WITH booked AS (
-      SELECT o.id, COALESCE(o.completed_at, o.created_at) AS created_at, o.total_amount,
+      SELECT o.id, o.user_id,
+        COALESCE(u.full_name, N'Khách vãng lai') AS customer_name,
+        u.email AS customer_email,
+        COALESCE(u.phone, o.phone_number) AS customer_phone,
+        COALESCE(o.completed_at, o.created_at) AS created_at, o.total_amount,
         line.product_id, line.product_name, line.category, line.quantity, line.gross,
         SUM(line.gross) OVER (PARTITION BY o.id) AS gross_total
       FROM orders o
+      LEFT JOIN users u ON u.id = o.user_id
       OUTER APPLY (
         SELECT p.id AS product_id, COALESCE(oi.product_name, p.name, N'Sản phẩm cũ') AS product_name,
           COALESCE(c.name, N'Chưa phân loại') AS category, oi.quantity,
@@ -38,7 +43,7 @@ async function revenueReport({ period = 'month', from, to, productId } = {}) {
         AND (@from IS NULL OR COALESCE(o.completed_at, o.created_at) >= CONVERT(date, @from))
         AND (@to IS NULL OR CAST(COALESCE(o.completed_at, o.created_at) AS date) <= CONVERT(date, @to))
     )
-    SELECT id, created_at, product_id, product_name, COALESCE(category, N'Chưa phân loại') AS category,
+    SELECT id, user_id, customer_name, customer_email, customer_phone, created_at, product_id, product_name, COALESCE(category, N'Chưa phân loại') AS category,
       quantity, CASE WHEN gross IS NULL THEN total_amount
         WHEN gross_total > 0 THEN CAST(total_amount * CAST(gross / gross_total AS decimal(19,10)) AS decimal(19,4))
         ELSE 0 END AS revenue
@@ -55,13 +60,20 @@ async function revenueReport({ period = 'month', from, to, productId } = {}) {
     SELECT category, ROUND(SUM(revenue), 0) AS revenue
     FROM #Revenue GROUP BY category ORDER BY revenue DESC;
 
+    SELECT user_id, customer_name, customer_email, customer_phone,
+      COUNT(DISTINCT id) AS order_count, COALESCE(SUM(quantity),0) AS units,
+      ROUND(SUM(revenue),0) AS revenue
+    FROM #Revenue
+    GROUP BY user_id, customer_name, customer_email, customer_phone
+    ORDER BY revenue DESC;
+
     SELECT DISTINCT p.id, p.name FROM products p
     JOIN product_variants v ON v.product_id = p.id JOIN order_items i ON i.variant_id = v.id
     JOIN orders o ON o.id = i.order_id
     WHERE ${revenueOrders} ORDER BY p.name;
   `, { from: from ?? null, to: to ?? null, productId: product });
-  const [timeline, products, categories, options] = result.recordsets;
-  return { timeline, products, categories, options };
+  const [timeline, products, categories, customers, options] = result.recordsets;
+  return { timeline, products, categories, customers, options };
 }
 
 module.exports = { revenueReport, revenueOrders };

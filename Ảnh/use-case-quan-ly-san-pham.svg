@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="960" viewBox="0 0 1500 960">
+  <defs>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#222" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .title { font: 700 22px Arial, sans-serif; fill: #111; }
+      .label { font: 16px Arial, sans-serif; fill: #111; }
+      .small { font: 14px Arial, sans-serif; fill: #222; }
+      .caption { font: italic 700 20px Georgia, serif; fill: #111; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.5; stroke-dasharray: 8 6; }
+      .usecase { fill: #fff; stroke: #222; stroke-width: 1.8; }
+      .association { fill: none; stroke: #222; stroke-width: 1.8; }
+      .include { fill: none; stroke: #222; stroke-width: 1.35; stroke-dasharray: 7 5; marker-end: url(#arrow-open); }
+      .extend { fill: none; stroke: #222; stroke-width: 1.35; stroke-dasharray: 7 5; marker-end: url(#arrow-open); }
+    </style>
+  </defs>
+
+  <rect width="1500" height="960" fill="#fff"/>
+
+  <!-- System boundary -->
+  <rect class="boundary" x="220" y="48" width="1215" height="820"/>
+  <text class="title" x="827" y="82" text-anchor="middle">HỆ THỐNG</text>
+
+  <!-- Actor -->
+  <circle cx="88" cy="405" r="13" fill="#fff" stroke="#222" stroke-width="2"/>
+  <path class="association" d="M88 418 L88 477 M88 432 L58 452 M88 432 L118 452 M88 477 L62 515 M88 477 L114 515"/>
+  <text class="label" x="88" y="553" text-anchor="middle">Quản trị viên</text>
+
+  <!-- Main use case and association -->
+  <ellipse class="usecase" cx="365" cy="455" rx="145" ry="57"/>
+  <text class="label" x="365" y="450" text-anchor="middle">Quản lý sản phẩm</text>
+  <text class="label" x="365" y="473" text-anchor="middle"> </text>
+  <path class="association" d="M118 452 L220 452"/>
+  <path class="association" d="M492 426 L555 165"/>
+
+  <!-- Main flow -->
+  <ellipse class="usecase" cx="690" cy="145" rx="150" ry="45"/>
+  <text class="label" x="690" y="151" text-anchor="middle">Chọn chức năng quản lý</text>
+
+  <ellipse class="usecase" cx="690" cy="260" rx="143" ry="39"/>
+  <text class="label" x="690" y="266" text-anchor="middle">Tiếp nhận yêu cầu</text>
+
+  <ellipse class="usecase" cx="690" cy="365" rx="157" ry="42"/>
+  <text class="label" x="690" y="371" text-anchor="middle">Xác định thao tác</text>
+
+  <ellipse class="usecase" cx="690" cy="490" rx="205" ry="55"/>
+  <text class="label" x="690" y="483" text-anchor="middle">Cập nhật thông tin sản phẩm,</text>
+  <text class="label" x="690" y="507" text-anchor="middle">SKU và thuộc tính</text>
+
+  <ellipse class="usecase" cx="690" cy="620" rx="143" ry="39"/>
+  <text class="label" x="690" y="626" text-anchor="middle">Lưu thay đổi</text>
+
+  <ellipse class="usecase" cx="690" cy="735" rx="150" ry="41"/>
+  <text class="label" x="690" y="741" text-anchor="middle">Hiển thị kết quả</text>
+
+  <!-- Include relations -->
+  <path class="include" d="M690 190 L690 220"/>
+  <text class="small" x="705" y="210">&lt;&lt;include&gt;&gt;</text>
+
+  <path class="include" d="M690 299 L690 323"/>
+  <text class="small" x="705" y="317">&lt;&lt;include&gt;&gt;</text>
+
+  <path class="include" d="M690 407 L690 435"/>
+  <text class="small" x="705" y="426">&lt;&lt;include&gt;&gt;</text>
+
+  <path class="include" d="M690 545 L690 581"/>
+  <text class="small" x="705" y="570">&lt;&lt;include&gt;&gt;</text>
+
+  <path class="include" d="M690 659 L690 695"/>
+  <text class="small" x="705" y="684">&lt;&lt;include&gt;&gt;</text>
+
+  <!-- Extension use cases -->
+  <ellipse class="usecase" cx="1185" cy="120" rx="175" ry="38"/>
+  <text class="label" x="1185" y="126" text-anchor="middle">Thêm sản phẩm</text>
+
+  <ellipse class="usecase" cx="1185" cy="205" rx="175" ry="38"/>
+  <text class="label" x="1185" y="211" text-anchor="middle">Cập nhật sản phẩm</text>
+
+  <ellipse class="usecase" cx="1185" cy="290" rx="175" ry="38"/>
+  <text class="label" x="1185" y="296" text-anchor="middle">Xóa sản phẩm</text>
+
+  <ellipse class="usecase" cx="1185" cy="370" rx="180" ry="43"/>
+  <text class="label" x="1185" y="364" text-anchor="middle">Sản phẩm không tồn tại</text>
+  <text class="label" x="1185" y="387" text-anchor="middle">hoặc thiếu thông tin</text>
+
+  <ellipse class="usecase" cx="1185" cy="490" rx="205" ry="51"/>
+  <text class="label" x="1185" y="482" text-anchor="middle">Tên, giá, SKU hoặc thuộc tính</text>
+  <text class="label" x="1185" y="506" text-anchor="middle">không hợp lệ</text>
+
+  <ellipse class="usecase" cx="1185" cy="620" rx="205" ry="51"/>
+  <text class="label" x="1185" y="612" text-anchor="middle">Lỗi lưu dữ liệu hoặc</text>
+  <text class="label" x="1185" y="636" text-anchor="middle">trùng mã sản phẩm</text>
+
+  <ellipse class="usecase" cx="1185" cy="750" rx="175" ry="38"/>
+  <text class="label" x="1185" y="756" text-anchor="middle">Xử lý thất bại</text>
+
+  <!-- Extend relations -->
+  <path class="extend" d="M1010 120 L840 145"/>
+  <text class="small" x="900" y="115">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M1010 205 L840 155"/>
+  <text class="small" x="900" y="185">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M1010 290 L840 170"/>
+  <text class="small" x="900" y="250">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M1005 370 L850 365"/>
+  <text class="small" x="895" y="354">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M980 490 L895 490"/>
+  <text class="small" x="900" y="475">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M980 620 L835 620"/>
+  <text class="small" x="880" y="605">&lt;&lt;extend&gt;&gt;</text>
+
+  <path class="extend" d="M1010 750 L840 735"/>
+  <text class="small" x="900" y="720">&lt;&lt;extend&gt;&gt;</text>
+
+  <!-- Caption -->
+  <text class="caption" x="750" y="920" text-anchor="middle">Hình: Use Case Quản lý sản phẩm</text>
+</svg>

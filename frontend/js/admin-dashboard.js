@@ -174,6 +174,7 @@
         </div>
       </div>
 
+      <section class="rev-filter-card" aria-label="Bộ lọc báo cáo doanh thu">
       <div class="rev-preset-bar" role="group" aria-label="Chọn nhanh khoảng thời gian">
         <span style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">Nhanh:</span>
         <button type="button" class="rev-preset-btn" data-preset="7d">7 ngày qua</button>
@@ -189,10 +190,13 @@
         <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
         <label>Sản phẩm<select name="productId"><option value="">Tất cả sản phẩm</option></select></label>
       </div>
+      <p class="rev-filter-note"><i class="fa-solid fa-circle-info"></i> Khoảng thời gian đã chọn được áp dụng đồng thời cho báo cáo theo thời gian, sản phẩm và khách hàng.</p>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.65rem 0 0;">
         <button type="button" class="btn-primary-luxury" data-report-filter><i class="fa-solid fa-filter"></i> Lọc doanh thu</button>
         <button type="button" class="review-pill" data-report-export><i class="fa-solid fa-file-csv"></i> Tải báo cáo CSV (Server)</button>
       </div>
+      <div data-rev-tabs-slot class="rev-tabs-slot" role="tablist" aria-label="Chi tiết doanh thu"></div>
+      </section>
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
@@ -260,6 +264,7 @@
           const sum = refundView.summary || {};
           const byPeriod = refundView.byPeriod || [];
           const byProduct = refundView.byProduct || [];
+          const byCustomer = refundView.byCustomer || [];
           const categories = (report.categories || []).filter(c => Number(c.revenue) > 0);
 
           const grossRevenue = Number(sum.grossRevenue || 0);
@@ -274,6 +279,7 @@
           const avgOrderValue = totalOrders > 0 ? Math.round(netRevenue / totalOrders) : 0;
           const totalCatRevenue = categories.reduce((acc, c) => acc + Number(c.revenue || 0), 0);
           const totalNetProduct = byProduct.reduce((acc, p) => acc + Math.max(0, Number(p.net_revenue || 0)), 0);
+          const totalNetCustomer = byCustomer.reduce((acc, c) => acc + Math.max(0, Number(c.net_revenue || 0)), 0);
           const palette = ['#c9a24d', '#1f2937', '#795548', '#2e7d32', '#407a8e', '#8256a3'];
 
           const kpiHtml = `
@@ -356,7 +362,29 @@
               </table></div>`
             : '<p>Chưa có dữ liệu doanh thu theo sản phẩm phù hợp.</p>';
 
-          const breakdownHtml = `
+          const customerTableHtml = byCustomer.length
+            ? `<div class="table-responsive-wrapper"><table class="admin-table">
+                <thead><tr>
+                  <th>Khách hàng</th><th>Số đơn</th><th>SL mua</th><th>Doanh thu hoàn tất</th><th>Hoàn tiền</th><th>Sau hoàn</th><th>Đóng góp</th>
+                </tr></thead>
+                <tbody>
+                  ${byCustomer.map(row => `<tr>
+                    <td>
+                      <strong>${Commerce.escape(row.customer_name || 'Khách vãng lai')}</strong>
+                      <small class="rev-customer-meta">${Commerce.escape(row.customer_email || row.customer_phone || 'Chưa có thông tin liên hệ')}</small>
+                    </td>
+                    <td>${number(row.order_count)}</td>
+                    <td>${number(row.units)}</td>
+                    <td>${currency(row.booked_revenue)}</td>
+                    <td style="color:${Number(row.refunded_amount) > 0 ? '#b91c1c' : 'inherit'};">${currency(row.refunded_amount)}</td>
+                    <td><strong>${currency(row.net_revenue)}</strong></td>
+                    <td>${shareBar(Math.max(0, Number(row.net_revenue || 0)), totalNetCustomer)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table></div>`
+            : '<p>Chưa có dữ liệu doanh thu theo khách hàng phù hợp.</p>';
+
+          const breakdownTabsHtml = `
             <div class="rev-tabs-bar" role="tablist" aria-label="Chi tiết doanh thu">
               <button type="button" role="tab" class="rev-tab-btn ${activeBreakdownTab === 'period' ? 'active' : ''}" data-rev-tab="period" aria-selected="${activeBreakdownTab === 'period'}">
                 Theo thời gian (${byPeriod.length})
@@ -364,17 +392,25 @@
               <button type="button" role="tab" class="rev-tab-btn ${activeBreakdownTab === 'product' ? 'active' : ''}" data-rev-tab="product" aria-selected="${activeBreakdownTab === 'product'}">
                 Theo sản phẩm (${byProduct.length})
               </button>
+              <button type="button" role="tab" class="rev-tab-btn ${activeBreakdownTab === 'customer' ? 'active' : ''}" data-rev-tab="customer" aria-selected="${activeBreakdownTab === 'customer'}">
+                Theo khách hàng (${byCustomer.length})
+              </button>
             </div>
+          `;
+          const breakdownPanelsHtml = `
             <div data-rev-panel="period" ${activeBreakdownTab === 'period' ? '' : 'hidden'}>${periodTableHtml}</div>
             <div data-rev-panel="product" ${activeBreakdownTab === 'product' ? '' : 'hidden'}>${productTableHtml}</div>
+            <div data-rev-panel="customer" ${activeBreakdownTab === 'customer' ? '' : 'hidden'}>${customerTableHtml}</div>
           `;
 
-          output.innerHTML = kpiHtml + chartsHtml + breakdownHtml;
+          const tabsSlot = form.querySelector('[data-rev-tabs-slot]');
+          tabsSlot.innerHTML = breakdownTabsHtml;
+          output.innerHTML = kpiHtml + chartsHtml + breakdownPanelsHtml;
 
-          output.querySelectorAll('[data-rev-tab]').forEach(tabBtn => {
+          tabsSlot.querySelectorAll('[data-rev-tab]').forEach(tabBtn => {
             tabBtn.addEventListener('click', () => {
               activeBreakdownTab = tabBtn.dataset.revTab;
-              output.querySelectorAll('[data-rev-tab]').forEach(b => {
+              tabsSlot.querySelectorAll('[data-rev-tab]').forEach(b => {
                 const selected = b.dataset.revTab === activeBreakdownTab;
                 b.classList.toggle('active', selected);
                 b.setAttribute('aria-selected', String(selected));

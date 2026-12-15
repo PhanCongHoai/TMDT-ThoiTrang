@@ -474,6 +474,22 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
 .category-pie-legend li { list-style: none; display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; }
 .category-pie-legend li span { display: inline-block; flex: 0 0 .7rem; height: .7rem; border-radius: 2px; }
 .admin-report-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .75rem; }
+.rev-filter-card {
+  margin: 1rem 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffdf9 0%, #faf7f1 100%);
+  box-shadow: var(--shadow-subtle);
+}
+.rev-filter-card .rev-preset-bar { margin: 0 0 .85rem; }
+.rev-filter-card .admin-report-filters { margin-top: 0; }
+.rev-filter-card .rev-filter-note { margin-bottom: 0; }
+.rev-filter-card .rev-tabs-slot { margin-top: 1rem; }
+.rev-filter-card .rev-tabs-bar { margin: 0; }
+.rev-filter-note { margin: .55rem 0 0; color: var(--text-muted); font-size: .76rem; }
+.rev-filter-note i { color: var(--accent-gold); margin-right: .25rem; }
+.rev-customer-meta { display: block; margin-top: .2rem; color: var(--text-muted); font-size: .72rem; font-weight: 400; }
 .commerce-dialog [data-report-output] h3 { margin: 1rem 0 .5rem; }
 .commerce-dialog [data-report-output] .table-responsive-wrapper { margin-bottom: 1rem; }
 

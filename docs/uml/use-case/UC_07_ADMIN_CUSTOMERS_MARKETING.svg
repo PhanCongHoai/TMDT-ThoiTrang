@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1350" viewBox="0 0 1600 1350" role="img" aria-labelledby="title desc">
+<title id="title">SƠ ĐỒ USE CASE: QUẢN TRỊ KHÁCH HÀNG, NỘI DUNG &amp; MARKETING</title><desc id="desc">Sơ đồ use case SƠ ĐỒ USE CASE: QUẢN TRỊ KHÁCH HÀNG, NỘI DUNG &amp; MARKETING của hệ thống AURALIE.</desc>
+<defs>
+    <marker id="open-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M1,1 L10,6 L1,11" fill="none" stroke="#1b1b1b" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<style>
+    .page { fill: #fffdf8; stroke: #1b1b1b; stroke-width: 2; }
+    .boundary { fill: #fffefa; stroke: #1b1b1b; stroke-width: 2.5; }
+    .boundary-title { font: 700 23px Georgia, serif; fill: #1b1b1b; }
+    .title { font: 700 30px Georgia, serif; fill: #1b1b1b; }
+    .subtitle { font: italic 18px Georgia, serif; fill: #6b7280; }
+    .use-case { fill: #fff; stroke: #1b1b1b; stroke-width: 2.4; }
+    .node-label { font: 600 18px Georgia, serif; fill: #1b1b1b; }
+    .actor-stroke { fill: none; stroke: #1b1b1b; stroke-width: 2.5; }
+    .actor-label { font: 700 18px Georgia, serif; fill: #1b1b1b; }
+    .association { stroke: #1b1b1b; stroke-width: 2; }
+    .dependency { stroke: #1b1b1b; stroke-width: 2; stroke-dasharray: 9 7; fill: none; }
+    .relation-label { font: 15px Arial, sans-serif; fill: #6b7280; }
+    .external { fill: #f5f0e6; stroke: #9a6b1f; stroke-width: 2.2; }
+    .external-label { font: 700 17px Arial, sans-serif; fill: #1b1b1b; }
+    .legend { font: 15px Arial, sans-serif; fill: #1b1b1b; }
+  </style>
+<rect x="30" y="30" width="1540" height="1290" class="page"/>
+<text x="800" y="75" class="title" text-anchor="middle">SƠ ĐỒ USE CASE: QUẢN TRỊ KHÁCH HÀNG, NỘI DUNG &amp; MARKETING</text>
+<text x="800" y="108" class="subtitle" text-anchor="middle">Đặc tả sơ đồ ca sử dụng (UML 2.x)</text>
+<line x1="75" y1="130" x2="1525" y2="130" stroke="#1b1b1b" stroke-width="2"/>
+<rect x="360" y="145" width="1130" height="1050" class="boundary"/>
+<text x="382" y="180" class="boundary-title">Hệ thống AURALIE – Khách hàng và marketing</text>
+<line x1="380" y1="197" x2="990" y2="197" stroke="#9a6b1f" stroke-width="2"/>
+<circle cx="165" cy="566" r="25" class="actor-stroke"/><line x1="165" y1="591" x2="165" y2="668" class="actor-stroke"/><line x1="123" y1="616" x2="207" y2="616" class="actor-stroke"/><line x1="165" y1="668" x2="130" y2="723" class="actor-stroke"/><line x1="165" y1="668" x2="200" y2="723" class="actor-stroke"/><text x="165" y="765" class="actor-label" text-anchor="middle">Quản trị viên</text>
+<line x1="205" y1="620" x2="430" y2="248" class="association"/>
+<line x1="205" y1="620" x2="760" y2="248" class="association"/>
+<line x1="205" y1="620" x2="1090" y2="248" class="association"/>
+<line x1="205" y1="620" x2="430" y2="418" class="association"/>
+<line x1="205" y1="620" x2="760" y2="418" class="association"/>
+<line x1="205" y1="620" x2="1090" y2="418" class="association"/>
+<line x1="205" y1="620" x2="430" y2="588" class="association"/>
+<line x1="205" y1="620" x2="760" y2="588" class="association"/>
+<line x1="205" y1="620" x2="1090" y2="588" class="association"/>
+<line x1="205" y1="620" x2="430" y2="758" class="association"/>
+<line x1="205" y1="620" x2="760" y2="758" class="association"/>
+<ellipse cx="567.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="241" class="node-label" text-anchor="middle">Quản lý tài khoản</text><text x="567.5" y="265" class="node-label" text-anchor="middle">khách hàng</text>
+<ellipse cx="897.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="241" class="node-label" text-anchor="middle">Điều chỉnh hạng</text><text x="897.5" y="265" class="node-label" text-anchor="middle">hội viên</text>
+<ellipse cx="1227.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="241" class="node-label" text-anchor="middle">Khóa / mở</text><text x="1227.5" y="265" class="node-label" text-anchor="middle">tài khoản</text>
+<ellipse cx="567.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="411" class="node-label" text-anchor="middle">Duyệt và xóa</text><text x="567.5" y="435" class="node-label" text-anchor="middle">đánh giá</text>
+<ellipse cx="897.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="411" class="node-label" text-anchor="middle">Xử lý liên hệ</text><text x="897.5" y="435" class="node-label" text-anchor="middle">khách hàng</text>
+<ellipse cx="1227.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="411" class="node-label" text-anchor="middle">Xem danh sách</text><text x="1227.5" y="435" class="node-label" text-anchor="middle">đăng ký bản tin</text>
+<ellipse cx="567.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="581" class="node-label" text-anchor="middle">Quản lý mẫu</text><text x="567.5" y="605" class="node-label" text-anchor="middle">voucher</text>
+<ellipse cx="897.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="581" class="node-label" text-anchor="middle">Quản lý chiến dịch</text><text x="897.5" y="605" class="node-label" text-anchor="middle">voucher</text>
+<ellipse cx="1227.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="581" class="node-label" text-anchor="middle">Phát voucher thủ công</text><text x="1227.5" y="605" class="node-label" text-anchor="middle">/ theo chiến dịch</text>
+<ellipse cx="567.5" cy="758" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="751" class="node-label" text-anchor="middle">Thu hồi voucher</text><text x="567.5" y="775" class="node-label" text-anchor="middle">chưa sử dụng</text>
+<ellipse cx="897.5" cy="758" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="751" class="node-label" text-anchor="middle">Tra cứu lịch sử</text><text x="897.5" y="775" class="node-label" text-anchor="middle">voucher</text>
+<line x1="897.5" y1="248" x2="567.5" y2="248" class="dependency" marker-end="url(#open-arrow)"/><text x="590" y="190" class="relation-label" text-anchor="middle">&lt;&lt;mở rộng&gt;&gt;</text>
+<line x1="1227.5" y1="248" x2="567.5" y2="248" class="dependency" marker-end="url(#open-arrow)"/><text x="760" y="165" class="relation-label" text-anchor="middle">&lt;&lt;mở rộng&gt;&gt;</text>
+<line x1="1227.5" y1="588" x2="897.5" y2="588" class="dependency" marker-end="url(#open-arrow)"/><text x="950" y="520" class="relation-label" text-anchor="middle">&lt;&lt;mở rộng&gt;&gt;</text>
+<line x1="567.5" y1="758" x2="897.5" y2="758" class="dependency" marker-end="url(#open-arrow)"/><text x="590" y="690" class="relation-label" text-anchor="middle">&lt;&lt;mở rộng&gt;&gt;</text>
+<line x1="75" y1="1235" x2="1525" y2="1235" stroke="#1b1b1b" stroke-width="2"/>
+<line x1="105" y1="1270" x2="190" y2="1270" class="association"/><text x="210" y="1275" class="legend">Tương tác</text>
+<line x1="350" y1="1270" x2="435" y2="1270" class="dependency"/><text x="455" y="1275" class="legend">&lt;&lt;bao gồm&gt;&gt; / &lt;&lt;mở rộng&gt;&gt;</text>
+<ellipse cx="790" cy="1270" rx="45" ry="18" class="use-case"/><text x="855" y="1275" class="legend">Ca sử dụng</text>
+<circle cx="1085" cy="1252" r="15" class="actor-stroke"/><line x1="1085" y1="1267" x2="1085" y2="1292" class="actor-stroke"/><text x="1115" y="1275" class="legend">Tác nhân</text>
+</svg>

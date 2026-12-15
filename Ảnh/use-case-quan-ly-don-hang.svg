@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="780" viewBox="0 0 1460 780">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1460" height="780"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1060" height="724"/>
+  <rect class="sys-title-bg" x="595" y="14" width="250" height="28"/>
+  <text class="sys-title" x="720" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor 1: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="185" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="200" x2="95" y2="244" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="215" x2="120" y2="215" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="244" x2="74" y2="278" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="244" x2="116" y2="278" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="302" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="320" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Left Actor 2: Khách hàng -->
+  <g>
+    <circle cx="95" cy="545" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="560" x2="95" y2="604" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="575" x2="120" y2="575" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="604" x2="74" y2="638" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="604" x2="116" y2="638" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="662" text-anchor="middle">Khách hàng</text>
+    <text class="actor-role" x="95" y="680" text-anchor="middle">CUSTOMER</text>
+  </g>
+
+  <!-- Right Actor 1: GHN -->
+  <g>
+    <circle cx="1355" cy="175" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="190" x2="1355" y2="234" stroke="#222" stroke-width="1.6"/>
+    <line x1="1330" y1="205" x2="1380" y2="205" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="234" x2="1334" y2="268" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="234" x2="1376" y2="268" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1355" y="292" text-anchor="middle">GHN</text>
+    <text class="actor-role" x="1355" y="310" text-anchor="middle">Vận chuyển</text>
+  </g>
+
+  <!-- Right Actor 2: SePay / VietQR -->
+  <g>
+    <circle cx="1355" cy="390" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="405" x2="1355" y2="449" stroke="#222" stroke-width="1.6"/>
+    <line x1="1330" y1="420" x2="1380" y2="420" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="449" x2="1334" y2="483" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="449" x2="1376" y2="483" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1355" y="507" text-anchor="middle">SePay / VietQR</text>
+    <text class="actor-role" x="1355" y="525" text-anchor="middle">Cổng thanh toán</text>
+  </g>
+
+  <!-- Admin Use Cases -->
+  <ellipse class="oval" cx="385" cy="95" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="100" text-anchor="middle">Xem &amp; lọc danh sách đơn hàng</text>
+
+  <ellipse class="oval" cx="385" cy="195" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="200" text-anchor="middle">Cập nhật trạng thái xử lý đơn</text>
+
+  <ellipse class="oval" cx="385" cy="295" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="300" text-anchor="middle">Đối soát giao dịch &amp; hoàn tiền</text>
+
+  <ellipse class="oval" cx="385" cy="395" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="400" text-anchor="middle">Thu hồi đơn quá hạn thanh toán</text>
+
+  <!-- Shared Use Case: Hủy đơn & hoàn kho -->
+  <ellipse class="oval" cx="385" cy="495" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="500" text-anchor="middle">Hủy đơn hàng &amp; hoàn tồn kho</text>
+
+  <!-- Customer Use Cases -->
+  <ellipse class="oval" cx="385" cy="595" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="600" text-anchor="middle">Xem lịch sử &amp; tra cứu đơn hàng</text>
+
+  <ellipse class="oval" cx="385" cy="690" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="695" text-anchor="middle">Gửi &amp; xem yêu cầu hoàn tiền</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="205" x2="250" y2="95"/>
+  <line class="line-solid" x1="122" y1="215" x2="250" y2="195"/>
+  <line class="line-solid" x1="122" y1="225" x2="250" y2="295"/>
+  <line class="line-solid" x1="122" y1="238" x2="250" y2="395"/>
+  <line class="line-solid" x1="122" y1="250" x2="250" y2="495"/>
+
+  <line class="line-solid" x1="122" y1="560" x2="250" y2="495"/>
+  <line class="line-solid" x1="122" y1="575" x2="250" y2="595"/>
+  <line class="line-solid" x1="122" y1="590" x2="250" y2="690"/>
+
+  <!-- Extended / Included details on the right -->
+  <ellipse class="oval" cx="920" cy="95" rx="220" ry="30"/>
+  <text class="uc-detail" x="920" y="100" text-anchor="middle">Xem báo cáo thống kê đơn hàng</text>
+  <line class="line-dashed" x1="700" y1="95" x2="520" y2="95"/>
+  <text class="stereo" x="610" y="86" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="920" cy="195" rx="220" ry="32"/>
+  <text class="uc-detail" x="920" y="191" text-anchor="middle">Cập nhật vận chuyển &amp; mã vận đơn GHN</text>
+  <text class="uc-detail" x="920" y="209" text-anchor="middle">(xác nhận, đang giao, hoàn tất giao hàng)</text>
+  <line class="line-dashed" x1="520" y1="195" x2="700" y2="195"/>
+  <text class="stereo" x="610" y="186" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="920" cy="295" rx="220" ry="32"/>
+  <text class="uc-detail" x="920" y="291" text-anchor="middle">Đối soát giao dịch SePay &amp; duyệt hoàn tiền</text>
+  <text class="uc-detail" x="920" y="309" text-anchor="middle">(xử lý giao dịch lệch khớp &amp; cập nhật trạng thái hoàn)</text>
+  <line class="line-dashed" x1="520" y1="295" x2="700" y2="295"/>
+  <text class="stereo" x="610" y="286" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="920" cy="510" rx="220" ry="32"/>
+  <text class="uc-detail" x="920" y="506" text-anchor="middle">Hoàn trả tồn kho biến thể vào SQL Server</text>
+  <text class="uc-detail" x="920" y="524" text-anchor="middle">(cập nhật lại stock_quantity khi hủy / quá hạn)</text>
+  <line class="line-dashed" x1="510" y1="408" x2="720" y2="492"/>
+  <text class="stereo" x="635" y="440" text-anchor="middle">«include»</text>
+  <line class="line-dashed" x1="520" y1="498" x2="700" y2="508"/>
+  <text class="stereo" x="610" y="494" text-anchor="middle">«include»</text>
+
+  <!-- Right Actor connections -->
+  <line class="line-solid" x1="1140" y1="195" x2="1328" y2="210"/>
+  <line class="line-solid" x1="1140" y1="295" x2="1328" y2="425"/>
+</svg>

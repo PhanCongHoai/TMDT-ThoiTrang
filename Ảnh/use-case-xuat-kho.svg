@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="720" viewBox="0 0 1460 720">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1460" height="720"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1060" height="664"/>
+  <rect class="sys-title-bg" x="595" y="14" width="250" height="28"/>
+  <text class="sys-title" x="720" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor 1: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="195" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="210" x2="95" y2="254" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="225" x2="120" y2="225" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="254" x2="74" y2="288" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="254" x2="116" y2="288" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="312" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="330" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Left Actor 2: Khách hàng -->
+  <g>
+    <circle cx="95" cy="495" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="510" x2="95" y2="554" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="525" x2="120" y2="525" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="554" x2="74" y2="588" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="554" x2="116" y2="588" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="612" text-anchor="middle">Khách hàng</text>
+    <text class="actor-role" x="95" y="630" text-anchor="middle">CUSTOMER</text>
+  </g>
+
+  <!-- Right Actor: GHN -->
+  <g>
+    <circle cx="1355" cy="365" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="380" x2="1355" y2="424" stroke="#222" stroke-width="1.6"/>
+    <line x1="1330" y1="395" x2="1380" y2="395" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="424" x2="1334" y2="458" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="424" x2="1376" y2="458" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1355" y="482" text-anchor="middle">GHN</text>
+    <text class="actor-role" x="1355" y="500" text-anchor="middle">Vận chuyển</text>
+  </g>
+
+  <!-- Use Cases -->
+  <ellipse class="oval" cx="410" cy="145" rx="155" ry="34"/>
+  <text class="uc-main" x="410" y="150" text-anchor="middle">Xuất kho thủ công / Hủy hàng</text>
+
+  <ellipse class="oval" cx="410" cy="415" rx="155" ry="34"/>
+  <text class="uc-main" x="410" y="420" text-anchor="middle">Xuất kho theo đơn hàng</text>
+
+  <ellipse class="oval" cx="410" cy="605" rx="155" ry="34"/>
+  <text class="uc-main" x="410" y="610" text-anchor="middle">Tra cứu đơn vị tồn kho &amp; xuất kho</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="220" x2="245" y2="145"/>
+  <line class="line-solid" x1="128" y1="238" x2="245" y2="405"/>
+  <line class="line-solid" x1="138" y1="265" x2="245" y2="605"/>
+  <line class="line-solid" x1="122" y1="525" x2="245" y2="425"/>
+
+  <!-- Manual export details -->
+  <ellipse class="oval" cx="955" cy="85" rx="235" ry="32"/>
+  <text class="uc-detail" x="955" y="81" text-anchor="middle">Trừ tồn kho biến thể &amp; ghi biến động kho</text>
+  <text class="uc-detail" x="955" y="99" text-anchor="middle">(giảm stock_quantity, lưu inventory_movements)</text>
+  <line class="line-dashed" x1="555" y1="125" x2="725" y2="90"/>
+  <text class="stereo" x="640" y="96" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="955" cy="185" rx="235" ry="32"/>
+  <text class="uc-detail" x="955" y="181" text-anchor="middle">Làm mới bộ nhớ đệm (MemoryCache)</text>
+  <text class="uc-detail" x="955" y="199" text-anchor="middle">(xóa cache products:, categories:, admin:stats)</text>
+  <line class="line-dashed" x1="570" y1="155" x2="720" y2="180"/>
+  <text class="stereo" x="645" y="158" text-anchor="middle">«include»</text>
+
+  <!-- Order export details -->
+  <ellipse class="oval" cx="955" cy="340" rx="235" ry="32"/>
+  <text class="uc-detail" x="955" y="336" text-anchor="middle">Giữ chỗ đơn vị tồn kho (RESERVED)</text>
+  <text class="uc-detail" x="955" y="354" text-anchor="middle">(gán unit cho đơn hàng khi khách đặt hàng)</text>
+  <line class="line-dashed" x1="555" y1="395" x2="725" y2="348"/>
+  <text class="stereo" x="640" y="358" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="955" cy="440" rx="235" ry="32"/>
+  <text class="uc-detail" x="955" y="436" text-anchor="middle">Chuyển trạng thái xuất bán (SOLD / EXPORT)</text>
+  <text class="uc-detail" x="955" y="454" text-anchor="middle">(markOrderSold &amp; bàn giao vận chuyển GHN)</text>
+  <line class="line-dashed" x1="575" y1="420" x2="720" y2="436"/>
+  <text class="stereo" x="648" y="418" text-anchor="middle">«include»</text>
+
+  <!-- Unit traceability -->
+  <ellipse class="oval" cx="955" cy="605" rx="235" ry="30"/>
+  <text class="uc-detail" x="955" y="610" text-anchor="middle">Truy vết lịch sử xuất kho theo mã Unit</text>
+  <line class="line-dashed" x1="720" y1="605" x2="575" y2="605"/>
+  <text class="stereo" x="648" y="596" text-anchor="middle">«extend»</text>
+
+  <!-- Right Actor connection -->
+  <line class="line-solid" x1="1190" y1="440" x2="1328" y2="405"/>
+</svg>

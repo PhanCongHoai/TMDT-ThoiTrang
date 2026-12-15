@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="760" viewBox="0 0 1460 760">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1460" height="760"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1060" height="704"/>
+  <rect class="sys-title-bg" x="595" y="14" width="250" height="28"/>
+  <text class="sys-title" x="720" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="315" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="330" x2="95" y2="374" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="345" x2="120" y2="345" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="374" x2="74" y2="408" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="374" x2="116" y2="408" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="432" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="450" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Right Actor: AI Forecasting Service -->
+  <g>
+    <circle cx="1355" cy="545" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="560" x2="1355" y2="604" stroke="#222" stroke-width="1.6"/>
+    <line x1="1330" y1="575" x2="1380" y2="575" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="604" x2="1334" y2="638" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="604" x2="1376" y2="638" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1355" y="662" text-anchor="middle">AI Forecasting</text>
+    <text class="actor-role" x="1355" y="680" text-anchor="middle">FastAPI :8000</text>
+  </g>
+
+  <!-- Admin Main Use Cases -->
+  <ellipse class="oval" cx="405" cy="115" rx="155" ry="34"/>
+  <text class="uc-main" x="405" y="120" text-anchor="middle">Xem Dashboard &amp; báo cáo doanh thu</text>
+
+  <ellipse class="oval" cx="405" cy="245" rx="155" ry="34"/>
+  <text class="uc-main" x="405" y="250" text-anchor="middle">Xem báo cáo vận hành &amp; đối soát</text>
+
+  <ellipse class="oval" cx="405" cy="395" rx="155" ry="34"/>
+  <text class="uc-main" x="405" y="400" text-anchor="middle">Phân tích hành vi người dùng</text>
+
+  <ellipse class="oval" cx="405" cy="585" rx="155" ry="34"/>
+  <text class="uc-main" x="405" y="590" text-anchor="middle">Dự báo nhu cầu &amp; rủi ro tồn kho AI</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="335" x2="245" y2="115"/>
+  <line class="line-solid" x1="122" y1="348" x2="245" y2="245"/>
+  <line class="line-solid" x1="122" y1="362" x2="245" y2="395"/>
+  <line class="line-solid" x1="122" y1="378" x2="245" y2="585"/>
+
+  <!-- Extended / Included ovals -->
+  <ellipse class="oval" cx="965" cy="115" rx="225" ry="30"/>
+  <text class="uc-detail" x="965" y="120" text-anchor="middle">Xuất báo cáo doanh thu ra tệp CSV</text>
+  <line class="line-dashed" x1="740" y1="115" x2="560" y2="115"/>
+  <text class="stereo" x="652" y="106" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="965" cy="245" rx="225" ry="32"/>
+  <text class="uc-detail" x="965" y="241" text-anchor="middle">Xem báo cáo đánh giá, hội viên &amp; AI audit</text>
+  <text class="uc-detail" x="965" y="259" text-anchor="middle">(tổng hợp đánh giá sản phẩm, hạng VIP, phản hồi AI)</text>
+  <line class="line-dashed" x1="740" y1="245" x2="560" y2="245"/>
+  <text class="stereo" x="652" y="236" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="965" cy="360" rx="225" ry="30"/>
+  <text class="uc-detail" x="965" y="365" text-anchor="middle">Theo dõi giỏ hàng bỏ quên &amp; hành trình khách</text>
+  <line class="line-dashed" x1="740" y1="365" x2="560" y2="388"/>
+  <text class="stereo" x="652" y="366" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="965" cy="450" rx="225" ry="30"/>
+  <text class="uc-detail" x="965" y="455" text-anchor="middle">Xuất dữ liệu hành vi &amp; tổng hợp theo ngày</text>
+  <line class="line-dashed" x1="740" y1="442" x2="555" y2="405"/>
+  <text class="stereo" x="652" y="438" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="965" cy="560" rx="225" ry="32"/>
+  <text class="uc-detail" x="965" y="556" text-anchor="middle">Gọi AI Forecasting Service nội bộ</text>
+  <text class="uc-detail" x="965" y="574" text-anchor="middle">(lấy dự báo LightGBM/XGBoost &amp; chỉ số WAPE)</text>
+  <line class="line-dashed" x1="560" y1="580" x2="740" y2="562"/>
+  <text class="stereo" x="652" y="560" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="965" cy="660" rx="225" ry="30"/>
+  <text class="uc-detail" x="965" y="665" text-anchor="middle">Huấn luyện, đánh giá &amp; rollback mô hình ML</text>
+  <line class="line-dashed" x1="740" y1="652" x2="560" y2="600"/>
+  <text class="stereo" x="652" y="640" text-anchor="middle">«extend»</text>
+
+  <!-- Right Actor connections -->
+  <line class="line-solid" x1="1190" y1="560" x2="1328" y2="575"/>
+  <line class="line-solid" x1="1190" y1="660" x2="1328" y2="590"/>
+</svg>

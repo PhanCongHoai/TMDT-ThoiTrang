@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1440" height="720"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1040" height="664"/>
+  <rect class="sys-title-bg" x="585" y="14" width="250" height="28"/>
+  <text class="sys-title" x="710" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor 1: Khách vãng lai -->
+  <g>
+    <circle cx="95" cy="145" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="160" x2="95" y2="204" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="175" x2="120" y2="175" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="204" x2="74" y2="238" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="204" x2="116" y2="238" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="262" text-anchor="middle">Khách vãng lai</text>
+    <text class="actor-role" x="95" y="280" text-anchor="middle">GUEST</text>
+  </g>
+
+  <!-- Left Actor 2: Khách hàng -->
+  <g>
+    <circle cx="95" cy="340" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="355" x2="95" y2="399" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="370" x2="120" y2="370" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="399" x2="74" y2="433" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="399" x2="116" y2="433" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="457" text-anchor="middle">Khách hàng</text>
+    <text class="actor-role" x="95" y="475" text-anchor="middle">CUSTOMER</text>
+  </g>
+
+  <!-- Left Actor 3: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="545" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="560" x2="95" y2="604" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="575" x2="120" y2="575" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="604" x2="74" y2="638" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="604" x2="116" y2="638" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="662" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="680" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Right Actor: Gemini / Embedding -->
+  <g>
+    <circle cx="1335" cy="450" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1335" y1="465" x2="1335" y2="509" stroke="#222" stroke-width="1.6"/>
+    <line x1="1310" y1="480" x2="1360" y2="480" stroke="#222" stroke-width="1.6"/>
+    <line x1="1335" y1="509" x2="1314" y2="543" stroke="#222" stroke-width="1.6"/>
+    <line x1="1335" y1="509" x2="1356" y2="543" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1335" y="567" text-anchor="middle">Gemini /</text>
+    <text class="actor-name" x="1335" y="585" text-anchor="middle">Embedding</text>
+    <text class="actor-role" x="1335" y="603" text-anchor="middle">AI Vision</text>
+  </g>
+
+  <!-- Use Case 1: Tìm kiếm theo từ khóa -->
+  <ellipse class="oval" cx="385" cy="215" rx="130" ry="34"/>
+  <text class="uc-main" x="385" y="220" text-anchor="middle">Tìm kiếm theo từ khóa</text>
+
+  <!-- Use Case 2: Tìm kiếm bằng hình ảnh -->
+  <ellipse class="oval" cx="385" cy="450" rx="130" ry="34"/>
+  <text class="uc-main" x="385" y="455" text-anchor="middle">Tìm kiếm bằng hình ảnh</text>
+
+  <!-- Use Case 3: Admin index ảnh sản phẩm -->
+  <ellipse class="oval" cx="385" cy="610" rx="130" ry="34"/>
+  <text class="uc-main" x="385" y="615" text-anchor="middle">Lập chỉ mục ảnh sản phẩm</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="180" x2="255" y2="215"/>
+  <line class="line-solid" x1="122" y1="195" x2="255" y2="440"/>
+  <line class="line-solid" x1="122" y1="365" x2="255" y2="225"/>
+  <line class="line-solid" x1="122" y1="380" x2="255" y2="450"/>
+  <line class="line-solid" x1="122" y1="585" x2="255" y2="610"/>
+
+  <!-- Keyword search details -->
+  <ellipse class="oval" cx="895" cy="85" rx="220" ry="32"/>
+  <text class="uc-detail" x="895" y="81" text-anchor="middle">Phân tích ý định từ khóa tìm kiếm</text>
+  <text class="uc-detail" x="895" y="99" text-anchor="middle">(tách từ chính, nhận diện màu sắc, kích cỡ)</text>
+  <line class="line-dashed" x1="490" y1="190" x2="680" y2="95"/>
+  <text class="stereo" x="580" y="128" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="895" cy="175" rx="220" ry="32"/>
+  <text class="uc-detail" x="895" y="171" text-anchor="middle">Truy vấn MemoryCache / SQL Server</text>
+  <text class="uc-detail" x="895" y="189" text-anchor="middle">(đếm tổng số bản ghi &amp; phân trang kết quả)</text>
+  <line class="line-dashed" x1="515" y1="210" x2="675" y2="180"/>
+  <text class="stereo" x="595" y="185" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="895" cy="265" rx="220" ry="32"/>
+  <text class="uc-detail" x="895" y="261" text-anchor="middle">Lọc nâng cao và sắp xếp kết quả</text>
+  <text class="uc-detail" x="895" y="279" text-anchor="middle">(theo danh mục, size, màu, chất liệu, khoảng giá)</text>
+  <line class="line-dashed" x1="675" y1="262" x2="510" y2="225"/>
+  <text class="stereo" x="595" y="258" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="895" cy="355" rx="220" ry="32"/>
+  <text class="uc-detail" x="895" y="351" text-anchor="middle">Ghi nhận hành vi tìm kiếm (AuralieTracking)</text>
+  <text class="uc-detail" x="895" y="369" text-anchor="middle">(track search / search_no_result / search_result_click)</text>
+  <line class="line-dashed" x1="470" y1="242" x2="695" y2="342"/>
+  <text class="stereo" x="585" y="308" text-anchor="middle">«include»</text>
+
+  <!-- Visual search details -->
+  <ellipse class="oval" cx="895" cy="465" rx="220" ry="34"/>
+  <text class="uc-detail" x="895" y="461" text-anchor="middle">So khớp vector ảnh hoặc phân tích AI Vision</text>
+  <text class="uc-detail" x="895" y="479" text-anchor="middle">(embedding sản phẩm &amp; lọc thêm theo thuộc tính)</text>
+  <line class="line-dashed" x1="515" y1="452" x2="675" y2="462"/>
+  <text class="stereo" x="595" y="446" text-anchor="middle">«include»</text>
+
+  <!-- Right Actor connections -->
+  <line class="line-solid" x1="1115" y1="465" x2="1308" y2="480"/>
+  <line class="line-solid" x1="515" y1="610" x2="1308" y2="500"/>
+</svg>

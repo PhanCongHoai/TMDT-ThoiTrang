@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="780" viewBox="0 0 1440 780">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1440" height="780"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="195" y="28" width="1215" height="724"/>
+  <rect class="sys-title-bg" x="675" y="14" width="250" height="28"/>
+  <text class="sys-title" x="800" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor 1: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="245" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="260" x2="95" y2="304" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="275" x2="120" y2="275" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="304" x2="74" y2="338" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="304" x2="116" y2="338" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="362" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="380" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Left Actor 2: Khách hàng / Khách vãng lai -->
+  <g>
+    <circle cx="95" cy="595" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="610" x2="95" y2="654" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="625" x2="120" y2="625" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="654" x2="74" y2="688" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="654" x2="116" y2="688" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="712" text-anchor="middle">Khách hàng /</text>
+    <text class="actor-name" x="95" y="730" text-anchor="middle">Khách vãng lai</text>
+    <text class="actor-role" x="95" y="748" text-anchor="middle">CUSTOMER / GUEST</text>
+  </g>
+
+  <!-- Admin Main Use Cases -->
+  <ellipse class="oval" cx="390" cy="145" rx="135" ry="34"/>
+  <text class="uc-main" x="390" y="150" text-anchor="middle">Quản lý danh mục</text>
+
+  <ellipse class="oval" cx="390" cy="365" rx="135" ry="34"/>
+  <text class="uc-main" x="390" y="370" text-anchor="middle">Quản lý sản phẩm</text>
+
+  <ellipse class="oval" cx="390" cy="555" rx="135" ry="34"/>
+  <text class="uc-main" x="390" y="560" text-anchor="middle">Quản lý tồn kho &amp; lô nhập</text>
+
+  <!-- Public / Customer Use Case -->
+  <ellipse class="oval" cx="390" cy="685" rx="135" ry="34"/>
+  <text class="uc-main" x="390" y="690" text-anchor="middle">Xem danh mục &amp; chi tiết sản phẩm</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="265" x2="255" y2="145"/>
+  <line class="line-solid" x1="122" y1="285" x2="255" y2="365"/>
+  <line class="line-solid" x1="122" y1="305" x2="255" y2="555"/>
+  <line class="line-solid" x1="122" y1="635" x2="255" y2="685"/>
+
+  <!-- Category details -->
+  <ellipse class="oval" cx="1040" cy="85" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="81" text-anchor="middle">Xác thực quyền ADMIN &amp; kiểm tra dữ liệu</text>
+  <text class="uc-detail" x="1040" y="99" text-anchor="middle">(kiểm tra phiên quản trị &amp; ràng buộc đầu vào)</text>
+  <line class="line-dashed" x1="510" y1="126" x2="810" y2="88"/>
+  <text class="stereo" x="660" y="96" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="1040" cy="165" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="170" text-anchor="middle">Bật / tắt trạng thái hiển thị danh mục</text>
+  <line class="line-dashed" x1="805" y1="162" x2="525" y2="148"/>
+  <text class="stereo" x="665" y="146" text-anchor="middle">«extend»</text>
+
+  <!-- Product details -->
+  <ellipse class="oval" cx="1040" cy="255" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="251" text-anchor="middle">Tải lên và lưu ảnh sản phẩm (tối đa 5 ảnh)</text>
+  <text class="uc-detail" x="1040" y="269" text-anchor="middle">(chọn ảnh đại diện và lưu trữ trên máy chủ)</text>
+  <line class="line-dashed" x1="510" y1="342" x2="815" y2="262"/>
+  <text class="stereo" x="660" y="288" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="1040" cy="340" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="345" text-anchor="middle">Quản lý biến thể sản phẩm (size, màu, giá)</text>
+  <line class="line-dashed" x1="525" y1="360" x2="805" y2="342"/>
+  <text class="stereo" x="665" y="342" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="1040" cy="425" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="430" text-anchor="middle">Ẩn / hiện sản phẩm trên cửa hàng</text>
+  <line class="line-dashed" x1="805" y1="418" x2="520" y2="376"/>
+  <text class="stereo" x="665" y="410" text-anchor="middle">«extend»</text>
+
+  <ellipse class="oval" cx="1040" cy="510" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="515" text-anchor="middle">Lập chỉ mục ảnh tìm kiếm (Visual Search)</text>
+  <line class="line-dashed" x1="815" y1="498" x2="505" y2="390"/>
+  <text class="stereo" x="665" y="460" text-anchor="middle">«extend»</text>
+
+  <!-- Shared Cache invalidation -->
+  <ellipse class="oval" cx="1040" cy="610" rx="235" ry="30"/>
+  <text class="uc-detail" x="1040" y="606" text-anchor="middle">Làm mới bộ nhớ đệm (MemoryCache)</text>
+  <text class="uc-detail" x="1040" y="624" text-anchor="middle">(xóa cache catalog, category, filter sau khi cập nhật)</text>
+  <line class="line-dashed" x1="525" y1="562" x2="805" y2="602"/>
+  <text class="stereo" x="665" y="572" text-anchor="middle">«include»</text>
+</svg>

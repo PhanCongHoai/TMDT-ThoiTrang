@@ -1,0 +1,63 @@
+@startuml
+' Smart Sportswear Shop - Quản lý đơn hàng
+' Nguồn PlantUML giữ nguyên tên chức năng, tác nhân và quan hệ trong sơ đồ gốc.
+' Hai khung nét đứt là nhóm trình bày; không tạo thêm quan hệ nghiệp vụ.
+
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName "Times New Roman"
+skinparam actorFontName "Times New Roman"
+skinparam usecaseFontName "Times New Roman"
+skinparam rectangleFontName "Times New Roman"
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+actor "Quản trị viên\nADMIN" as ADMIN
+actor "Nhân viên đơn hàng\nSALES_STAFF" as SALES
+actor "Nhân viên kho\nWAREHOUSE_STAFF" as WAREHOUSE
+
+rectangle "Smart Sportswear Shop" {
+  package "Nhóm: Tra cứu và xử lý đơn hàng" {
+    usecase "Tra cứu và\nxử lý đơn hàng" as UC_ORDER
+    usecase "Xem danh sách đơn hàng" as UC_LIST
+    usecase "Tìm theo mã đơn và lọc\ntheo trạng thái" as UC_FILTER
+    usecase "Xem chi tiết đơn hàng" as UC_DETAIL
+    usecase "Xem mặt hàng, người nhận\nvà trạng thái thanh toán" as UC_DETAIL_INFO
+    usecase "Cập nhật trạng thái đơn" as UC_STATUS
+    usecase "Cập nhật theo quyền\nvà trạng thái hiện tại" as UC_STATUS_RULE
+    usecase "Hủy đơn khi đủ điều kiện" as UC_CANCEL
+    usecase "Kiểm tra trạng thái đơn; nhân viên\nchỉ hủy trước khi bàn giao" as UC_CANCEL_RULE
+    usecase "Xử lý hoàn tiền (Admin)" as UC_REFUND
+    usecase "Xác nhận hoàn tiền thủ công\nbằng mã giao dịch hoặc biên nhận" as UC_REFUND_CONFIRM
+  }
+
+  package "Nhóm: Thực hiện công việc của kho theo đơn" {
+    usecase "Thực hiện công việc\ncủa kho theo đơn" as UC_WAREHOUSE
+    usecase "Xem đơn cần kho xử lý" as UC_STOCK_ORDERS
+    usecase "Lọc đơn đã xác nhận,\nđang soạn hoặc đang giao" as UC_STOCK_FILTER
+    usecase "Soạn và bàn giao đơn" as UC_PACK
+    usecase "Xem hoặc in phiếu giao hàng\nxác nhận bàn giao để ghi phiếu xuất" as UC_PACK_NOTE
+    usecase "Ghi nhận hàng hoàn về kho" as UC_RETURN
+    usecase "Nhập số lượng thực nhận\ntheo SKU khi nhận hàng lại" as UC_RETURN_QTY
+  }
+}
+
+ADMIN -- UC_ORDER
+SALES -- UC_ORDER
+WAREHOUSE -- UC_WAREHOUSE
+
+UC_FILTER ..> UC_LIST : <<extend>>
+UC_DETAIL ..> UC_DETAIL_INFO : <<include>>
+UC_STATUS ..> UC_STATUS_RULE : <<include>>
+UC_CANCEL ..> UC_CANCEL_RULE : <<include>>
+UC_REFUND_CONFIRM ..> UC_REFUND : <<extend>>
+
+UC_STOCK_FILTER ..> UC_STOCK_ORDERS : <<extend>>
+UC_PACK_NOTE ..> UC_PACK : <<extend>>
+UC_RETURN ..> UC_RETURN_QTY : <<include>>
+
+' Các khung nét đứt trong bản SVG chỉ dùng để nhóm trình bày các ca sử dụng theo nghiệp vụ;
+' không phải là quan hệ include/extend.
+
+@enduml

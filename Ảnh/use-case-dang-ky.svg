@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="620" viewBox="0 0 1420 620">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1420" height="620"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1020" height="566"/>
+  <rect class="sys-title-bg" x="575" y="14" width="250" height="28"/>
+  <text class="sys-title" x="700" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor: Khách vãng lai -->
+  <g>
+    <circle cx="95" cy="255" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="270" x2="95" y2="314" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="285" x2="120" y2="285" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="314" x2="74" y2="348" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="314" x2="116" y2="348" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="372" text-anchor="middle">Khách vãng lai</text>
+    <text class="actor-role" x="95" y="390" text-anchor="middle">GUEST</text>
+  </g>
+
+  <!-- Right Actor: Google Identity Services -->
+  <g>
+    <circle cx="1315" cy="445" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1315" y1="460" x2="1315" y2="504" stroke="#222" stroke-width="1.6"/>
+    <line x1="1290" y1="475" x2="1340" y2="475" stroke="#222" stroke-width="1.6"/>
+    <line x1="1315" y1="504" x2="1294" y2="538" stroke="#222" stroke-width="1.6"/>
+    <line x1="1315" y1="504" x2="1336" y2="538" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1315" y="562" text-anchor="middle">Google Identity</text>
+    <text class="actor-role" x="1315" y="580" text-anchor="middle">OAuth 2.0</text>
+  </g>
+
+  <!-- Use Case 1: Đăng ký bằng Email -->
+  <ellipse class="oval" cx="380" cy="200" rx="120" ry="34"/>
+  <text class="uc-main" x="380" y="205" text-anchor="middle">Đăng ký bằng Email</text>
+
+  <!-- Use Case 2: Đăng ký bằng Google -->
+  <ellipse class="oval" cx="380" cy="485" rx="120" ry="34"/>
+  <text class="uc-main" x="380" y="490" text-anchor="middle">Đăng ký bằng Google</text>
+
+  <!-- Actor connections -->
+  <line class="line-solid" x1="122" y1="285" x2="260" y2="200"/>
+  <line class="line-solid" x1="122" y1="305" x2="260" y2="485"/>
+
+  <!-- Email branch details -->
+  <ellipse class="oval" cx="870" cy="85" rx="220" ry="32"/>
+  <text class="uc-detail" x="870" y="81" text-anchor="middle">Kiểm tra hợp lệ &amp; trùng email</text>
+  <text class="uc-detail" x="870" y="99" text-anchor="middle">(họ tên, email, mật khẩu ≥ 6 ký tự, SĐT)</text>
+  <line class="line-dashed" x1="485" y1="180" x2="660" y2="95"/>
+  <text class="stereo" x="565" y="124" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="870" cy="175" rx="220" ry="32"/>
+  <text class="uc-detail" x="870" y="171" text-anchor="middle">Mã hóa bcrypt &amp; lưu tài khoản</text>
+  <text class="uc-detail" x="870" y="189" text-anchor="middle">(vai trò CUSTOMER, hạng STANDARD)</text>
+  <line class="line-dashed" x1="500" y1="196" x2="650" y2="178"/>
+  <text class="stereo" x="575" y="178" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="870" cy="265" rx="220" ry="32"/>
+  <text class="uc-detail" x="870" y="261" text-anchor="middle">Báo lỗi dữ liệu hoặc email đã tồn tại</text>
+  <text class="uc-detail" x="870" y="279" text-anchor="middle">(hiển thị thông báo lỗi tương ứng)</text>
+  <line class="line-dashed" x1="650" y1="260" x2="495" y2="212"/>
+  <text class="stereo" x="575" y="255" text-anchor="middle">«extend»</text>
+
+  <!-- Shared JWT oval -->
+  <ellipse class="oval" cx="870" cy="365" rx="220" ry="32"/>
+  <text class="uc-detail" x="870" y="361" text-anchor="middle">Cấp JWT &amp; tạo phiên đăng nhập</text>
+  <text class="uc-detail" x="870" y="379" text-anchor="middle">(lưu token vào sessionStorage)</text>
+  <line class="line-dashed" x1="470" y1="226" x2="680" y2="345"/>
+  <text class="stereo" x="560" y="302" text-anchor="middle">«include»</text>
+  <line class="line-dashed" x1="485" y1="464" x2="680" y2="385"/>
+  <text class="stereo" x="575" y="440" text-anchor="middle">«include»</text>
+
+  <!-- Google branch details -->
+  <ellipse class="oval" cx="870" cy="485" rx="220" ry="32"/>
+  <text class="uc-detail" x="870" y="481" text-anchor="middle">Xác thực Google ID Token</text>
+  <text class="uc-detail" x="870" y="499" text-anchor="middle">(kiểm tra email đã xác minh &amp; tạo tài khoản mới)</text>
+  <line class="line-dashed" x1="500" y1="485" x2="650" y2="485"/>
+  <text class="stereo" x="575" y="476" text-anchor="middle">«include»</text>
+
+  <!-- Right Actor to Google verification -->
+  <line class="line-solid" x1="1090" y1="485" x2="1288" y2="485"/>
+</svg>

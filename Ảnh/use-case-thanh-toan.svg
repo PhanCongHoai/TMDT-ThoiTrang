@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="740" viewBox="0 0 1460 740">
+  <defs>
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .boundary { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 7 5; }
+      .sys-title-bg { fill: #fff; }
+      .sys-title { font: 700 18px Arial, sans-serif; fill: #111; }
+      .oval { fill: #fff; stroke: #222; stroke-width: 1.5; }
+      .uc-main { font: 700 14px Arial, sans-serif; fill: #111; }
+      .uc-detail { font: 13px Arial, sans-serif; fill: #222; }
+      .actor-name { font: 700 14px Arial, sans-serif; fill: #111; }
+      .actor-role { font: 12px Arial, sans-serif; fill: #444; }
+      .line-solid { fill: none; stroke: #222; stroke-width: 1.5; }
+      .line-dashed { fill: none; stroke: #222; stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#open-arrow); }
+      .stereo { font: 12px Arial, sans-serif; fill: #222; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1460" height="740"/>
+
+  <!-- System Boundary -->
+  <rect class="boundary" x="190" y="28" width="1060" height="684"/>
+  <rect class="sys-title-bg" x="595" y="14" width="250" height="28"/>
+  <text class="sys-title" x="720" y="34" text-anchor="middle">AURALIÈ Haute Couture</text>
+
+  <!-- Left Actor 1: Khách hàng -->
+  <g>
+    <circle cx="95" cy="185" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="200" x2="95" y2="244" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="215" x2="120" y2="215" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="244" x2="74" y2="278" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="244" x2="116" y2="278" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="302" text-anchor="middle">Khách hàng</text>
+    <text class="actor-role" x="95" y="320" text-anchor="middle">CUSTOMER</text>
+  </g>
+
+  <!-- Left Actor 2: Quản trị viên -->
+  <g>
+    <circle cx="95" cy="525" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="540" x2="95" y2="584" stroke="#222" stroke-width="1.6"/>
+    <line x1="70" y1="555" x2="120" y2="555" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="584" x2="74" y2="618" stroke="#222" stroke-width="1.6"/>
+    <line x1="95" y1="584" x2="116" y2="618" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="95" y="642" text-anchor="middle">Quản trị viên</text>
+    <text class="actor-role" x="95" y="660" text-anchor="middle">ADMIN</text>
+  </g>
+
+  <!-- Right Actor: SePay / VietQR -->
+  <g>
+    <circle cx="1355" cy="240" r="15" fill="#fff" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="255" x2="1355" y2="299" stroke="#222" stroke-width="1.6"/>
+    <line x1="1330" y1="270" x2="1380" y2="270" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="299" x2="1334" y2="333" stroke="#222" stroke-width="1.6"/>
+    <line x1="1355" y1="299" x2="1376" y2="333" stroke="#222" stroke-width="1.6"/>
+    <text class="actor-name" x="1355" y="357" text-anchor="middle">SePay / VietQR</text>
+    <text class="actor-role" x="1355" y="375" text-anchor="middle">Ngân hàng / Webhook</text>
+  </g>
+
+  <!-- Customer Use Cases -->
+  <ellipse class="oval" cx="385" cy="175" rx="135" ry="34"/>
+  <text class="uc-main" x="385" y="171" text-anchor="middle">Thanh toán SePay VietQR</text>
+  <text class="uc-detail" x="385" y="189" text-anchor="middle">(chuyển khoản QR / tài khoản ảo VA)</text>
+
+  <ellipse class="oval" cx="385" cy="300" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="305" text-anchor="middle">Kiểm tra trạng thái thanh toán</text>
+
+  <ellipse class="oval" cx="385" cy="395" rx="135" ry="34"/>
+  <text class="uc-main" x="385" y="391" text-anchor="middle">Thanh toán khi nhận hàng (COD)</text>
+  <text class="uc-detail" x="385" y="409" text-anchor="middle">(thu tiền khi GHN giao hàng)</text>
+
+  <!-- Admin Use Cases -->
+  <ellipse class="oval" cx="385" cy="500" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="505" text-anchor="middle">Xem lịch sử giao dịch SePay</text>
+
+  <ellipse class="oval" cx="385" cy="585" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="590" text-anchor="middle">Thu hồi đơn quá hạn thanh toán</text>
+
+  <ellipse class="oval" cx="385" cy="665" rx="135" ry="32"/>
+  <text class="uc-main" x="385" y="670" text-anchor="middle">Xử lý yêu cầu hoàn tiền</text>
+
+  <!-- Left Actor connections -->
+  <line class="line-solid" x1="122" y1="215" x2="250" y2="175"/>
+  <line class="line-solid" x1="122" y1="230" x2="250" y2="300"/>
+  <line class="line-solid" x1="122" y1="245" x2="250" y2="395"/>
+
+  <line class="line-solid" x1="122" y1="545" x2="250" y2="500"/>
+  <line class="line-solid" x1="122" y1="560" x2="250" y2="585"/>
+  <line class="line-solid" x1="122" y1="575" x2="250" y2="665"/>
+
+  <!-- SePay details & webhook -->
+  <ellipse class="oval" cx="920" cy="85" rx="225" ry="32"/>
+  <text class="uc-detail" x="920" y="81" text-anchor="middle">Tạo mã QR VietQR &amp; cấu hình tài khoản ảo</text>
+  <text class="uc-detail" x="920" y="99" text-anchor="middle">(sinh nội dung chuyển khoản theo mã đơn)</text>
+  <line class="line-dashed" x1="490" y1="150" x2="705" y2="95"/>
+  <text class="stereo" x="595" y="112" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="920" cy="180" rx="225" ry="32"/>
+  <text class="uc-detail" x="920" y="176" text-anchor="middle">Nhận Webhook SePay &amp; xác nhận thanh toán</text>
+  <text class="uc-detail" x="920" y="194" text-anchor="middle">(xác thực chữ ký bảo mật &amp; lưu giao dịch)</text>
+  <line class="line-dashed" x1="520" y1="175" x2="695" y2="180"/>
+  <text class="stereo" x="605" y="168" text-anchor="middle">«include»</text>
+
+  <ellipse class="oval" cx="920" cy="275" rx="225" ry="32"/>
+  <text class="uc-detail" x="920" y="271" text-anchor="middle">Hết hạn thanh toán &amp; hoàn tồn kho tự động</text>
+  <text class="uc-detail" x="920" y="289" text-anchor="middle">(khi quá thời gian SEPAY_VA_DURATION_SECONDS)</text>
+  <line class="line-dashed" x1="695" y1="268" x2="495" y2="198"/>
+  <text class="stereo" x="600" y="250" text-anchor="middle">«extend»</text>
+
+  <!-- Right Actor connections -->
+  <line class="line-solid" x1="1145" y1="85" x2="1328" y2="260"/>
+  <line class="line-solid" x1="1145" y1="180" x2="1328" y2="270"/>
+</svg>

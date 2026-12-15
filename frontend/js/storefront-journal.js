@@ -18,13 +18,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('home-journal-grid');
     if (!container) return;
 
+    if (!container.dataset.journalInteractive) {
+      const openJournalCard = (event) => {
+        const card = event.target.closest('.journal-card');
+        if (!card || !container.contains(card) || event.target.closest('a')) return;
+        if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.type === 'keydown') event.preventDefault();
+        const href = card.dataset.href;
+        if (href) window.location.href = href;
+      };
+
+      container.addEventListener('click', openJournalCard);
+      container.addEventListener('keydown', openJournalCard);
+      container.dataset.journalInteractive = 'true';
+    }
+
     try {
       const res = await fetch('/api/v1/blogs?page=1&limit=3');
       const result = await res.json();
       if (result.status === 'success' && result.data) {
         const blogs = result.data.slice(0, 3);
         container.innerHTML = blogs.map(b => `
-          <article class="fashion-card">
+          <article class="fashion-card journal-card" data-href="${buildBlogHref(b)}" tabindex="0" role="link">
             <div class="card-img-wrap" style="height: 260px;">
               <img src="${escapeBlogHtml(b.cover_image || 'assets/card_1.jpg')}" alt="${escapeBlogHtml(b.title)}">
               <span class="card-tag">${escapeBlogHtml(b.category || 'JOURNAL')}</span>

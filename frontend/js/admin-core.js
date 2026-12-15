@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const tabs = {
     'ai-quality': { title: 'Chất Lượng Tư Vấn AI', desc: 'Theo dõi phản hồi và các intent có nguy cơ trả lời chưa đúng' },
     dashboard: { title: 'Tổng quan quản trị AURALIÈ', desc: 'Doanh thu, đơn hàng, tồn kho và đánh giá' },
-    revenue: { title: 'Doanh thu chi tiết', desc: 'Báo cáo theo kỳ và sản phẩm' },
+    revenue: { title: 'Doanh thu chi tiết', desc: 'Báo cáo theo thời gian, sản phẩm và khách hàng' },
     inventory: { title: 'Tồn kho và nhập kho', desc: 'Theo dõi tồn hiện tại và điều chỉnh theo biến thể' },
     'cash-flow': { title: 'Dòng tiền', desc: 'Tiền thu và tiền hoàn theo ngày giao dịch', parent: 'revenue' },
     refunds: { title: 'Hoàn tiền', desc: 'Bản ghi hoàn tiền và doanh thu sau hoàn', parent: 'revenue' },

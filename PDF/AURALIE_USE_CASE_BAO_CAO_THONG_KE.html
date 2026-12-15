@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Sơ đồ Use Case – Báo cáo và thống kê AURALIE</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    html, body { margin: 0; width: 297mm; height: 210mm; background: #fff; }
+    body { font-family: Arial, "Segoe UI", sans-serif; }
+    svg { display: block; width: 297mm; height: 210mm; }
+    .title { font-size: 25px; font-weight: 700; letter-spacing: .35px; fill: #111; }
+    .subtitle { font-size: 13px; font-style: italic; fill: #444; }
+    .boundary-title { font-size: 16px; font-weight: 700; fill: #111; }
+    .actor-label { font-size: 14px; font-weight: 700; fill: #111; text-anchor: middle; }
+    .actor-note { font-size: 11px; fill: #333; text-anchor: middle; }
+    .uc-text { font-size: 12.5px; font-weight: 700; fill: #111; text-anchor: middle; dominant-baseline: middle; }
+    .uc-small { font-size: 11.5px; font-weight: 700; fill: #111; text-anchor: middle; dominant-baseline: middle; }
+    .label { font-size: 10px; fill: #222; text-anchor: middle; }
+    .legend-title { font-size: 12px; font-weight: 700; fill: #111; }
+    .legend-text { font-size: 10px; fill: #222; }
+    .boundary { fill: #fff; stroke: #444; stroke-width: 1.8; stroke-dasharray: 7 5; }
+    .uc { fill: #fff; stroke: #111; stroke-width: 2; }
+    .assoc { fill: none; stroke: #111; stroke-width: 1.8; }
+    .rel { fill: none; stroke: #222; stroke-width: 1.5; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .rel-label-bg { fill: #fff; }
+    .rel-label { font-size: 10px; font-style: italic; fill: #111; text-anchor: middle; }
+    .external { fill: #fff; stroke: #111; stroke-width: 2; }
+    .external-text { font-size: 11.5px; font-weight: 700; fill: #111; text-anchor: middle; }
+  </style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1123 794" role="img" aria-label="Sơ đồ use case báo cáo và thống kê của hệ thống AURALIE">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 4 L 0 8 z" fill="#fff" stroke="#222" stroke-width="1"/>
+    </marker>
+  </defs>
+
+  <rect x="18" y="18" width="1087" height="758" fill="#fff" stroke="#111" stroke-width="1.5"/>
+  <text x="561.5" y="48" class="title" text-anchor="middle">SƠ ĐỒ USE CASE: BÁO CÁO &amp; THỐNG KÊ</text>
+  <text x="561.5" y="72" class="subtitle" text-anchor="middle">Hệ thống quản trị AURALIE HAUTE COUTURE</text>
+  <line x1="42" y1="88" x2="1081" y2="88" stroke="#111" stroke-width="1.6"/>
+
+  <!-- System boundary -->
+  <rect x="135" y="108" width="785" height="586" class="boundary"/>
+  <rect x="153" y="100" width="370" height="24" fill="#fff"/>
+  <text x="160" y="117" class="boundary-title">AURALIE – Phân hệ báo cáo &amp; thống kê</text>
+
+  <!-- Associations and relationships are placed underneath use cases. -->
+  <path d="M 78 396 L 375 350" class="assoc"/>
+  <path d="M 875 440 L 970 440" class="assoc"/>
+  <path d="M 655 610 L 970 610" class="assoc"/>
+
+  <!-- Include relationships from the main reporting use case. -->
+  <path d="M 470 334 C 414 280 365 220 300 170" class="rel"/>
+  <path d="M 560 316 C 635 265 705 220 770 170" class="rel"/>
+  <path d="M 445 360 C 405 345 365 330 300 300" class="rel"/>
+  <path d="M 575 360 C 640 340 700 316 770 300" class="rel"/>
+  <path d="M 445 393 C 395 420 350 440 300 440" class="rel"/>
+  <path d="M 575 393 C 640 420 700 440 770 440" class="rel"/>
+  <path d="M 465 420 C 410 500 350 540 300 580" class="rel"/>
+  <path d="M 530 424 C 540 490 550 530 565 580" class="rel"/>
+  <path d="M 585 414 C 675 475 745 540 800 580" class="rel"/>
+  <path d="M 585 345 C 660 320 730 300 800 290" class="rel"/>
+
+  <!-- Relationship labels -->
+  <rect x="360" y="257" width="80" height="18" class="rel-label-bg"/>
+  <text x="400" y="270" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="638" y="245" width="80" height="18" class="rel-label-bg"/>
+  <text x="678" y="258" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="361" y="328" width="80" height="18" class="rel-label-bg"/>
+  <text x="401" y="341" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="631" y="326" width="80" height="18" class="rel-label-bg"/>
+  <text x="671" y="339" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="355" y="401" width="80" height="18" class="rel-label-bg"/>
+  <text x="395" y="414" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="627" y="402" width="80" height="18" class="rel-label-bg"/>
+  <text x="667" y="415" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="365" y="508" width="80" height="18" class="rel-label-bg"/>
+  <text x="405" y="521" class="rel-label">&lt;&lt;include&gt;&gt;</text>
+  <rect x="529" y="494" width="76" height="18" class="rel-label-bg"/>
+  <text x="567" y="507" class="rel-label">&lt;&lt;extend&gt;&gt;</text>
+  <rect x="688" y="500" width="76" height="18" class="rel-label-bg"/>
+  <text x="726" y="513" class="rel-label">&lt;&lt;extend&gt;&gt;</text>
+  <rect x="675" y="300" width="76" height="18" class="rel-label-bg"/>
+  <text x="713" y="313" class="rel-label">&lt;&lt;extend&gt;&gt;</text>
+
+  <!-- Actor: admin routes require authentication and admin role. -->
+  <circle cx="60" cy="329" r="15" fill="#fff" stroke="#111" stroke-width="1.8"/>
+  <path d="M 60 344 L 60 389 M 38 363 L 82 363 M 60 389 L 43 420 M 60 389 L 77 420" class="assoc"/>
+  <text x="60" y="444" class="actor-label">Quản trị viên</text>
+  <text x="60" y="459" class="actor-note"><tspan x="60" dy="0">(đã xác thực)</tspan><tspan x="60" dy="14">quyền admin</tspan></text>
+
+  <!-- Main use case -->
+  <ellipse cx="505" cy="375" rx="122" ry="45" class="uc"/>
+  <text x="505" y="368" class="uc-text"><tspan x="505" dy="0">Báo cáo</tspan><tspan x="505" dy="18">&amp; thống kê</tspan></text>
+
+  <!-- Use cases -->
+  <ellipse cx="300" cy="170" rx="115" ry="35" class="uc"/>
+  <text x="300" y="164" class="uc-text"><tspan x="300" dy="0">Dashboard KPI</tspan><tspan x="300" dy="17">tổng quan</tspan></text>
+
+  <ellipse cx="770" cy="170" rx="117" ry="35" class="uc"/>
+  <text x="770" y="164" class="uc-text"><tspan x="770" dy="0">Bộ lọc &amp; phân nhóm</tspan><tspan x="770" dy="17">theo thời gian / sản phẩm</tspan></text>
+
+  <ellipse cx="300" cy="300" rx="118" ry="36" class="uc"/>
+  <text x="300" y="294" class="uc-text"><tspan x="300" dy="0">Báo cáo doanh thu</tspan><tspan x="300" dy="17">&amp; sản phẩm</tspan></text>
+
+  <ellipse cx="770" cy="300" rx="118" ry="36" class="uc"/>
+  <text x="770" y="294" class="uc-text"><tspan x="770" dy="0">Thống kê đơn hàng</tspan><tspan x="770" dy="17">&amp; trạng thái</tspan></text>
+
+  <ellipse cx="300" cy="440" rx="118" ry="36" class="uc"/>
+  <text x="300" y="434" class="uc-text"><tspan x="300" dy="0">Theo dõi tồn kho</tspan><tspan x="300" dy="17">&amp; biến động kho</tspan></text>
+
+  <ellipse cx="770" cy="440" rx="118" ry="36" class="uc"/>
+  <text x="770" y="434" class="uc-small"><tspan x="770" dy="0">Dòng tiền, hoàn tiền</tspan><tspan x="770" dy="16">&amp; đối soát giao dịch</tspan></text>
+
+  <ellipse cx="300" cy="580" rx="118" ry="36" class="uc"/>
+  <text x="300" y="574" class="uc-text"><tspan x="300" dy="0">Phân tích hành vi</tspan><tspan x="300" dy="17">khách hàng</tspan></text>
+
+  <ellipse cx="565" cy="580" rx="120" ry="36" class="uc"/>
+  <text x="565" y="574" class="uc-text"><tspan x="565" dy="0">Dự báo nhu cầu AI</tspan><tspan x="565" dy="17">&amp; cảnh báo thiếu hàng</tspan></text>
+
+  <ellipse cx="800" cy="580" rx="105" ry="36" class="uc"/>
+  <text x="800" y="574" class="uc-text"><tspan x="800" dy="0">Xuất báo cáo</tspan><tspan x="800" dy="17">CSV</tspan></text>
+
+  <!-- External actors / systems -->
+  <rect x="970" y="400" width="115" height="80" class="external"/>
+  <text x="1027.5" y="422" class="external-text"><tspan x="1027.5" dy="0">&lt;&lt;hệ thống&gt;&gt;</tspan><tspan x="1027.5" dy="17">SePay</tspan><tspan x="1027.5" dy="17">(giao dịch)</tspan></text>
+
+  <rect x="970" y="570" width="115" height="80" class="external"/>
+  <text x="1027.5" y="592" class="external-text"><tspan x="1027.5" dy="0">&lt;&lt;dịch vụ&gt;&gt;</tspan><tspan x="1027.5" dy="17">AI Forecast</tspan><tspan x="1027.5" dy="17">Service</tspan></text>
+
+  <!-- Legend -->
+  <line x1="42" y1="716" x2="1081" y2="716" stroke="#111" stroke-width="1.5"/>
+  <rect x="42" y="727" width="1039" height="37" fill="#fff" stroke="#444" stroke-width="1.2"/>
+  <text x="58" y="750" class="legend-title">KÝ HIỆU UML 2.x:</text>
+  <line x1="182" y1="746" x2="240" y2="746" class="assoc"/>
+  <text x="248" y="750" class="legend-text">Liên kết tác nhân</text>
+  <line x1="352" y1="746" x2="410" y2="746" class="rel"/>
+  <text x="420" y="750" class="legend-text">&lt;&lt;include&gt;&gt; / &lt;&lt;extend&gt;&gt;</text>
+  <ellipse cx="600" cy="746" rx="25" ry="10" class="uc"/>
+  <text x="635" y="750" class="legend-text">Ca sử dụng</text>
+  <circle cx="772" cy="738" r="6" fill="#fff" stroke="#111" stroke-width="1.3"/>
+  <line x1="772" y1="744" x2="772" y2="756" stroke="#111" stroke-width="1.3"/>
+  <text x="785" y="750" class="legend-text">Tác nhân</text>
+  <rect x="850" y="735" width="20" height="20" class="external"/>
+  <text x="880" y="750" class="legend-text">Hệ thống bên ngoài</text>
+</svg>
+</body>
+</html>

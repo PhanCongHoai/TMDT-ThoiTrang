@@ -802,6 +802,29 @@ class AdminReportsRepository {
       limit: pg.limit
     });
 
+    const customerRefundRes = await query(`
+      SELECT
+        o.user_id,
+        COALESCE(u.full_name, N'Khách vãng lai') AS customer_name,
+        u.email AS customer_email,
+        COALESCE(u.phone, o.phone_number) AS customer_phone,
+        ROUND(COALESCE(SUM(rr.amount), 0), 0) AS refunded_amount
+      FROM dbo.refund_records rr
+      JOIN orders o ON o.id = rr.order_id AND o.status = 'COMPLETED'
+      LEFT JOIN users u ON u.id = o.user_id
+      LEFT JOIN order_items oi ON oi.id = rr.order_item_id
+      LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+      WHERE rr.status = 'CONFIRMED'
+        AND (@from IS NULL OR COALESCE(rr.refunded_at, rr.requested_at) >= CONVERT(date, @from))
+        AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
+        AND (@productId IS NULL OR pv.product_id = @productId)
+      GROUP BY o.user_id, u.full_name, u.email, COALESCE(u.phone, o.phone_number)
+    `, {
+      from: filters.from,
+      to: filters.to,
+      productId: filters.productId
+    });
+
     const grossRevenue = revData.timeline.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
     const summaryRow = refundRes.recordsets[0][0] || {};
     const confirmedRefundTotal = Number(summaryRow.confirmed_refunds || 0);
@@ -865,6 +888,49 @@ class AdminReportsRepository {
       }
     }
 
+    const customerKey = row => [
+      row.user_id ?? 'guest',
+      row.customer_email || '',
+      row.customer_phone || ''
+    ].join('|');
+    const customerRefundMap = new Map(
+      customerRefundRes.recordset.map(row => [customerKey(row), Number(row.refunded_amount || 0)])
+    );
+    const customerMap = new Map((revData.customers || []).map(row => [customerKey(row), row]));
+    const byCustomer = (revData.customers || []).map(row => {
+      const booked = Number(row.revenue || 0);
+      const refunded = customerRefundMap.get(customerKey(row)) || 0;
+      return {
+        user_id: row.user_id,
+        customer_name: row.customer_name,
+        customer_email: row.customer_email,
+        customer_phone: row.customer_phone,
+        order_count: Number(row.order_count || 0),
+        units: Number(row.units || 0),
+        booked_revenue: booked,
+        refunded_amount: refunded,
+        net_revenue: booked - refunded
+      };
+    });
+    for (const refRow of customerRefundRes.recordset) {
+      const key = customerKey(refRow);
+      if (!customerMap.has(key)) {
+        const refunded = Number(refRow.refunded_amount || 0);
+        byCustomer.push({
+          user_id: refRow.user_id,
+          customer_name: refRow.customer_name,
+          customer_email: refRow.customer_email,
+          customer_phone: refRow.customer_phone,
+          order_count: 0,
+          units: 0,
+          booked_revenue: 0,
+          refunded_amount: refunded,
+          net_revenue: 0
+        });
+      }
+    }
+    byCustomer.sort((a, b) => Number(b.net_revenue || 0) - Number(a.net_revenue || 0));
+
     const totalRefundRecords = Number(summaryRow.total_records || 0);
     return {
       filters: { ...filters, status: cleanStatus },
@@ -882,6 +948,7 @@ class AdminReportsRepository {
       },
       byPeriod,
       byProduct,
+      byCustomer,
       records: refundRes.recordsets[5],
       pagination: buildPaginationMeta(totalRefundRecords, pg.page, pg.limit)
     };
@@ -1246,7 +1313,7 @@ class AdminReportsRepository {
     const metaRows = [
       ['BÁO CÁO DOANH THU AURALIÈ HAUTE COUTURE (SERVER EXPORT)'],
       ['Kỳ tổng hợp', refundReport.filters.period, 'Từ ngày', refundReport.filters.from || 'Tất cả', 'Đến ngày', refundReport.filters.to || 'Tất cả'],
-      ['Sản phẩm lọc', selectedProduct, 'Số dòng theo kỳ', refundReport.byPeriod.length, 'Số dòng sản phẩm', refundReport.byProduct.length],
+      ['Sản phẩm lọc', selectedProduct, 'Số dòng theo kỳ', refundReport.byPeriod.length, 'Số dòng sản phẩm', refundReport.byProduct.length, 'Số khách hàng', refundReport.byCustomer.length],
       ['Hoàn tiền đã xác nhận tất cả đơn', refundReport.summary.confirmedRefundTotal, 'Hoàn trên đơn hoàn tất', refundReport.summary.recognizedRefundTotal, 'Doanh thu sau hoàn ròng', refundReport.summary.netRevenueAfterRefund],
       ['Công thức tính', 'Giá trị đơn đã hoàn tất theo ngày hoàn tất, sau giảm giá, trừ khoản hoàn đã xác nhận trên các đơn này.'],
       [],
@@ -1258,7 +1325,19 @@ class AdminReportsRepository {
       ['Mã SP', 'Tên sản phẩm', 'Số lượng bán', 'Hoàn tiền tất cả đơn (VND)', 'Doanh thu sau hoàn đơn hoàn tất (VND)'],
       ...refundReport.byProduct.map(r => [r.product_id || '', r.product_name, r.units, r.refunded_amount, r.net_revenue]),
       [],
-      ['PHẦN 3: DOANH THU THEO DANH MỤC'],
+      ['PHẦN 3: DOANH THU THEO KHÁCH HÀNG'],
+      ['Mã khách hàng', 'Khách hàng', 'Email / Số điện thoại', 'Số đơn', 'Số lượng bán', 'Hoàn tiền tất cả đơn (VND)', 'Doanh thu sau hoàn đơn hoàn tất (VND)'],
+      ...refundReport.byCustomer.map(r => [
+        r.user_id || '',
+        r.customer_name || 'Khách vãng lai',
+        r.customer_email || r.customer_phone || '',
+        r.order_count,
+        r.units,
+        r.refunded_amount,
+        r.net_revenue
+      ]),
+      [],
+      ['PHẦN 4: DOANH THU THEO DANH MỤC'],
       ['Danh mục', 'Doanh thu đơn hoàn tất (VND)'],
       ...rawReport.categories.map(r => [r.category, Number(r.revenue || 0)])
     ];

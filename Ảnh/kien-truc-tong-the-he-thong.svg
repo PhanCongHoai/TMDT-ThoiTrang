@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1370" viewBox="0 0 1680 1370">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 Z" fill="#111"/>
+    </marker>
+    <style>
+      .page { fill: #fff; }
+      .layer { fill: #fff; stroke: #222; stroke-width: 1.8; stroke-dasharray: 8 5; }
+      .layer-name { font: 700 16px Arial, sans-serif; fill: #111; }
+      .layer-sub { font: 13px Arial, sans-serif; fill: #333; }
+      .box { fill: #fff; stroke: #222; stroke-width: 1.7; }
+      .box-soft { fill: #fafafa; stroke: #333; stroke-width: 1.5; }
+      .title { font: 700 25px Arial, sans-serif; fill: #111; }
+      .head { font: 700 15px Arial, sans-serif; fill: #111; }
+      .text { font: 13px Arial, sans-serif; fill: #222; }
+      .tiny { font: 11px Arial, sans-serif; fill: #333; }
+      .connector { fill: none; stroke: #111; stroke-width: 2.1; marker-end: url(#arrow); }
+      .relation { fill: none; stroke: #222; stroke-width: 1.7; }
+      .relation-label { font: 11px Arial, sans-serif; fill: #222; }
+      .note { font: italic 12px Arial, sans-serif; fill: #444; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1680" height="1370"/>
+  <text class="title" x="840" y="44" text-anchor="middle">KIẾN TRÚC TỔNG THỂ HỆ THỐNG AURALIÈ HAUTE COUTURE</text>
+
+  <!-- 1. Người dùng -->
+  <rect class="layer" x="28" y="78" width="1624" height="140"/>
+  <text class="layer-name" x="45" y="108">Người dùng</text>
+
+  <rect class="box" x="190" y="92" width="380" height="110"/>
+  <text class="head" x="380" y="116" text-anchor="middle">Khách vãng lai</text>
+  <text class="text" x="380" y="142" text-anchor="middle">Duyệt sản phẩm, danh mục, blog</text>
+  <text class="text" x="380" y="166" text-anchor="middle">Xem chính sách và sử dụng chatbot công khai</text>
+
+  <rect class="box" x="620" y="92" width="420" height="110"/>
+  <text class="head" x="830" y="116" text-anchor="middle">Khách hàng</text>
+  <text class="text" x="830" y="142" text-anchor="middle">Đăng nhập, giỏ hàng, checkout, SePay</text>
+  <text class="text" x="830" y="166" text-anchor="middle">Theo dõi đơn, wishlist, voucher, đánh giá</text>
+
+  <rect class="box" x="1090" y="92" width="420" height="110"/>
+  <text class="head" x="1300" y="116" text-anchor="middle">Quản trị viên</text>
+  <text class="text" x="1300" y="142" text-anchor="middle">Quản lý sản phẩm, danh mục, người dùng, đơn hàng</text>
+  <text class="text" x="1300" y="166" text-anchor="middle">Kho, voucher, thanh toán, analytics và AI</text>
+
+  <!-- 2. Giao diện -->
+  <rect class="layer" x="28" y="238" width="1624" height="190"/>
+  <text class="layer-name" x="45" y="270">Tầng giao diện</text>
+  <text class="layer-sub" x="45" y="291">Frontend web</text>
+
+  <rect class="box" x="190" y="260" width="1320" height="140"/>
+  <text class="head" x="850" y="285" text-anchor="middle">Frontend AURALIÈ — Vite (cổng 3000)</text>
+  <text class="text" x="850" y="310" text-anchor="middle">HTML5, CSS3, JavaScript — storefront và trang quản trị dùng chung một frontend</text>
+  <text class="text" x="850" y="335" text-anchor="middle">Storefront: index, collections, product, cart, checkout, profile, wishlist, blog, policy</text>
+  <text class="text" x="850" y="359" text-anchor="middle">Admin: admin.html — dashboard, sản phẩm, kho, đơn hàng, voucher, báo cáo, AI</text>
+  <text class="tiny" x="850" y="383" text-anchor="middle">JWT trong sessionStorage · giỏ hàng phía khách trong localStorage · /api và /uploads proxy về backend</text>
+
+  <!-- 3. Backend -->
+  <rect class="layer" x="28" y="448" width="1624" height="330"/>
+  <text class="layer-name" x="45" y="481">Tầng API và</text>
+  <text class="layer-name" x="45" y="501">nghiệp vụ</text>
+  <text class="layer-sub" x="45" y="523">Modular monolith</text>
+
+  <rect class="box" x="190" y="470" width="1320" height="282"/>
+  <text class="head" x="850" y="494" text-anchor="middle">Backend REST API — Node.js / Express</text>
+  <text class="head" x="850" y="514" text-anchor="middle">cổng 5000 · Modular monolith</text>
+  <text class="tiny" x="850" y="530" text-anchor="middle">/api/health · /api/v1/* · /api/tracking/*</text>
+
+  <rect class="box-soft" x="215" y="538" width="392" height="108"/>
+  <text class="head" x="411" y="562" text-anchor="middle">Commerce &amp; kho</text>
+  <text class="text" x="411" y="587" text-anchor="middle">products · categories · inventory</text>
+  <text class="text" x="411" y="610" text-anchor="middle">orders · shipping · recommendations</text>
+  <text class="text" x="411" y="633" text-anchor="middle">coupons · vouchers · reviews</text>
+
+  <rect class="box-soft" x="640" y="538" width="392" height="108"/>
+  <text class="head" x="836" y="562" text-anchor="middle">Tài khoản &amp; nội dung</text>
+  <text class="text" x="836" y="587" text-anchor="middle">auth · users · Google OAuth</text>
+  <text class="text" x="836" y="610" text-anchor="middle">wishlist · blogs · inquiries</text>
+  <text class="text" x="836" y="633" text-anchor="middle">JWT, role ADMIN/CUSTOMER</text>
+
+  <rect class="box-soft" x="1065" y="538" width="420" height="108"/>
+  <text class="head" x="1275" y="562" text-anchor="middle">AI, tracking &amp; quản trị</text>
+  <text class="text" x="1275" y="587" text-anchor="middle">ai/chat · visual search · analytics</text>
+  <text class="text" x="1275" y="610" text-anchor="middle">admin reports · behavior tracking</text>
+  <text class="text" x="1275" y="633" text-anchor="middle">email · uploads · cache · scheduled jobs</text>
+
+  <rect class="box-soft" x="215" y="660" width="1270" height="72"/>
+  <text class="head" x="850" y="682" text-anchor="middle">Cross-cutting</text>
+  <text class="text" x="850" y="705" text-anchor="middle">Helmet · CORS allow-list · rate limit · JSON parsing · validation · error handler</text>
+  <text class="text" x="850" y="725" text-anchor="middle">connection pool mssql · JWT middleware</text>
+
+  <!-- 4. AI and background processing -->
+  <rect class="layer" x="28" y="798" width="1624" height="230"/>
+  <text class="layer-name" x="45" y="831">Tầng AI và</text>
+  <text class="layer-name" x="45" y="851">tác vụ nền</text>
+  <text class="layer-sub" x="45" y="874">Chạy cùng hệ thống</text>
+  <text class="layer-sub" x="45" y="891">hoặc process riêng</text>
+
+  <rect class="box" x="190" y="820" width="590" height="176"/>
+  <text class="head" x="485" y="846" text-anchor="middle">AI trong Backend Node.js</text>
+  <text class="text" x="485" y="872" text-anchor="middle">Chatbot tư vấn, tra cứu DB theo allow-list, kiểm tra bằng chứng</text>
+  <text class="text" x="485" y="896" text-anchor="middle">Visual search và gợi ý sản phẩm</text>
+  <text class="text" x="485" y="920" text-anchor="middle">Lưu phiên chat, message, feedback và metadata audit vào SQL Server</text>
+  <text class="tiny" x="485" y="950" text-anchor="middle">Gemini API chỉ được gọi khi có GEMINI_API_KEY; không tạo đơn/thanh toán</text>
+
+  <rect class="box" x="820" y="820" width="690" height="176"/>
+  <text class="head" x="1165" y="844" text-anchor="middle">AI Demand Forecasting Service</text>
+  <text class="head" x="1165" y="864" text-anchor="middle">FastAPI / Uvicorn · cổng 8000</text>
+  <text class="text" x="1165" y="892" text-anchor="middle">Python, pandas, scikit-learn, LightGBM/XGBoost, pyodbc</text>
+  <text class="text" x="1165" y="916" text-anchor="middle">Train · predict · evaluate · forecast · model status/metrics</text>
+  <text class="text" x="1165" y="940" text-anchor="middle">Backend AnalyticsService gọi nội bộ bằng X-Internal-API-Key</text>
+  <text class="tiny" x="1165" y="968" text-anchor="middle">Model artifacts lưu trong ai-service/artifacts · dùng chung SQL Server với backend</text>
+
+  <!-- 5. Data -->
+  <rect class="layer" x="28" y="1048" width="1624" height="194"/>
+  <text class="layer-name" x="45" y="1081">Tầng dữ liệu</text>
+
+  <rect class="box" x="190" y="1070" width="770" height="145"/>
+  <text class="head" x="575" y="1094" text-anchor="middle">Microsoft SQL Server — AURALIE_FashionDB</text>
+  <text class="head" x="575" y="1114" text-anchor="middle">cổng 1433</text>
+  <text class="text" x="575" y="1138" text-anchor="middle">Backend và AI service cùng truy cập qua mssql / pyodbc</text>
+  <text class="text" x="575" y="1162" text-anchor="middle">users, products, orders, payments, inventory, vouchers, reviews</text>
+  <text class="text" x="575" y="1185" text-anchor="middle">chat, embeddings, tracking, analytics và ML</text>
+
+  <rect class="box" x="1010" y="1070" width="500" height="145"/>
+  <text class="head" x="1260" y="1096" text-anchor="middle">Bộ nhớ và tệp cục bộ</text>
+  <text class="text" x="1260" y="1122" text-anchor="middle">MemoryCache TTL trong process Node.js</text>
+  <text class="text" x="1260" y="1147" text-anchor="middle">Cache catalog, category, filter, admin stats</text>
+  <text class="text" x="1260" y="1171" text-anchor="middle">backend/uploads · ai-service/artifacts</text>
+
+  <!-- 6. External integrations -->
+  <rect class="layer" x="28" y="1262" width="1624" height="84"/>
+  <text class="layer-name" x="45" y="1296">Tích hợp</text>
+  <text class="layer-name" x="45" y="1316">bên ngoài</text>
+  <rect class="box" x="190" y="1277" width="270" height="51"/>
+  <text class="head" x="325" y="1300" text-anchor="middle">Google Identity Services</text>
+  <text class="tiny" x="325" y="1318" text-anchor="middle">OAuth / Google token</text>
+  <rect class="box" x="490" y="1277" width="230" height="51"/>
+  <text class="head" x="605" y="1300" text-anchor="middle">Gemini API</text>
+  <text class="tiny" x="605" y="1318" text-anchor="middle">AI hội thoại / embedding</text>
+  <rect class="box" x="750" y="1277" width="230" height="51"/>
+  <text class="head" x="865" y="1300" text-anchor="middle">SePay / VietQR</text>
+  <text class="tiny" x="865" y="1318" text-anchor="middle">QR, transaction, webhook</text>
+  <rect class="box" x="1010" y="1277" width="230" height="51"/>
+  <text class="head" x="1125" y="1300" text-anchor="middle">GHN</text>
+  <text class="tiny" x="1125" y="1318" text-anchor="middle">Báo giá / giao hàng</text>
+  <rect class="box" x="1270" y="1277" width="240" height="51"/>
+  <text class="head" x="1390" y="1300" text-anchor="middle">SMTP / Nodemailer</text>
+  <text class="tiny" x="1390" y="1318" text-anchor="middle">Email hệ thống</text>
+
+  <!-- Internal connections -->
+  <path class="connector" d="M380 202 L380 260"/>
+  <path class="connector" d="M830 202 L830 260"/>
+  <path class="connector" d="M1300 202 L1300 260"/>
+  <path class="connector" d="M850 400 L850 470"/>
+  <text class="relation-label" x="875" y="438">HTTP / fetch / JSON</text>
+
+  <path class="connector" d="M485 752 L485 820"/>
+  <path class="connector" d="M1165 752 L1165 820"/>
+  <text class="relation-label" x="1180" y="792" text-anchor="start">AnalyticsService → AI service</text>
+
+  <path class="connector" d="M575 996 L575 1070"/>
+  <path class="connector" d="M1165 996 L1165 1070"/>
+  <text class="relation-label" x="600" y="1039">SQL / pyodbc</text>
+  <text class="relation-label" x="1190" y="1039">cache / artifacts</text>
+
+  <!-- Kết nối từ Backend sang Tích hợp bên ngoài -->
+  <path class="connector" d="M1510 610 L1560 610 L1560 1302 L1510 1302"/>
+  <text class="relation-label" x="1570" y="954" text-anchor="start">HTTPS /</text>
+  <text class="relation-label" x="1570" y="968" text-anchor="start">Webhook</text>
+</svg>

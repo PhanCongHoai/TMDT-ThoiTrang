@@ -262,7 +262,7 @@
             <p id="recommendation-desc" style="font-size: 0.9rem; color: var(--text-muted); margin: 0;">Tuyển chọn 4 trang phục may đo cao cấp đồng điệu nhất với phong cách của bạn.</p>
           </div>
           <button type="button" id="btn-refresh-recommendations" class="btn-primary-luxury" aria-label="Làm mới gợi ý sản phẩm" title="Làm mới gợi ý sản phẩm" style="padding: 0.6rem 1.4rem; font-size: 0.8rem;">
-            <i class="fa-solid fa-arrows-rotate"></i> Làm Mới Gợi Ý
+            <span class="recommendation-refresh-icon" aria-hidden="true"><i class="fa-solid fa-arrows-rotate"></i></span> Làm Mới Gợi Ý
           </button>
         </div>
 
@@ -658,7 +658,7 @@
 
       <!-- SECTION AURALIÈ JOURNAL / EDITORIAL MAGAZINE -->
       <section class="page-section" style="background: #eae6df; border-top: 1px solid var(--border-light); margin-top: 4rem;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div class="journal-section-header" style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1rem;">
           <div>
             <span style="color: var(--accent-gold); font-size: 0.8rem; font-weight: 700; letter-spacing: 2px;">AURALIÈ EDITORIAL JOURNAL</span>
             <h2 class="section-title" style="margin-top: 0.4rem; margin-bottom: 0;">Tạp Chí Thời Trang & Phong Cách Sống</h2>
@@ -668,7 +668,7 @@
 
         <div class="product-grid-3col journal-grid-3col" id="home-journal-grid">
           <!-- Article Card 1 -->
-          <article class="fashion-card">
+          <article class="fashion-card journal-card" data-href="blog-detail.html" tabindex="0" role="link">
             <div class="card-img-wrap" style="height: 260px;">
               <img src="assets/products/vest_1_double_breasted.jpg" alt="Bí quyết chọn Suit Tailored">
               <span class="card-tag">CRAFTSMANSHIP</span>
@@ -684,7 +684,7 @@
           </article>
 
           <!-- Article Card 2 -->
-          <article class="fashion-card">
+          <article class="fashion-card journal-card" data-href="blog-detail.html" tabindex="0" role="link">
             <div class="card-img-wrap" style="height: 260px;">
               <img src="assets/products/dress_1_silk_minimalist.jpg" alt="Xu hướng đầm dạ hội lụa">
               <span class="card-tag">STYLE GUIDE</span>
@@ -700,7 +700,7 @@
           </article>
 
           <!-- Article Card 3 -->
-          <article class="fashion-card">
+          <article class="fashion-card journal-card" data-href="blog-detail.html" tabindex="0" role="link">
             <div class="card-img-wrap" style="height: 260px;">
               <img src="assets/products/bag_1_heritage_tan_handbag.jpg" alt="Nghệ thuật bảo quản đồ da">
               <span class="card-tag">VIP LIFESTYLE</span>
@@ -715,6 +715,7 @@
             </div>
           </article>
         </div>
+        <p class="journal-scroll-hint">Vuốt ngang để xem thêm</p>
       </section>
 
     </main>

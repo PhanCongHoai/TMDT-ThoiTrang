@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1350" viewBox="0 0 1600 1350" role="img" aria-labelledby="title desc">
+<title id="title">SƠ ĐỒ USE CASE: PHÂN TÍCH HÀNH VI &amp; AI</title><desc id="desc">Sơ đồ use case SƠ ĐỒ USE CASE: PHÂN TÍCH HÀNH VI &amp; AI của hệ thống AURALIE.</desc>
+<defs>
+    <marker id="open-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M1,1 L10,6 L1,11" fill="none" stroke="#1b1b1b" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<style>
+    .page { fill: #fffdf8; stroke: #1b1b1b; stroke-width: 2; }
+    .boundary { fill: #fffefa; stroke: #1b1b1b; stroke-width: 2.5; }
+    .boundary-title { font: 700 23px Georgia, serif; fill: #1b1b1b; }
+    .title { font: 700 30px Georgia, serif; fill: #1b1b1b; }
+    .subtitle { font: italic 18px Georgia, serif; fill: #6b7280; }
+    .use-case { fill: #fff; stroke: #1b1b1b; stroke-width: 2.4; }
+    .node-label { font: 600 18px Georgia, serif; fill: #1b1b1b; }
+    .actor-stroke { fill: none; stroke: #1b1b1b; stroke-width: 2.5; }
+    .actor-label { font: 700 18px Georgia, serif; fill: #1b1b1b; }
+    .association { stroke: #1b1b1b; stroke-width: 2; }
+    .dependency { stroke: #1b1b1b; stroke-width: 2; stroke-dasharray: 9 7; fill: none; }
+    .relation-label { font: 15px Arial, sans-serif; fill: #6b7280; }
+    .external { fill: #f5f0e6; stroke: #9a6b1f; stroke-width: 2.2; }
+    .external-label { font: 700 17px Arial, sans-serif; fill: #1b1b1b; }
+    .legend { font: 15px Arial, sans-serif; fill: #1b1b1b; }
+  </style>
+<rect x="30" y="30" width="1540" height="1290" class="page"/>
+<text x="800" y="75" class="title" text-anchor="middle">SƠ ĐỒ USE CASE: PHÂN TÍCH HÀNH VI &amp; AI</text>
+<text x="800" y="108" class="subtitle" text-anchor="middle">Đặc tả sơ đồ ca sử dụng (UML 2.x)</text>
+<line x1="75" y1="130" x2="1525" y2="130" stroke="#1b1b1b" stroke-width="2"/>
+<rect x="360" y="145" width="1130" height="1050" class="boundary"/>
+<text x="382" y="180" class="boundary-title">Hệ thống AURALIE – Phân tích và AI</text>
+<line x1="380" y1="197" x2="990" y2="197" stroke="#9a6b1f" stroke-width="2"/>
+<circle cx="165" cy="566" r="25" class="actor-stroke"/><line x1="165" y1="591" x2="165" y2="668" class="actor-stroke"/><line x1="123" y1="616" x2="207" y2="616" class="actor-stroke"/><line x1="165" y1="668" x2="130" y2="723" class="actor-stroke"/><line x1="165" y1="668" x2="200" y2="723" class="actor-stroke"/><text x="165" y="765" class="actor-label" text-anchor="middle">Quản trị viên</text>
+<rect x="1240" y="875" width="260" height="105" rx="8" class="external"/><text x="1370" y="927.5" class="external-label" text-anchor="middle">AI Service</text>
+<line x1="205" y1="620" x2="430" y2="248" class="association"/>
+<line x1="205" y1="620" x2="760" y2="248" class="association"/>
+<line x1="205" y1="620" x2="1090" y2="248" class="association"/>
+<line x1="205" y1="620" x2="430" y2="418" class="association"/>
+<line x1="205" y1="620" x2="760" y2="418" class="association"/>
+<line x1="205" y1="620" x2="430" y2="588" class="association"/>
+<line x1="205" y1="620" x2="760" y2="588" class="association"/>
+<line x1="205" y1="620" x2="1090" y2="588" class="association"/>
+<line x1="205" y1="620" x2="430" y2="758" class="association"/>
+<line x1="205" y1="620" x2="760" y2="758" class="association"/>
+<ellipse cx="567.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="241" class="node-label" text-anchor="middle">Xem dashboard</text><text x="567.5" y="265" class="node-label" text-anchor="middle">tổng quan</text>
+<ellipse cx="897.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="241" class="node-label" text-anchor="middle">Phân tích hành vi</text><text x="897.5" y="265" class="node-label" text-anchor="middle">và phễu chuyển đổi</text>
+<ellipse cx="1227.5" cy="248" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="241" class="node-label" text-anchor="middle">Theo dõi dữ liệu</text><text x="1227.5" y="265" class="node-label" text-anchor="middle">thời gian thực</text>
+<ellipse cx="567.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="411" class="node-label" text-anchor="middle">Xem hành trình</text><text x="567.5" y="435" class="node-label" text-anchor="middle">khách hàng</text>
+<ellipse cx="897.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="411" class="node-label" text-anchor="middle">Xem dự báo nhu cầu</text><text x="897.5" y="435" class="node-label" text-anchor="middle">sản phẩm</text>
+<ellipse cx="1227.5" cy="418" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="411" class="node-label" text-anchor="middle">Phát hiện rủi ro</text><text x="1227.5" y="435" class="node-label" text-anchor="middle">sắp hết hàng</text>
+<ellipse cx="567.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="581" class="node-label" text-anchor="middle">Đánh giá chất lượng</text><text x="567.5" y="605" class="node-label" text-anchor="middle">tư vấn AI</text>
+<ellipse cx="897.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="581" class="node-label" text-anchor="middle">Huấn luyện</text><text x="897.5" y="605" class="node-label" text-anchor="middle">mô hình</text>
+<ellipse cx="1227.5" cy="588" rx="137.5" ry="43" class="use-case"/><text x="1227.5" y="581" class="node-label" text-anchor="middle">Đánh giá</text><text x="1227.5" y="605" class="node-label" text-anchor="middle">mô hình</text>
+<ellipse cx="567.5" cy="758" rx="137.5" ry="43" class="use-case"/><text x="567.5" y="751" class="node-label" text-anchor="middle">Rollback</text><text x="567.5" y="775" class="node-label" text-anchor="middle">mô hình</text>
+<ellipse cx="897.5" cy="758" rx="137.5" ry="43" class="use-case"/><text x="897.5" y="751" class="node-label" text-anchor="middle">Tra cứu</text><text x="897.5" y="775" class="node-label" text-anchor="middle">audit AI</text>
+<line x1="1227.5" y1="418" x2="897.5" y2="418" class="dependency" marker-end="url(#open-arrow)"/><text x="950" y="340" class="relation-label" text-anchor="middle">&lt;&lt;bao gồm&gt;&gt;</text>
+<line x1="1240" y1="927.5" x2="1035" y2="418" class="association"/>
+<line x1="75" y1="1235" x2="1525" y2="1235" stroke="#1b1b1b" stroke-width="2"/>
+<line x1="105" y1="1270" x2="190" y2="1270" class="association"/><text x="210" y="1275" class="legend">Tương tác</text>
+<line x1="350" y1="1270" x2="435" y2="1270" class="dependency"/><text x="455" y="1275" class="legend">&lt;&lt;bao gồm&gt;&gt; / &lt;&lt;mở rộng&gt;&gt;</text>
+<ellipse cx="790" cy="1270" rx="45" ry="18" class="use-case"/><text x="855" y="1275" class="legend">Ca sử dụng</text>
+<circle cx="1085" cy="1252" r="15" class="actor-stroke"/><line x1="1085" y1="1267" x2="1085" y2="1292" class="actor-stroke"/><text x="1115" y="1275" class="legend">Tác nhân</text>
+</svg>

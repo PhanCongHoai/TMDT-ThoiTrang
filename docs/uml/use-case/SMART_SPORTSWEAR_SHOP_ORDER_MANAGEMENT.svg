@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 1123 794" role="img" aria-labelledby="title desc">
+  <title id="title">Sơ đồ Use Case quản lý đơn hàng - Smart Sportswear Shop</title>
+  <desc id="desc">Sơ đồ UML 2.x quản lý đơn hàng với các tác nhân Quản trị viên, Nhân viên đơn hàng và Nhân viên kho.</desc>
+  <defs>
+    <marker id="open-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 4 L 0 8" fill="#fff" stroke="#000" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .page { fill: #fff; stroke: #000; stroke-width: 1.5; }
+      .boundary { fill: #fff; stroke: #000; stroke-width: 1.7; }
+      .group { fill: none; stroke: #000; stroke-width: 1.3; stroke-dasharray: 6 4; }
+      .title { font-family: 'Times New Roman', serif; font-size: 24px; font-weight: 700; fill: #000; }
+      .subtitle { font-family: 'Times New Roman', serif; font-size: 13px; font-style: italic; fill: #000; }
+      .boundary-title { font-family: 'Times New Roman', serif; font-size: 16px; font-weight: 700; fill: #000; }
+      .uc { fill: #fff; stroke: #000; stroke-width: 1.7; }
+      .uc-text { font-family: 'Times New Roman', serif; font-size: 12px; font-weight: 700; fill: #000; text-anchor: middle; dominant-baseline: middle; }
+      .uc-small { font-family: 'Times New Roman', serif; font-size: 10.8px; font-weight: 700; fill: #000; text-anchor: middle; dominant-baseline: middle; }
+      .association { fill: none; stroke: #000; stroke-width: 1.6; }
+      .dependency { fill: none; stroke: #000; stroke-width: 1.3; stroke-dasharray: 6 4; marker-end: url(#open-arrow); }
+      .relation-label { font-family: 'Times New Roman', serif; font-size: 10.5px; font-style: italic; fill: #000; text-anchor: middle; }
+      .actor-stroke { fill: none; stroke: #000; stroke-width: 1.6; }
+      .actor-label { font-family: 'Times New Roman', serif; font-size: 12px; font-weight: 700; fill: #000; text-anchor: middle; }
+      .actor-code { font-family: 'Times New Roman', serif; font-size: 10.5px; fill: #000; text-anchor: middle; }
+      .legend { font-family: 'Times New Roman', serif; font-size: 10.5px; fill: #000; }
+      .legend-title { font-family: 'Times New Roman', serif; font-size: 11.5px; font-weight: 700; fill: #000; }
+      .label-bg { fill: #fff; }
+    </style>
+  </defs>
+
+  <rect x="18" y="18" width="1087" height="758" class="page"/>
+  <text x="561.5" y="48" class="title" text-anchor="middle">SƠ ĐỒ USE CASE: QUẢN LÝ ĐƠN HÀNG</text>
+  <text x="561.5" y="70" class="subtitle" text-anchor="middle">Smart Sportswear Shop — UML 2.x</text>
+  <line x1="40" y1="86" x2="1083" y2="86" stroke="#000" stroke-width="1.4"/>
+
+  <!-- System boundary -->
+  <rect x="135" y="105" width="850" height="600" class="boundary"/>
+  <rect x="150" y="96" width="240" height="25" fill="#fff"/>
+  <text x="158" y="114" class="boundary-title">Smart Sportswear Shop</text>
+
+  <!-- Grouping frames: presentation only, not UML relations. -->
+  <rect x="150" y="135" width="820" height="365" class="group"/>
+  <rect x="150" y="505" width="820" height="190" class="group"/>
+
+  <!-- Actor: Quản trị viên -->
+  <circle cx="60" cy="171" r="12" class="actor-stroke"/>
+  <path d="M60 183 L60 220 M42 198 L78 198 M60 220 L46 248 M60 220 L74 248" class="actor-stroke"/>
+  <text x="60" y="267" class="actor-label">Quản trị viên</text>
+  <text x="60" y="281" class="actor-code">ADMIN</text>
+  <path d="M78 198 L170 292" class="association"/>
+
+  <!-- Actor: Nhân viên đơn hàng -->
+  <circle cx="60" cy="322" r="12" class="actor-stroke"/>
+  <path d="M60 334 L60 371 M42 349 L78 349 M60 371 L46 399 M60 371 L74 399" class="actor-stroke"/>
+  <text x="60" y="418" class="actor-label">Nhân viên đơn hàng</text>
+  <text x="60" y="432" class="actor-code">SALES_STAFF</text>
+  <path d="M78 349 L170 330" class="association"/>
+
+  <!-- Actor: Nhân viên kho -->
+  <circle cx="60" cy="560" r="12" class="actor-stroke"/>
+  <path d="M60 572 L60 609 M42 587 L78 587 M60 609 L46 637 M60 609 L74 637" class="actor-stroke"/>
+  <text x="60" y="657" class="actor-label">Nhân viên kho</text>
+  <text x="60" y="671" class="actor-code">WAREHOUSE_STAFF</text>
+  <path d="M78 587 L170 605" class="association"/>
+
+  <!-- High-level use cases from the original diagram -->
+  <ellipse cx="270" cy="310" rx="105" ry="36" class="uc"/>
+  <text x="270" y="303" class="uc-text"><tspan x="270" dy="0">Tra cứu và</tspan><tspan x="270" dy="17">xử lý đơn hàng</tspan></text>
+
+  <ellipse cx="270" cy="605" rx="112" ry="36" class="uc"/>
+  <text x="270" y="598" class="uc-text"><tspan x="270" dy="0">Thực hiện công việc</tspan><tspan x="270" dy="17">của kho theo đơn</tspan></text>
+
+  <!-- Order inquiry and processing use cases -->
+  <ellipse cx="480" cy="190" rx="105" ry="28" class="uc"/>
+  <text x="480" y="190" class="uc-text">Xem danh sách đơn hàng</text>
+  <ellipse cx="790" cy="190" rx="155" ry="28" class="uc"/>
+  <text x="790" y="183" class="uc-small"><tspan x="790" dy="0">Tìm theo mã đơn và lọc</tspan><tspan x="790" dy="15">theo trạng thái</tspan></text>
+  <path d="M635 190 L585 190" class="dependency"/>
+  <rect x="568" y="144" width="84" height="18" class="label-bg"/>
+  <text x="610" y="157" class="relation-label">&lt;&lt;extend&gt;&gt;</text>
+
+  <ellipse cx="480" cy="255" rx="105" ry="28" class="uc"/>
+  <text x="480" y="255" class="uc-text">Xem chi tiết đơn hàng</text>
+  <ellipse cx="790" cy="255" rx="155" ry="28" class="uc"/>
+  <text x="790" y="247" class="uc-small"><tspan x="790" dy="0">Xem mặt hàng, người nhận</tspan><tspan x="790" dy="15">và trạng thái thanh toán</tspan></text>
+  <path d="M585 255 L635 255" class="dependency"/>
+  <rect x="568" y="209" width="84" height="18" class="label-bg"/>
+  <text x="610" y="222" class="relation-label">&lt;&lt;include&gt;&gt;</text>
+
+  <ellipse cx="480" cy="320" rx="105" ry="28" class="uc"/>
+  <text x="480" y="320" class="uc-text">Cập nhật trạng thái đơn</text>
+  <ellipse cx="790" cy="320" rx="155" ry="28" class="uc"/>
+  <text x="790" y="312" class="uc-small"><tspan x="790" dy="0">Cập nhật theo quyền</tspan><tspan x="790" dy="15">và trạng thái hiện tại</tspan></text>
+  <path d="M585 320 L635 320" class="dependency"/>
+  <rect x="568" y="274" width="84" height="18" class="label-bg"/>
+  <text x="610" y="287" class="relation-label">&lt;&lt;include&gt;&gt;</text>
+
+  <ellipse cx="480" cy="385" rx="105" ry="28" class="uc"/>
+  <text x="480" y="385" class="uc-text">Hủy đơn khi đủ điều kiện</text>
+  <ellipse cx="790" cy="385" rx="155" ry="28" class="uc"/>
+  <text x="790" y="374" class="uc-small"><tspan x="790" dy="0">Kiểm tra trạng thái đơn;</tspan><tspan x="790" dy="15">nhân viên chỉ hủy trước khi</tspan><tspan x="790" dy="15">bàn giao</tspan></text>
+  <path d="M585 385 L635 385" class="dependency"/>
+  <rect x="568" y="339" width="84" height="18" class="label-bg"/>
+  <text x="610" y="352" class="relation-label">&lt;&lt;include&gt;&gt;</text>
+
+  <ellipse cx="480" cy="450" rx="105" ry="28" class="uc"/>
+  <text x="480" y="450" class="uc-text">Xử lý hoàn tiền (Admin)</text>
+  <ellipse cx="790" cy="450" rx="155" ry="28" class="uc"/>
+  <text x="790" y="439" class="uc-small"><tspan x="790" dy="0">Xác nhận hoàn tiền thủ công</tspan><tspan x="790" dy="15">bằng mã giao dịch hoặc biên nhận</tspan></text>
+  <path d="M635 450 L585 450" class="dependency"/>
+  <rect x="568" y="404" width="84" height="18" class="label-bg"/>
+  <text x="610" y="417" class="relation-label">&lt;&lt;extend&gt;&gt;</text>
+
+  <!-- Warehouse operations use cases -->
+  <ellipse cx="480" cy="550" rx="105" ry="28" class="uc"/>
+  <text x="480" y="550" class="uc-text">Xem đơn cần kho xử lý</text>
+  <ellipse cx="790" cy="550" rx="155" ry="28" class="uc"/>
+  <text x="790" y="542" class="uc-small"><tspan x="790" dy="0">Lọc đơn đã xác nhận,</tspan><tspan x="790" dy="15">đang soạn hoặc đang giao</tspan></text>
+  <path d="M635 550 L585 550" class="dependency"/>
+  <rect x="568" y="504" width="84" height="18" class="label-bg"/>
+  <text x="610" y="517" class="relation-label">&lt;&lt;extend&gt;&gt;</text>
+
+  <ellipse cx="480" cy="605" rx="105" ry="28" class="uc"/>
+  <text x="480" y="605" class="uc-text">Soạn và bàn giao đơn</text>
+  <ellipse cx="790" cy="605" rx="155" ry="28" class="uc"/>
+  <text x="790" y="594" class="uc-small"><tspan x="790" dy="0">Xem hoặc in phiếu giao hàng</tspan><tspan x="790" dy="15">xác nhận bàn giao để ghi phiếu xuất</tspan></text>
+  <path d="M635 605 L585 605" class="dependency"/>
+  <rect x="568" y="559" width="84" height="18" class="label-bg"/>
+  <text x="610" y="572" class="relation-label">&lt;&lt;extend&gt;&gt;</text>
+
+  <ellipse cx="480" cy="660" rx="105" ry="28" class="uc"/>
+  <text x="480" y="660" class="uc-text">Ghi nhận hàng hoàn về kho</text>
+  <ellipse cx="790" cy="660" rx="155" ry="28" class="uc"/>
+  <text x="790" y="652" class="uc-small"><tspan x="790" dy="0">Nhập số lượng thực nhận</tspan><tspan x="790" dy="15">theo SKU khi nhận hàng lại</tspan></text>
+  <path d="M585 660 L635 660" class="dependency"/>
+  <rect x="568" y="614" width="84" height="18" class="label-bg"/>
+  <text x="610" y="627" class="relation-label">&lt;&lt;include&gt;&gt;</text>
+
+  <!-- Legend -->
+  <line x1="40" y1="718" x2="1083" y2="718" stroke="#000" stroke-width="1.4"/>
+  <rect x="40" y="729" width="1043" height="35" fill="#fff" stroke="#000" stroke-width="1.1"/>
+  <text x="55" y="751" class="legend-title">KÝ HIỆU UML 2.x:</text>
+  <line x1="178" y1="747" x2="234" y2="747" class="association"/>
+  <text x="242" y="751" class="legend">Association</text>
+  <line x1="330" y1="747" x2="386" y2="747" class="dependency"/>
+  <text x="395" y="751" class="legend">&lt;&lt;include&gt;&gt; / &lt;&lt;extend&gt;&gt;</text>
+  <ellipse cx="590" cy="747" rx="25" ry="10" class="uc"/>
+  <text x="627" y="751" class="legend">Use Case</text>
+  <circle cx="742" cy="739" r="6" class="actor-stroke"/>
+  <line x1="742" y1="745" x2="742" y2="758" class="actor-stroke"/>
+  <text x="755" y="751" class="legend">Actor</text>
+  <line x1="820" y1="747" x2="870" y2="747" class="group"/>
+  <text x="880" y="751" class="legend">Khung nhóm trình bày</text>
+</svg>
