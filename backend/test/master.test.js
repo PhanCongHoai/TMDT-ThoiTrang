@@ -39,9 +39,20 @@ async function run() {
     address: 'Q1, TP.HCM'
   });
 
-  const prodSample = await query('SELECT TOP 1 pv.id AS variant_id, pv.product_id, pv.stock_quantity, pv.variant_price, p.base_price FROM product_variants pv JOIN products p ON pv.product_id = p.id WHERE pv.stock_quantity >= 5 AND p.is_active = 1');
+  const prodSample = await query(`
+    SELECT TOP 1 pv.id AS variant_id, pv.product_id, pv.stock_quantity, pv.variant_price
+    FROM product_variants pv
+    JOIN products p ON pv.product_id = p.id
+    WHERE pv.stock_quantity >= 5
+      AND p.is_active = 1
+      AND pv.variant_price IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM inventory_units iu
+        WHERE iu.variant_id = pv.id AND iu.status = N'AVAILABLE'
+      )
+  `);
   const sample = prodSample.recordset[0];
-  const itemPrice = Number(sample.variant_price || sample.base_price);
+  const itemPrice = Number(sample.variant_price);
 
   const order = await OrderService.createOrder({
     fullName: 'Test Automation VIP',

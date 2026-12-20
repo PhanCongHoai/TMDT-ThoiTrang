@@ -131,6 +131,8 @@
   }
 
   let revenueCharts = [];
+  let revenueStreamController = null;
+  let revenueRefreshTimer = null;
   function destroyRevenueCharts() {
     revenueCharts.forEach(chart => chart.destroy());
     revenueCharts = [];
@@ -159,7 +161,59 @@
     return `<span class="rev-share-track" aria-hidden="true"><span class="rev-share-fill" style="width:${ratio.toFixed(1)}%"></span></span><span>${Commerce.escape(label)}</span>`;
   }
 
+  function setRevenueLiveStatus(status, color = '#047857') {
+    const statusEl = document.querySelector('[data-revenue-live-status]');
+    if (!statusEl) return;
+    statusEl.textContent = status;
+    statusEl.style.color = color;
+  }
+
+  async function connectRevenueStream(refresh, form) {
+    revenueStreamController?.abort();
+    revenueStreamController = new AbortController();
+    const token = sessionStorage.getItem('auralie_token') || '';
+    if (!token) return;
+
+    try {
+      const response = await fetch('/api/v1/admin/revenue/stream', {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: revenueStreamController.signal
+      });
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+
+      setRevenueLiveStatus('● Realtime đang kết nối');
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (form.isConnected) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const eventName = frame.split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
+          if (eventName !== 'revenue_changed') continue;
+          setRevenueLiveStatus(`● Có giao dịch mới · ${new Date().toLocaleTimeString('vi-VN')}`);
+          clearTimeout(revenueRefreshTimer);
+          revenueRefreshTimer = setTimeout(() => {
+            if (form.isConnected) void refresh({ live: true });
+          }, 350);
+        }
+      }
+      if (form.isConnected && !revenueStreamController.signal.aborted) throw new Error('Kết nối realtime đã đóng');
+    } catch (error) {
+      if (error.name === 'AbortError' || !form.isConnected) return;
+      setRevenueLiveStatus('● Đang kết nối lại realtime…', '#92400e');
+      setTimeout(() => {
+        if (form.isConnected) void connectRevenueStream(refresh, form);
+      }, 4000);
+    }
+  }
+
   function openRevenue() {
+    revenueStreamController?.abort();
+    clearTimeout(revenueRefreshTimer);
     renderReport('revenue', `
       <div class="rev-dashboard-top">
         <div>
@@ -167,6 +221,7 @@
             <i class="fa-solid fa-chart-line" style="color:var(--accent-gold);"></i> Doanh Thu Chi Tiết & Hiệu Suất Kinh Doanh
           </h3>
           <p style="margin:0;font-size:0.82rem;color:var(--text-muted);">Ghi nhận doanh thu theo ngày hoàn tất đơn, sau giảm giá và các khoản hoàn được xác nhận.</p>
+          <span data-revenue-live-status style="display:inline-block;margin-top:.4rem;font-size:.76rem;color:#047857;font-weight:600;">● Đang kết nối realtime…</span>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
           <a class="review-pill admin-action-link" href="admin.html?view=cash-flow"><i class="fa-solid fa-money-bill-transfer"></i> Dòng tiền</a>
@@ -246,13 +301,13 @@
         });
       });
 
-      async function refresh() {
+      async function refresh({ live = false } = {}) {
         const params = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
         appliedFilters = null;
         filter.disabled = true;
         exportBtn.disabled = true;
         destroyRevenueCharts();
-        output.innerHTML = '<p role="status" style="padding:1rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu doanh thu…</p>';
+        if (!live) output.innerHTML = '<p role="status" style="padding:1rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu doanh thu…</p>';
         try {
           const [report, refundView] = await Promise.all([
             get('/api/v1/admin/revenue', params),
@@ -517,6 +572,7 @@
           }
 
           appliedFilters = params;
+          setRevenueLiveStatus(`● Đã đồng bộ ${new Date().toLocaleTimeString('vi-VN')}`);
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
           output.querySelector('[data-retry]').onclick = refresh;
@@ -554,6 +610,7 @@
         if (!filter.disabled) void refresh();
       };
       void refresh();
+      void connectRevenueStream(refresh, form);
     });
   }
 

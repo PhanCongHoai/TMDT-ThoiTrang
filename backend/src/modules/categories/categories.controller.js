@@ -6,7 +6,7 @@ const cacheTtl = require('../../config/cache');
 class CategoryController {
   static async getAll(req, res, next) {
     try {
-      const categories = await cache.getOrSet('categories:all', cacheTtl.categories, () => CategoryService.getAll());
+      const categories = await cache.getOrSet('categories:all', cacheTtl.categories, () => CategoryService.getAll({ includeEmpty: true }));
       return ApiResponse.success(res, categories, 'Lấy danh sách danh mục thành công', 200, {
         total: categories.length
       });
@@ -26,6 +26,66 @@ class CategoryController {
         return ApiResponse.error(res, 'Không tìm thấy danh mục.', 404);
       }
       return ApiResponse.success(res, category, 'Lấy thông tin danh mục thành công');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getAttributes(req, res, next) {
+    try {
+      const categoryId = Number(req.params.id);
+      if (!Number.isInteger(categoryId) || categoryId <= 0) {
+        return ApiResponse.error(res, 'ID danh mục không hợp lệ.', 400);
+      }
+      const attributes = await CategoryService.getAttributes(categoryId, {
+        includeInactive: req.query.includeInactive === '1',
+        includeSystem: req.query.includeSystem !== '0'
+      });
+      return ApiResponse.success(res, attributes, 'Lấy thuộc tính danh mục thành công', 200, {
+        total: attributes.length
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async createAttribute(req, res, next) {
+    try {
+      const categoryId = Number(req.params.id);
+      if (!Number.isInteger(categoryId) || categoryId <= 0) {
+        return ApiResponse.error(res, 'ID danh mục không hợp lệ.', 400);
+      }
+      const attribute = await CategoryService.createAttribute(categoryId, req.body || {});
+      return ApiResponse.success(res, attribute, `Đã thêm thuộc tính "${attribute.attribute_name}".`, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateAttribute(req, res, next) {
+    try {
+      const categoryId = Number(req.params.id);
+      const attributeId = Number(req.params.attributeId);
+      if (!Number.isInteger(categoryId) || categoryId <= 0 || !Number.isInteger(attributeId) || attributeId <= 0) {
+        return ApiResponse.error(res, 'ID danh mục hoặc thuộc tính không hợp lệ.', 400);
+      }
+      const attribute = await CategoryService.updateAttribute(categoryId, attributeId, req.body || {});
+      return ApiResponse.success(res, attribute, 'Đã cập nhật thuộc tính danh mục.');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async toggleAttribute(req, res, next) {
+    try {
+      const categoryId = Number(req.params.id);
+      const attributeId = Number(req.params.attributeId);
+      const isActive = typeof req.body?.isActive === 'boolean' ? req.body.isActive : undefined;
+      if (!Number.isInteger(categoryId) || categoryId <= 0 || !Number.isInteger(attributeId) || attributeId <= 0) {
+        return ApiResponse.error(res, 'ID danh mục hoặc thuộc tính không hợp lệ.', 400);
+      }
+      const attribute = await CategoryService.toggleAttribute(categoryId, attributeId, isActive);
+      return ApiResponse.success(res, attribute, `Đã ${attribute.is_active ? 'hiển thị' : 'ẩn'} thuộc tính.`);
     } catch (err) {
       next(err);
     }

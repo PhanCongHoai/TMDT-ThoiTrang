@@ -9,7 +9,17 @@ const fixtures = `;WITH products AS (
     'Cotton' AS material,'Regular' AS fit,'' AS lining,'' AS hardware,'' AS origin
   FROM (VALUES(1,1,1),(2,1,1),(3,1,0),(4,1,1),(5,1,1),(6,1,1)) AS x(id,category_id,is_active)
 ), product_variants AS (
-  SELECT * FROM (VALUES(11,1,3),(12,1,0),(21,2,0),(31,3,10),(51,5,-5),(52,5,2),(61,6,2),(62,6,3)) AS x(id,product_id,stock_quantity)
+  SELECT id,product_id,size,color,stock_quantity,variant_price,sku
+  FROM (VALUES
+    (11,1,'M','Black',3,100000,'SKU-11'),
+    (12,1,'L','Black',0,100000,'SKU-12'),
+    (21,2,'M','White',0,100000,'SKU-21'),
+    (31,3,'M','Blue',10,100000,'SKU-31'),
+    (51,5,'M','Red',-5,100000,'SKU-51'),
+    (52,5,'L','Red',2,100000,'SKU-52'),
+    (61,6,'M','Green',2,100000,'SKU-61'),
+    (62,6,'L','Green',3,100000,'SKU-62')
+  ) AS x(id,product_id,size,color,stock_quantity,variant_price,sku)
 ), categories AS (SELECT 1 AS id,'Fixture Category' AS name,'fixture' AS slug,'Description' AS description,1 AS is_active),
 product_images AS (SELECT CAST(NULL AS INT) AS id,CAST(NULL AS INT) AS product_id,CAST(NULL AS NVARCHAR(100)) AS image_url,0 AS is_thumbnail WHERE 1=0),
 product_reviews AS (SELECT CAST(NULL AS INT) AS id,CAST(NULL AS INT) AS product_id,CAST(NULL AS FLOAT) AS rating WHERE 1=0)

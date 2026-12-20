@@ -28,7 +28,7 @@ async function warmReadCaches() {
   };
   await Promise.all([
     cache.getOrSet('products:categories', CACHE_TTL.categories, () => ProductService.getCategories()),
-    cache.getOrSet('categories:all', CACHE_TTL.categories, () => CategoryService.getAll()),
+    cache.getOrSet('categories:all', CACHE_TTL.categories, () => CategoryService.getAll({ includeEmpty: true })),
     cache.getOrSet('products:filters:all', CACHE_TTL.filters, () => ProductService.getFilters('all')),
     cache.getOrSet(
       listCacheKey(initialCatalogFilters),

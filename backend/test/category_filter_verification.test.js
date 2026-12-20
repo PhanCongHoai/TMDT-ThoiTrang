@@ -11,7 +11,10 @@
  */
 
 const { query } = require('../src/config/db');
+const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../src/config/env');
 const ProductService = require('../src/modules/products/products.service');
+const cache = require('../src/utils/memoryCache');
 
 const BASE_URL = 'http://localhost:5000/api/v1';
 
@@ -22,6 +25,10 @@ async function runCategoryFilterTests() {
 
   let passed = 0;
   let total = 0;
+  let fixtureCategoryId = null;
+  let fixtureProductId = null;
+  let fixtureCategoryWasExisting = false;
+  let fixtureCategoryOriginalActive = null;
 
   function assert(condition, message, detail = '') {
     total++;
@@ -36,6 +43,64 @@ async function runCategoryFilterTests() {
   }
 
   try {
+    const existingCategory = await query('SELECT TOP 1 id, is_active FROM categories WHERE slug = @slug', { slug: 'tui-xach' });
+    if (existingCategory.recordset[0]) {
+      fixtureCategoryWasExisting = true;
+      fixtureCategoryId = existingCategory.recordset[0].id;
+      fixtureCategoryOriginalActive = existingCategory.recordset[0].is_active;
+      await query('UPDATE categories SET is_active = 1 WHERE id = @id', { id: fixtureCategoryId });
+    } else {
+      const categoryInsert = await query(`
+        INSERT INTO categories (name, slug, description, is_active)
+        OUTPUT INSERTED.id
+        VALUES (N'Túi Xách Da (Test Fixture)', N'tui-xach', N'Fixture kiểm thử bộ lọc túi xách', 1)
+      `);
+      fixtureCategoryId = categoryInsert.recordset[0].id;
+    }
+    const fixtureProduct = await ProductService.createProduct({
+      name: `Túi Tote Da Đen Fixture ${Date.now()}`,
+      categoryId: fixtureCategoryId,
+      categorySlug: 'tui-xach',
+      basePrice: 18500000,
+      material: 'Da Bò Cao Cấp',
+      fit: 'Túi Tote Cấu Trúc',
+      lining: 'Lót Vải Cao Cấp',
+      hardware: 'Khóa Kim Loại Mạ Vàng',
+      origin: 'Atelier Test',
+      color: 'Đen Jet Black',
+      size: 'FreeSize',
+      stockQuantity: 8
+    });
+    fixtureProductId = fixtureProduct.id;
+    cache.invalidatePrefix('products:', 'categories:');
+    const adminDb = await query(`
+      SELECT TOP 1 u.id, u.email, u.full_name
+      FROM users u JOIN roles r ON r.id = u.role_id
+      WHERE r.role_name = 'ADMIN' ORDER BY u.id
+    `);
+    if (adminDb.recordset[0]) {
+      const adminToken = jwt.sign({
+        id: adminDb.recordset[0].id,
+        email: adminDb.recordset[0].email,
+        role: 'ADMIN',
+        fullName: adminDb.recordset[0].full_name
+      }, JWT_SECRET, { expiresIn: '5m' });
+      await fetch(`${BASE_URL}/products/${fixtureProductId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: fixtureProduct.name,
+          categoryId: fixtureCategoryId,
+          basePrice: 18500000,
+          material: 'Da Bò Cao Cấp',
+          fit: 'Túi Tote Cấu Trúc',
+          lining: 'Lót Vải Cao Cấp',
+          hardware: 'Khóa Kim Loại Mạ Vàng',
+          origin: 'Atelier Test'
+        })
+      });
+    }
+
     // -------------------------------------------------------------
     // PHÂN HỆ 1: TRUY VẤN FACETS BỘ LỌC ĐỘNG TỪNG DANH MỤC
     // -------------------------------------------------------------
@@ -181,6 +246,22 @@ async function runCategoryFilterTests() {
 
   } catch (err) {
     console.error('Lỗi trong quá trình chạy kiểm thử bộ lọc:', err);
+  } finally {
+    if (fixtureProductId) {
+      await query('DELETE FROM inventory_unit_events WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id)', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM inventory_unit_allocations WHERE unit_id IN (SELECT id FROM inventory_units WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id))', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM inventory_units WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id)', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM product_attribute_values WHERE product_id = @id', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM product_images WHERE product_id = @id', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM product_variants WHERE product_id = @id', { id: fixtureProductId }).catch(() => {});
+      await query('DELETE FROM products WHERE id = @id', { id: fixtureProductId }).catch(() => {});
+    }
+    if (fixtureCategoryId && fixtureCategoryWasExisting) {
+      await query('UPDATE categories SET is_active = @isActive WHERE id = @id', { id: fixtureCategoryId, isActive: fixtureCategoryOriginalActive ? 1 : 0 }).catch(() => {});
+    } else if (fixtureCategoryId) {
+      await query('DELETE FROM category_attributes WHERE category_id = @id', { id: fixtureCategoryId }).catch(() => {});
+      await query('DELETE FROM categories WHERE id = @id', { id: fixtureCategoryId }).catch(() => {});
+    }
   }
 }
 

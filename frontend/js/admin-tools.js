@@ -718,9 +718,122 @@
     });
   }
 
-  function renderCategoryAttributes(type = 'shoes', customMode = 'apparel') {
+  const CUSTOM_ATTRIBUTE_VALUE = '__custom__';
+
+  function renderEditableAttributeField({ id, label, options = [], placeholder, emptyLabel = null }) {
+    const uniqueOptions = [...new Set((options || []).map(value => String(value || '').trim()).filter(Boolean))];
+    const emptyOption = emptyLabel !== null
+      ? `<option value="">${esc(emptyLabel)}</option>`
+      : '';
+    const optionMarkup = uniqueOptions
+      .map(value => `<option value="${esc(value)}">${esc(value)}</option>`)
+      .join('');
+
+    return `<div>
+      <label for="${id}" style="font-weight:bold;display:block;margin-bottom:0.3rem;">${esc(label)}</label>
+      <select id="${id}" style="width:100%;padding:0.55rem;border:1px solid var(--border-light);border-radius:4px;outline:none;">
+        ${emptyOption}
+        ${optionMarkup}
+        <option value="${CUSTOM_ATTRIBUTE_VALUE}">+ Nhập ${esc(placeholder)} tùy chỉnh...</option>
+      </select>
+      <input id="${id}-custom" class="product-custom-attribute" type="text"
+        placeholder="Nhập ${esc(placeholder)}..." hidden
+        style="width:100%;margin-top:0.45rem;padding:0.55rem;border:1px solid #b79a5d;border-radius:4px;outline:none;">
+    </div>`;
+  }
+
+  function getEditableAttributeValue(id, fallback = '') {
+    const select = document.getElementById(id);
+    if (!select) return '';
+    if (select.value === CUSTOM_ATTRIBUTE_VALUE) {
+      return document.getElementById(`${id}-custom`)?.value.trim() || '';
+    }
+    return select.value.trim() || fallback;
+  }
+
+  function wireEditableAttributeField(id) {
+    const select = document.getElementById(id);
+    const customInput = document.getElementById(`${id}-custom`);
+    if (!select || !customInput) return;
+
+    const sync = () => {
+      const isCustom = select.value === CUSTOM_ATTRIBUTE_VALUE;
+      customInput.hidden = !isCustom;
+      customInput.required = isCustom;
+      if (isCustom) customInput.focus();
+    };
+
+    select.addEventListener('change', sync);
+    sync();
+  }
+
+  let dynamicAttributeRenderToken = 0;
+
+  function dynamicAttributeValue(field) {
+    if (!field) return '';
+    if (field.type === 'checkbox') return field.checked ? 'true' : 'false';
+    return String(field.value ?? '').trim();
+  }
+
+  function renderDatabaseAttributeField(attribute, currentValue = '') {
+    const id = `db-attribute-${Number(attribute.id)}`;
+    const type = String(attribute.data_type || 'text').toLowerCase();
+    const required = attribute.is_required ? 'required' : '';
+    const value = String(currentValue ?? '');
+    const common = `data-db-attribute-id="${Number(attribute.id)}" data-db-attribute-code="${esc(attribute.attribute_code)}" data-db-type="${esc(type)}" data-db-required="${attribute.is_required ? '1' : '0'}"`;
+    if (type === 'boolean') {
+      return `<label style="display:flex;align-items:center;gap:0.5rem;padding:0.55rem 0;">
+        <input id="${id}" type="checkbox" ${common} ${/^(true|1)$/i.test(value) ? 'checked' : ''}>
+        <span>${esc(attribute.attribute_name)}${attribute.is_required ? ' *' : ''}</span>
+      </label>`;
+    }
+    const label = `<label for="${id}" style="font-weight:bold;display:block;margin-bottom:0.3rem;">${esc(attribute.attribute_name)}${attribute.is_required ? ' *' : ''}</label>`;
+    if (type === 'textarea') {
+      return `<div>${label}<textarea id="${id}" ${common} ${required} rows="2" style="width:100%;padding:0.55rem;border:1px solid var(--border-light);border-radius:4px;outline:none;resize:vertical;">${esc(value)}</textarea></div>`;
+    }
+    if (type === 'select') {
+      const options = Array.isArray(attribute.options) ? attribute.options : [];
+      const optionMarkup = options.map(option => `<option value="${esc(option)}" ${String(option) === value ? 'selected' : ''}>${esc(option)}</option>`).join('');
+      const customValue = value && !options.some(option => String(option) === value);
+      return `<div>${label}<select id="${id}" ${common} ${required} style="width:100%;padding:0.55rem;border:1px solid var(--border-light);border-radius:4px;outline:none;">
+        <option value="">-- Chọn ${esc(attribute.attribute_name)} --</option>${optionMarkup}${customValue ? `<option value="${esc(value)}" selected>${esc(value)}</option>` : ''}
+      </select></div>`;
+    }
+    return `<div>${label}<input id="${id}" type="${type === 'number' ? 'number' : 'text'}" ${common} ${required} value="${esc(value)}" style="width:100%;padding:0.55rem;border:1px solid var(--border-light);border-radius:4px;outline:none;"></div>`;
+  }
+
+  async function loadDatabaseProductAttributes(categoryId, productAttributes = [], renderToken = dynamicAttributeRenderToken) {
+    const target = document.getElementById('dynamic-db-attributes');
+    if (!target || !categoryId) return;
+    try {
+      const response = await window.ApiClient.get(`/api/v1/categories/${Number(categoryId)}/attributes?includeSystem=0`);
+      if (renderToken !== dynamicAttributeRenderToken || !document.getElementById('dynamic-db-attributes')) return;
+      const definitions = (response.data || []).filter(attribute => attribute.is_active !== false && !attribute.is_system);
+      const values = new Map((Array.isArray(productAttributes) ? productAttributes : []).map(item => [Number(item.attribute_id), item.value_text ?? '']));
+      target.innerHTML = definitions.length
+        ? `<div class="admin-attribute-grid" style="border-top:1px dashed #cbd5e1;padding-top:0.85rem;">
+            ${definitions.map(attribute => renderDatabaseAttributeField(attribute, values.get(Number(attribute.id)) ?? '')).join('')}
+          </div>`
+        : '';
+    } catch (error) {
+      if (renderToken === dynamicAttributeRenderToken) target.innerHTML = '';
+      console.warn('[Admin] Không tải được thuộc tính động:', error.message);
+    }
+  }
+
+  function collectDatabaseProductAttributes(form) {
+    return [...(form?.querySelectorAll('[data-db-attribute-id]') || [])].map(field => ({
+      attributeId: Number(field.dataset.dbAttributeId),
+      attributeCode: field.dataset.dbAttributeCode,
+      value: dynamicAttributeValue(field)
+    }));
+  }
+
+  function renderCategoryAttributes(type = 'shoes', customMode = 'apparel', productAttributes = []) {
     const container = document.getElementById('dynamic-category-fields');
     if (!container) return;
+    const renderToken = ++dynamicAttributeRenderToken;
+    const categoryId = Number(document.getElementById('add-prod-category')?.value || 0);
     const category = document.getElementById('add-prod-category')?.selectedOptions[0]?.dataset.slug;
     const isShoeCategory = category === 'giay-phu-kien';
     const chooseType = false;
@@ -761,36 +874,38 @@
         <span style="background:var(--accent-gold); color:#000; font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:12px;">${scheme.badge}</span>
       </div>
 
-      <div class="admin-attribute-grid">
-        <div>
-          <label for="attr-fit" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Phom Dáng / Thiết Kế (Fit) *</label>
-          <select id="attr-fit" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.fits.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label for="attr-material" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Chất Liệu Cao Cấp *</label>
-          <select id="attr-material" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.materials.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
-          </select>
-        </div>
+      <div id="dynamic-db-attributes" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+
+      ${!isCustomCategory ? `<div class="admin-attribute-grid">
+        ${renderEditableAttributeField({
+          id: 'attr-fit',
+          label: 'Phom Dáng / Thiết Kế (Fit) *',
+          options: scheme.fits,
+          placeholder: 'phom dáng / thiết kế'
+        })}
+        ${renderEditableAttributeField({
+          id: 'attr-material',
+          label: 'Chất Liệu Cao Cấp *',
+          options: scheme.materials,
+          placeholder: 'chất liệu'
+        })}
       </div>
 
       ${scheme.linings?.length || scheme.hardwares?.length ? `<div class="admin-attribute-grid">
-        ${scheme.linings?.length ? `<div>
-          <label for="attr-lining" style="font-weight:bold; display:block; margin-bottom:0.3rem;">Lớp Lót (Lining)</label>
-          <select id="attr-lining" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            ${scheme.linings.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
-          </select>
-        </div>` : ''}
-        ${scheme.hardwares?.length ? `<div>
-          <label for="attr-hardware" style="font-weight:bold; display:block; margin-bottom:0.3rem;">${type === 'jewelry' && chooseType ? 'Chi tiết kim loại' : 'Khóa / Chi Tiết'}</label>
-          <select id="attr-hardware" style="width:100%; padding:0.55rem; border:1px solid var(--border-light); border-radius:4px; outline:none;">
-            <option value="">Không áp dụng</option>
-            ${scheme.hardwares.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}
-          </select>
-        </div>` : ''}
-      </div>` : ''}
+        ${scheme.linings?.length ? renderEditableAttributeField({
+          id: 'attr-lining',
+          label: 'Lớp Lót (Lining)',
+          options: scheme.linings,
+          placeholder: 'lớp lót'
+        }) : ''}
+        ${scheme.hardwares?.length ? renderEditableAttributeField({
+          id: 'attr-hardware',
+          label: type === 'jewelry' && chooseType ? 'Chi tiết kim loại' : 'Khóa / Chi Tiết',
+          options: scheme.hardwares,
+          placeholder: 'khóa / chi tiết',
+          emptyLabel: 'Không áp dụng'
+        }) : ''}
+      </div>` : ''}` : ''}
 
       <div id="variant-color-groups" style="display:flex; flex-direction:column; gap:0.75rem;">
         ${createVariantGroupCard(scheme, 0)}
@@ -802,6 +917,8 @@
         </button>
       </div>
     `;
+    void loadDatabaseProductAttributes(categoryId, productAttributes, renderToken);
+    ['attr-fit', 'attr-material', 'attr-lining', 'attr-hardware'].forEach(wireEditableAttributeField);
     container.querySelector('#attr-product-type')?.addEventListener('change', event => {
       renderCategoryAttributes(event.target.value, customMode);
       container.querySelector('#attr-product-type')?.focus();
@@ -898,6 +1015,13 @@
       return digits ? Number(digits) : undefined;
     };
     const valueOf = selector => form.querySelector(selector)?.value.trim() || '';
+    const valueOfEditableAttribute = id => {
+      const select = form.querySelector(`#${id}`);
+      if (select?.value === CUSTOM_ATTRIBUTE_VALUE) {
+        return form.querySelector(`#${id}-custom`)?.value.trim() || '';
+      }
+      return select?.value.trim() || '';
+    };
     const name = form.querySelector('#add-prod-name');
     const category = form.querySelector('#add-prod-category');
     const fit = form.querySelector('#attr-fit');
@@ -906,8 +1030,18 @@
     if (!category?.value || !Number.isInteger(Number(category.value)) || Number(category.value) <= 0) {
       markProductFieldError(category, 'Chọn danh mục sản phẩm hợp lệ.', errors);
     }
-    if (!fit?.value.trim()) markProductFieldError(fit, 'Chọn phom dáng / thiết kế.', errors);
-    if (!material?.value.trim()) markProductFieldError(material, 'Chọn chất liệu sản phẩm.', errors);
+    if (fit && !valueOfEditableAttribute('attr-fit')) {
+      markProductFieldError(fit?.value === CUSTOM_ATTRIBUTE_VALUE ? form.querySelector('#attr-fit-custom') : fit, 'Chọn hoặc nhập phom dáng / thiết kế.', errors);
+    }
+    if (material && !valueOfEditableAttribute('attr-material')) {
+      markProductFieldError(material?.value === CUSTOM_ATTRIBUTE_VALUE ? form.querySelector('#attr-material-custom') : material, 'Chọn hoặc nhập chất liệu sản phẩm.', errors);
+    }
+
+    form.querySelectorAll('[data-db-attribute-id]').forEach(field => {
+      if (field.dataset.dbRequired === '1' && !dynamicAttributeValue(field)) {
+        markProductFieldError(field, `Nhập thuộc tính "${field.dataset.dbAttributeCode || 'sản phẩm'}".`, errors);
+      }
+    });
 
     const cards = [...form.querySelectorAll('.variant-color-card')];
     let variantCount = 0;
@@ -998,10 +1132,10 @@
       };
       const name = document.getElementById('add-prod-name').value.trim();
       const categoryId = document.getElementById('add-prod-category').value;
-      const fit = document.getElementById('attr-fit')?.value || 'European Tailored Fit';
-      const material = document.getElementById('attr-material')?.value || '100% Cashmere';
-      const lining = document.getElementById('attr-lining')?.value || '';
-      const hardware = document.getElementById('attr-hardware')?.value || '';
+      const fit = getEditableAttributeValue('attr-fit', 'European Tailored Fit');
+      const material = getEditableAttributeValue('attr-material', '100% Cashmere');
+      const lining = getEditableAttributeValue('attr-lining');
+      const hardware = getEditableAttributeValue('attr-hardware');
       const origin = document.getElementById('add-prod-origin')?.value.trim() || 'Atelier AURALIÈ Đồng Khởi';
 
       const variants = [];
@@ -1106,6 +1240,7 @@
         lining,
         hardware,
         variants,
+        attributes: collectDatabaseProductAttributes(form),
         color: primaryColor,
         description: document.getElementById('add-prod-desc').value.trim(),
         ...(imagesPayload ? { images: imagesPayload } : {}),

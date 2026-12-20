@@ -100,7 +100,7 @@ async function main() {
     assert.ok(response.body.data.items.some(row => Number(row.customer_voucher_id) === voucherId));
     console.log('PASS V-06 Voucher xuất hiện trong Ví và notification');
 
-    const sample = (await query('SELECT TOP 1 pv.id AS variant_id, COALESCE(pv.variant_price, p.base_price) AS price FROM dbo.product_variants pv JOIN dbo.products p ON p.id = pv.product_id WHERE p.is_active = 1 AND pv.stock_quantity > 0')).recordset[0];
+    const sample = (await query('SELECT TOP 1 pv.id AS variant_id, pv.variant_price AS price FROM dbo.product_variants pv JOIN dbo.products p ON p.id = pv.product_id WHERE p.is_active = 1 AND pv.stock_quantity > 0 AND pv.variant_price IS NOT NULL')).recordset[0];
     assert.ok(sample, 'DB phải có biến thể còn hàng để kiểm tra checkout voucher');
     response = await request(base, `/api/v1/vouchers/wallet/${voucherId}/validate`, { token: customerToken, method: 'POST', body: { subtotal: Number(sample.price), items: [{ variantId: sample.variant_id, quantity: 1 }] } });
     assert.equal(response.status, 200, JSON.stringify(response.body));

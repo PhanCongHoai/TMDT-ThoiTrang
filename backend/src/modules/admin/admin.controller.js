@@ -6,6 +6,7 @@ const { revenueReport } = require('./revenue.repository');
 const AdminReportsRepository = require('./reports.repository');
 const AdminRepository = require('./admin.repository');
 const InventoryUnitsRepository = require('../inventory/inventory-units.repository');
+const { revenueBus } = require('./revenue.events');
 const cache = require('../../utils/memoryCache');
 const cacheTtl = require('../../config/cache');
 
@@ -158,6 +159,34 @@ class AdminController {
     } catch (err) {
       next(err);
     }
+  }
+
+  static streamRevenue(req, res) {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: new Date().toISOString() })}\n\n`);
+
+    const onRevenueChanged = payload => {
+      try {
+        res.write(`event: revenue_changed\ndata: ${JSON.stringify(payload)}\n\n`);
+      } catch (_) {}
+    };
+    revenueBus.on('revenue_changed', onRevenueChanged);
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch (_) {
+        clearInterval(keepAlive);
+      }
+    }, 20000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      revenueBus.off('revenue_changed', onRevenueChanged);
+    });
   }
 
   static async getCashFlowReport(req, res, next) {

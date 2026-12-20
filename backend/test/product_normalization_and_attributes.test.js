@@ -33,6 +33,9 @@ async function runProductNormalizationTests() {
   let passed = 0;
   let total = 0;
   let createdProductId = null;
+  let bagCategoryId = null;
+  let bagCategoryWasExisting = false;
+  let bagCategoryOriginalActive = null;
 
   function assert(condition, message, detail = '') {
     total++;
@@ -129,10 +132,33 @@ async function runProductNormalizationTests() {
     // -------------------------------------------------------------
     // TC_PRD_05: Thêm Sản Phẩm Túi Xách với Thuộc Tính Đặc Thù & Tồn Kho Tự Động
     // -------------------------------------------------------------
+    const bagCategoryRes = await query('SELECT TOP 1 id, is_active FROM categories WHERE slug = @slug', { slug: 'tui-xach' });
+    if (bagCategoryRes.recordset[0]) {
+      bagCategoryId = bagCategoryRes.recordset[0].id;
+      bagCategoryWasExisting = true;
+      bagCategoryOriginalActive = bagCategoryRes.recordset[0].is_active;
+      if (!bagCategoryOriginalActive) {
+        await fetch(`${BASE_URL}/categories/${bagCategoryId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ isActive: true })
+        });
+      }
+    } else {
+      const createdCategoryRes = await fetch(`${BASE_URL}/categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ name: 'Túi Xách Da', slug: 'tui-xach', description: 'Danh mục túi xách kiểm thử' })
+      });
+      const createdCategoryJson = await createdCategoryRes.json();
+      bagCategoryId = createdCategoryJson.data?.id;
+    }
+
     const bagPayload = {
       name: 'Hermes Birkin Inspired Croc Embossed Tote',
       price: 36000000,
-      categoryId: 4, // Túi xách
+      basePrice: 36000000,
+      categoryId: bagCategoryId,
       description: 'Túi xách da dập vân cá sấu cao cấp khóa xoay mạ vàng 18K khâu yên ngựa.',
       tag: 'VIP EXCLUSIVE',
       material: 'Da Đà Điểu Thảo Mộc',
@@ -242,12 +268,26 @@ async function runProductNormalizationTests() {
     // Nếu còn sót lại sản phẩm kiểm thử trong DB, xóa vĩnh viễn
     if (createdProductId) {
       try {
+        await query('DELETE FROM inventory_unit_events WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id)', { id: createdProductId });
+        await query('DELETE FROM inventory_unit_allocations WHERE unit_id IN (SELECT id FROM inventory_units WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id))', { id: createdProductId });
+        await query('DELETE FROM inventory_units WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = @id)', { id: createdProductId });
+        await query('DELETE FROM product_attribute_values WHERE product_id = @id', { id: createdProductId });
         await query('DELETE FROM product_images WHERE product_id = @id', { id: createdProductId });
         await query('DELETE FROM product_variants WHERE product_id = @id', { id: createdProductId });
         await query('DELETE FROM products WHERE id = @id', { id: createdProductId });
       } catch (e) {
         // Ignore cleanup error
       }
+    }
+    if (bagCategoryId && bagCategoryWasExisting && !bagCategoryOriginalActive) {
+      await fetch(`${BASE_URL}/categories/${bagCategoryId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ isActive: false })
+      }).catch(() => {});
+    } else if (bagCategoryId && !bagCategoryWasExisting) {
+      await query('DELETE FROM category_attributes WHERE category_id = @id', { id: bagCategoryId }).catch(() => {});
+      await query('DELETE FROM categories WHERE id = @id', { id: bagCategoryId }).catch(() => {});
     }
   }
 

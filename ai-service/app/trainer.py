@@ -32,14 +32,33 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     }
 
 
-def _baseline_predict_row(avg_7: float, avg_30: float, views_7: float, cart_7: float, horizon_days: int) -> float:
+def _baseline_predict_row(
+    avg_7: float,
+    avg_30: float,
+    views_7: float,
+    cart_7: float,
+    horizon_days: int,
+    search_7: float = 0.0,
+    wishlist_7: float = 0.0,
+) -> float:
     """
     Moving Average + Weighted Recent Trend + Behavior signal baseline (dùng cho Cold-start / Fallback).
     """
     base_daily = 0.7 * float(avg_7) + 0.3 * float(avg_30)
     # Tín hiệu hành vi nhẹ nếu chưa có lịch sử bán nhưng có lượt xem / giỏ hàng
-    behavior_boost = min(0.5, 0.02 * float(cart_7) + 0.003 * float(views_7))
-    daily_rate = max(0.0, base_daily + (behavior_boost if base_daily == 0 else 0.0))
+    behavior_boost = min(
+        0.75,
+        0.02 * float(cart_7)
+        + 0.003 * float(views_7)
+        + 0.01 * float(search_7)
+        + 0.01 * float(wishlist_7),
+    )
+    behavior_multiplier = min(0.20, behavior_boost)
+    daily_rate = max(
+        0.0,
+        base_daily * (1.0 + behavior_multiplier)
+        + (behavior_boost if base_daily == 0 else 0.0),
+    )
     return round(daily_rate * horizon_days, 2)
 
 
@@ -179,7 +198,15 @@ def train_models(trigger_type: str = "MANUAL", force: bool = False) -> dict:
         pred_te_naive = np.maximum(0.0, te["sales_1_day_ago"].values * horizon)
         pred_te_ma7 = np.maximum(0.0, te["avg_sales_7_days"].values * horizon)
         pred_te_base = np.maximum(0.0, np.array([
-            _baseline_predict_row(r["avg_sales_7_days"], r["avg_sales_30_days"], r["views_7_days"], r["cart_adds_7_days"], horizon)
+            _baseline_predict_row(
+                r["avg_sales_7_days"],
+                r["avg_sales_30_days"],
+                r["views_7_days"],
+                r["cart_adds_7_days"],
+                horizon,
+                r["search_clicks_7_days"],
+                r["wishlist_adds_7_days"],
+            )
             for _, r in te.iterrows()
         ]))
 
@@ -295,7 +322,10 @@ def run_daily_predictions() -> dict:
     if prod_model and prod_model["model_type"] == "LIGHTGBM" and artifact_path:
         try:
             bundle = joblib.load(artifact_path)
-            loaded_models = bundle.get("models")
+            # Không dùng artifact cũ nếu schema feature đã thay đổi. Khi đó
+            # hệ thống tự rơi về baseline cho tới lần train kế tiếp.
+            if bundle.get("features") == FEATURE_COLUMNS:
+                loaded_models = bundle.get("models")
         except Exception:
             loaded_models = None
 
@@ -308,91 +338,152 @@ def run_daily_predictions() -> dict:
     latest_rows = df[df["metric_date"] == latest_date].copy()
 
     base_date = pd.to_datetime(latest_date).date()
+    latest_rows["behavior_signal_7d"] = latest_rows["behavior_signal_7d"].fillna(0.0).astype(float)
+    behavior_max = max(1.0, float(latest_rows["behavior_signal_7d"].max()))
+    forecast_rows = []
+
+    # Tính toàn bộ dự báo trước khi ghi DB để có thể chuẩn hóa điểm giữa các sản phẩm.
+    for _, row in latest_rows.iterrows():
+        pid = int(row["product_id"])
+        current_stock = max(0, int(row["stock_quantity"]))
+        avg_7 = float(row["avg_sales_7_days"])
+        avg_30 = float(row["avg_sales_30_days"])
+        views_7 = float(row["views_7_days"])
+        cart_7 = float(row["cart_adds_7_days"])
+        search_7 = float(row["search_clicks_7_days"])
+        wishlist_7 = float(row["wishlist_adds_7_days"])
+
+        for horizon in (7, 14, 30):
+            if loaded_models and horizon in loaded_models:
+                X_row = row[FEATURE_COLUMNS].to_frame().T.astype(float)
+                pred_qty = float(max(0.0, loaded_models[horizon].predict(X_row)[0]))
+                used_ver = model_version
+            else:
+                pred_qty = _baseline_predict_row(avg_7, avg_30, views_7, cart_7, horizon, search_7, wishlist_7)
+                used_ver = "v1.0-baseline"
+
+            # Khoảng tin cậy ước lượng (+/- 20% hoặc min +/- 1)
+            margin = max(1.0, round(pred_qty * 0.20, 2))
+            conf_low = round(max(0.0, pred_qty - margin), 2)
+            conf_high = round(pred_qty + margin, 2)
+
+            # Tính xu hướng & tỷ lệ tăng trưởng so với kỳ trước
+            prev_horizon_sales = avg_7 * horizon
+            if prev_horizon_sales > 0:
+                growth = ((pred_qty - prev_horizon_sales) / prev_horizon_sales) * 100.0
+            else:
+                growth = 100.0 if pred_qty > 0.5 else 0.0
+            growth = round(max(-99.0, min(500.0, growth)), 2)
+
+            if growth >= 10.0:
+                trend = "UP"
+            elif growth <= -10.0:
+                trend = "DOWN"
+            else:
+                trend = "STABLE"
+
+            forecast_rows.append({
+                "product_id": pid,
+                "horizon": horizon,
+                "current_stock": current_stock,
+                "pred_qty": pred_qty,
+                "conf_low": conf_low,
+                "conf_high": conf_high,
+                "growth": growth,
+                "trend": trend,
+                "behavior_raw": float(row["behavior_signal_7d"]),
+                "used_ver": used_ver,
+            })
+
+    max_pred_by_horizon = {
+        horizon: max(
+            1.0,
+            max((item["pred_qty"] for item in forecast_rows if item["horizon"] == horizon), default=0.0),
+        )
+        for horizon in (7, 14, 30)
+    }
+
     forecast_count = 0
-
     with db_cursor(commit=True) as cur:
-        for _, row in latest_rows.iterrows():
-            pid = int(row["product_id"])
-            current_stock = int(row["stock_quantity"])
-            avg_7 = float(row["avg_sales_7_days"])
-            avg_30 = float(row["avg_sales_30_days"])
-            views_7 = float(row["views_7_days"])
-            cart_7 = float(row["cart_adds_7_days"])
+        for item in forecast_rows:
+            pred_qty = item["pred_qty"]
+            behavior_score = round(min(100.0, (item["behavior_raw"] / behavior_max) * 100.0), 2)
+            forecast_score = min(100.0, (pred_qty / max_pred_by_horizon[item["horizon"]]) * 100.0)
+            demand_score = round((0.65 * forecast_score) + (0.35 * behavior_score), 2)
 
-            for horizon in (7, 14, 30):
-                if loaded_models and horizon in loaded_models:
-                    X_row = row[FEATURE_COLUMNS].to_frame().T.astype(float)
-                    pred_qty = float(max(0.0, loaded_models[horizon].predict(X_row)[0]))
-                    used_ver = model_version
+            if item["current_stock"] <= 0:
+                stock_pressure_score = 100.0 if pred_qty > 0 else 0.0
+            else:
+                stock_pressure_score = round(min(100.0, (pred_qty / item["current_stock"]) * 100.0), 2)
+
+            stock_below_forecast = item["current_stock"] < int(np.ceil(pred_qty))
+            high_behavior_low_stock = item["current_stock"] <= 3 and behavior_score >= 40.0
+            low_stock_risk = 1 if pred_qty > 0 and (
+                stock_below_forecast or stock_pressure_score >= 80.0 or high_behavior_low_stock
+            ) else 0
+
+            if low_stock_risk:
+                if item["current_stock"] <= 0:
+                    alert_reason = "Hết hàng nhưng vẫn có nhu cầu dự báo"
+                elif stock_pressure_score >= 80.0:
+                    alert_reason = "Nhu cầu dự báo cao so với tồn kho"
+                elif high_behavior_low_stock:
+                    alert_reason = "Sức nóng hành vi cao, tồn kho thấp"
                 else:
-                    pred_qty = _baseline_predict_row(avg_7, avg_30, views_7, cart_7, horizon)
-                    used_ver = model_version if not loaded_models else model_version
+                    alert_reason = "Tồn kho thấp hơn nhu cầu dự báo"
+            else:
+                alert_reason = None
 
-                # Khoảng tin cậy ước lượng (+/- 20% hoặc min +/- 1)
-                margin = max(1.0, round(pred_qty * 0.20, 2))
-                conf_low = round(max(0.0, pred_qty - margin), 2)
-                conf_high = round(pred_qty + margin, 2)
+            needed = int(np.ceil(pred_qty)) - item["current_stock"]
+            recommended_restock = max(0, needed)
+            target_end = base_date + timedelta(days=item["horizon"] - 1)
 
-                # Tính xu hướng & tỷ lệ tăng trưởng so với kỳ trước
-                prev_horizon_sales = avg_7 * horizon
-                if prev_horizon_sales > 0:
-                    growth = ((pred_qty - prev_horizon_sales) / prev_horizon_sales) * 100.0
-                else:
-                    growth = 100.0 if pred_qty > 0.5 else 0.0
-                growth = round(max(-99.0, min(500.0, growth)), 2)
-
-                if growth >= 10.0:
-                    trend = "UP"
-                elif growth <= -10.0:
-                    trend = "DOWN"
-                else:
-                    trend = "STABLE"
-
-                # Đề xuất nhập hàng & cảnh báo hết hàng
-                needed = int(np.ceil(pred_qty)) - current_stock
-                recommended_restock = max(0, needed)
-                low_stock_risk = 1 if (current_stock <= 3 or (pred_qty > 0 and current_stock < np.ceil(pred_qty))) else 0
-
-                target_end = base_date + timedelta(days=horizon - 1)
-
-                cur.execute("""
-                    MERGE ProductForecasts AS target
-                    USING (SELECT ? AS product_id, ? AS forecast_base_date, ? AS horizon_days) AS src
-                    ON (target.product_id = src.product_id AND target.forecast_base_date = src.forecast_base_date AND target.horizon_days = src.horizon_days)
-                    WHEN MATCHED THEN
-                        UPDATE SET
-                            predicted_quantity = ?,
-                            confidence_low = ?,
-                            confidence_high = ?,
-                            trend_direction = ?,
-                            growth_rate_percent = ?,
-                            recommended_restock_qty = ?,
-                            low_stock_risk = ?,
-                            model_version = ?,
-                            target_date_end = ?,
-                            updated_at = SYSUTCDATETIME()
-                    WHEN NOT MATCHED THEN
-                        INSERT (
-                            product_id, forecast_base_date, horizon_days, target_date_end,
-                            predicted_quantity, confidence_low, confidence_high,
-                            trend_direction, growth_rate_percent, recommended_restock_qty,
-                            low_stock_risk, model_version
-                        )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                """, (
-                    pid, base_date, horizon,
-                    round(pred_qty, 2), conf_low, conf_high, trend, growth,
-                    recommended_restock, low_stock_risk, used_ver, target_end,
-                    pid, base_date, horizon, target_end,
-                    round(pred_qty, 2), conf_low, conf_high, trend, growth,
-                    recommended_restock, low_stock_risk, used_ver
-                ))
-                forecast_count += 1
+            cur.execute("""
+                MERGE ProductForecasts AS target
+                USING (SELECT ? AS product_id, ? AS forecast_base_date, ? AS horizon_days) AS src
+                ON (target.product_id = src.product_id AND target.forecast_base_date = src.forecast_base_date AND target.horizon_days = src.horizon_days)
+                WHEN MATCHED THEN
+                    UPDATE SET
+                        predicted_quantity = ?,
+                        confidence_low = ?,
+                        confidence_high = ?,
+                        trend_direction = ?,
+                        growth_rate_percent = ?,
+                        recommended_restock_qty = ?,
+                        low_stock_risk = ?,
+                        demand_score = ?,
+                        behavior_score = ?,
+                        stock_pressure_score = ?,
+                        alert_reason = ?,
+                        model_version = ?,
+                        target_date_end = ?,
+                        updated_at = SYSUTCDATETIME()
+                WHEN NOT MATCHED THEN
+                    INSERT (
+                        product_id, forecast_base_date, horizon_days, target_date_end,
+                        predicted_quantity, confidence_low, confidence_high,
+                        trend_direction, growth_rate_percent, recommended_restock_qty,
+                        low_stock_risk, demand_score, behavior_score, stock_pressure_score,
+                        alert_reason, model_version
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """, (
+                item["product_id"], base_date, item["horizon"],
+                round(pred_qty, 2), item["conf_low"], item["conf_high"], item["trend"], item["growth"],
+                recommended_restock, low_stock_risk, demand_score, behavior_score,
+                stock_pressure_score, alert_reason, item["used_ver"], target_end,
+                item["product_id"], base_date, item["horizon"], target_end,
+                round(pred_qty, 2), item["conf_low"], item["conf_high"], item["trend"], item["growth"],
+                recommended_restock, low_stock_risk, demand_score, behavior_score,
+                stock_pressure_score, alert_reason, item["used_ver"]
+            ))
+            forecast_count += 1
 
     return {
         "forecast_base_date": base_date.isoformat(),
         "predicted_products": len(latest_rows),
         "total_forecast_rows": forecast_count,
         "model_version": model_version,
+        "fallback_baseline": loaded_models is None,
     }
 

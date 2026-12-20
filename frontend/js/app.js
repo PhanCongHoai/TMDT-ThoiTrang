@@ -1310,6 +1310,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const renderVisualSearchCard = product => {
     const escape = value => window.Commerce?.escape ? window.Commerce.escape(value) : String(value ?? '');
+    const visualScore = Number(product.visualScore);
+    const visualMatchLabel = Number.isFinite(visualScore)
+      ? `Khớp hình ảnh ${Math.round(Math.max(0, Math.min(1, visualScore)) * 100)}%`
+      : 'Khớp hình ảnh';
     return `
       <article class="fashion-card product-clickable visual-search-card"
         data-id="${Number(product.id) || 0}"
@@ -1327,7 +1331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         data-origin="${escape(product.origin || '')}">
         <div class="card-img-wrap">
           <img src="${escape(product.img || 'assets/card_1.jpg')}" alt="${escape(product.name)}" loading="lazy">
-          <span class="card-tag visual-match-tag"><i class="fa-solid fa-wand-magic-sparkles"></i> Khớp hình ảnh</span>
+          <span class="card-tag visual-match-tag"><i class="fa-solid fa-wand-magic-sparkles"></i> ${visualMatchLabel}</span>
           <div class="card-quick-actions"><button type="button" class="btn-add-cart"><i class="fa-solid fa-sliders"></i> Chọn Size / Màu</button></div>
         </div>
         <div class="card-body">
@@ -1351,6 +1355,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const vectorUnavailable = meta?.mode === 'VECTOR_NOT_CONFIGURED';
     const vectorConnectionError = meta?.mode === 'VECTOR_UNAVAILABLE';
     const vectorFilterNoMatch = meta?.mode === 'VECTOR_NO_FILTER_MATCH';
+    const vectorLowConfidence = meta?.mode === 'VECTOR_LOW_CONFIDENCE';
     const title = document.getElementById('catalog-title');
     const subtitle = document.getElementById('catalog-subtitle');
     const titleWrapper = document.querySelector('.content-title-wrapper');
@@ -1358,10 +1363,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (title) title.textContent = 'Kết quả tìm bằng hình ảnh';
     if (subtitle) subtitle.innerHTML = list.length
       ? `Tìm thấy <strong>${list.length}</strong> sản phẩm tương tự · Đã kết hợp bộ lọc hiện tại <button type="button" class="visual-search-clear-btn" id="visual-search-clear-btn"><i class="fa-solid fa-xmark"></i> Xóa tìm ảnh</button>`
-      : `${vectorConnectionError ? 'Không kết nối được tới dịch vụ Image Embedding' : (vectorUnavailable ? 'Tìm kiếm vector hình ảnh chưa được cấu hình' : 'Không có sản phẩm hình ảnh phù hợp với bộ lọc hiện tại')} <button type="button" class="visual-search-clear-btn" id="visual-search-clear-btn"><i class="fa-solid fa-xmark"></i> Xóa tìm ảnh</button>`;
+      : `${vectorConnectionError ? 'Không kết nối được tới dịch vụ Image Embedding' : (vectorUnavailable ? 'Tìm kiếm vector hình ảnh chưa được cấu hình' : (vectorLowConfidence ? 'Không có sản phẩm đạt ngưỡng tương đồng' : 'Không có sản phẩm hình ảnh phù hợp với bộ lọc hiện tại'))} <button type="button" class="visual-search-clear-btn" id="visual-search-clear-btn"><i class="fa-solid fa-xmark"></i> Xóa tìm ảnh</button>`;
     grid.innerHTML = list.length
       ? list.map(renderVisualSearchCard).join('')
-      : `<div class="visual-search-empty"><i class="fa-solid ${vectorUnavailable || vectorConnectionError || vectorFilterNoMatch ? 'fa-triangle-exclamation' : 'fa-image'}"></i><h3>${vectorConnectionError ? 'Dịch vụ nhận diện ảnh đang mất kết nối' : (vectorUnavailable ? 'Chưa thể nhận diện ảnh để tìm kiếm' : (vectorFilterNoMatch ? 'Bộ lọc không còn mẫu tương tự' : 'Chưa tìm thấy mẫu tương tự'))}</h3><p>${vectorConnectionError ? 'Vui lòng thử lại sau ít giây.' : (vectorUnavailable ? 'Hệ thống chưa có Image Embedding/Qdrant nên không trả về sản phẩm đoán sai nhóm. Hãy cấu hình vector hoặc thêm từ khóa như “giày”.' : (vectorFilterNoMatch ? 'Hãy nới khoảng giá hoặc bộ lọc để xem các mẫu vẫn tương đồng với ảnh.' : 'Hãy thử ảnh rõ hơn hoặc nới bộ lọc màu, size, chất liệu.'))}</p></div>`;
+      : `<div class="visual-search-empty"><i class="fa-solid ${vectorUnavailable || vectorConnectionError || vectorFilterNoMatch || vectorLowConfidence ? 'fa-triangle-exclamation' : 'fa-image'}"></i><h3>${vectorConnectionError ? 'Dịch vụ nhận diện ảnh đang mất kết nối' : (vectorUnavailable ? 'Chưa thể nhận diện ảnh để tìm kiếm' : (vectorLowConfidence ? 'Không tìm thấy kết quả đủ tương đồng' : (vectorFilterNoMatch ? 'Bộ lọc không còn mẫu tương tự' : 'Chưa tìm thấy mẫu tương tự')))}</h3><p>${vectorConnectionError ? 'Vui lòng thử lại sau ít giây.' : (vectorUnavailable ? 'Hệ thống chưa có Image Embedding/Qdrant nên không trả về sản phẩm đoán sai nhóm. Hãy cấu hình vector hoặc thêm từ khóa như “giày”.' : (vectorLowConfidence ? 'Ảnh không đạt ngưỡng tin cậy hiện tại. Hãy dùng ảnh rõ hơn, chụp gần sản phẩm hoặc thử danh mục khác.' : (vectorFilterNoMatch ? 'Hãy nới khoảng giá hoặc bộ lọc để xem các mẫu vẫn tương đồng với ảnh.' : 'Hãy thử ảnh rõ hơn hoặc nới bộ lọc màu, size, chất liệu.')))}</p></div>`;
     if (paginationEl) window.Commerce?.renderPagination?.(paginationEl, null);
     grid.querySelectorAll('.product-clickable').forEach(card => {
       card.addEventListener('click', event => {

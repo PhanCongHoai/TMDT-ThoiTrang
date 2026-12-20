@@ -17,6 +17,7 @@ router.get('/inventory/units/:unitCode/history', AdminController.getInventoryUni
 router.post('/inventory/units/return', AdminController.returnInventoryUnits);
 router.get('/products/:id', AdminController.getProductDetail);
 router.get('/stats', AdminController.getStats);
+router.get('/revenue/stream', AdminController.streamRevenue);
 router.get('/revenue', AdminController.getRevenue);
 
 router.get('/reports/cash-flow', AdminController.getCashFlowReport);

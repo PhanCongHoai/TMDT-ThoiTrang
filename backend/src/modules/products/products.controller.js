@@ -115,22 +115,11 @@ class ProductController {
         includeInactive: false
       };
       const visualLimit = Math.min(Math.max(Number(limit) || 24, 1), 100);
-      const vectorResult = await VisualSearchService.search({ imageData, limit: visualLimit });
+      const vectorResult = await VisualSearchService.search({ imageData, category, limit: visualLimit });
       let products = [];
       let analysis = '';
       let aiProvider = null;
       let detectedCategory = null;
-      const hasExplicitCatalogConstraint = Boolean(
-        (category && category !== 'all')
-        || filters.search
-        || filters.searchTerms.length
-        || filters.size
-        || filters.color
-        || filters.material
-        || filters.fit
-        || (minPrice !== undefined && minPrice !== '')
-        || (maxPrice !== undefined && maxPrice !== '')
-      );
 
       if (vectorResult.mode === 'VECTOR' && vectorResult.productIds.length) {
         const rank = new Map(vectorResult.productIds.map((id, index) => [id, index]));
@@ -140,34 +129,57 @@ class ProductController {
         if (!hasExplicitCategoryFilter && rankedMetadata.length) {
           // Kết quả vector hạng 1 là mẫu gần ảnh nhất; dùng danh mục của nó
           // để tránh top-N bị lệch nhóm khi bộ lọc giá loại các mẫu đầu tiên.
-          detectedCategory = String(rankedMetadata[0].catSlug || '').trim() || null;
+          detectedCategory = vectorResult.detectedCategory || String(rankedMetadata[0].catSlug || '').trim() || null;
         }
         const matches = await ProductRepository.findAllByIds(vectorResult.productIds, filters);
         const rankedMatches = matches.sort((a, b) => (rank.get(Number(a.id)) ?? 9999) - (rank.get(Number(b.id)) ?? 9999));
         products = !hasExplicitCategoryFilter && detectedCategory
           ? rankedMatches.filter(product => product.catSlug === detectedCategory)
           : rankedMatches;
-        products = products.slice(0, visualLimit);
+        const scoreByProduct = new Map((vectorResult.matches || []).map(match => [Number(match.productId), Number(match.score)]));
+        products = products
+          .slice(0, visualLimit)
+          .map(product => ({
+            ...product,
+            visualScore: scoreByProduct.get(Number(product.id)) ?? null
+          }));
       }
 
-      if (!products.length && hasExplicitCatalogConstraint && vectorResult.mode !== 'VECTOR') {
-        const fallbackPage = await ProductRepository.findPaginated({ ...filters, page: 1, limit: Math.min(Number(limit) || 24, 100) });
-        products = fallbackPage.items;
-      }
+      // Khi đang tìm bằng hình ảnh, bộ lọc chỉ được thu hẹp các kết quả vector.
+      // Không lấy danh sách theo bộ lọc chữ để thay thế, vì như vậy sản phẩm
+      // không liên quan tới ảnh vẫn có thể xuất hiện khi người dùng đổi danh mục.
+      detectedCategory = detectedCategory || vectorResult.detectedCategory || null;
+      const categoryGateModes = ['CATEGORY_LOW_CONFIDENCE', 'CATEGORY_FILTER_MISMATCH', 'CATEGORY_UNAVAILABLE'];
       const visualMode = vectorResult.mode === 'VECTOR' && products.length
         ? 'VECTOR_HYBRID'
         : (products.length
           ? 'AI_FALLBACK_FILTERED'
           : (vectorResult.mode === 'VECTOR'
             ? 'VECTOR_NO_FILTER_MATCH'
-            : (vectorResult.mode === 'VECTOR_UNAVAILABLE' ? 'VECTOR_UNAVAILABLE' : 'VECTOR_NOT_CONFIGURED')));
-      return ApiResponse.success(res, products, 'Tìm kiếm hình ảnh thành công', 200, {
+            : (vectorResult.mode === 'VECTOR_UNAVAILABLE'
+              ? 'VECTOR_UNAVAILABLE'
+              : (categoryGateModes.includes(vectorResult.mode)
+                ? vectorResult.mode
+                : (vectorResult.mode === 'VECTOR_LOW_CONFIDENCE' ? 'VECTOR_LOW_CONFIDENCE' : 'VECTOR_NOT_CONFIGURED')))));
+      const visualMessage = visualMode === 'VECTOR_NO_FILTER_MATCH'
+        || ['VECTOR_LOW_CONFIDENCE', 'VECTOR_EMPTY', 'VECTOR_NO_FILTER_MATCH', ...categoryGateModes].includes(vectorResult.mode)
+        ? 'Không tìm thấy sản phẩm tương đồng đủ tin cậy.'
+        : 'Tìm kiếm hình ảnh thành công';
+      return ApiResponse.success(res, products, visualMessage, 200, {
         meta: {
           mode: visualMode,
           vectorDimension: vectorResult.vectorDimension || null,
           matchedVectorIds: vectorResult.productIds.length,
           vectorReady: vectorResult.mode === 'VECTOR',
+          minSimilarity: vectorResult.minSimilarity ?? null,
+          topSimilarity: vectorResult.matches?.[0]?.score ?? null,
           detectedCategory,
+          detectedCategoryName: vectorResult.detectedCategoryName || null,
+          categoryConfidence: vectorResult.categoryConfidence ?? null,
+          categoryThreshold: vectorResult.categoryThreshold ?? null,
+          categoryModel: vectorResult.categoryModel || null,
+          categoryFilter: vectorResult.categoryFilter || (category && category !== 'all' ? category : null),
+          categoryCached: Boolean(vectorResult.categoryCached),
           vectorError: vectorResult.error || null,
           analysis,
           aiProvider,
@@ -214,7 +226,7 @@ class ProductController {
       const {
         name, categoryId, basePrice, price, costPrice, tag, description,
         material, fit, lining, hardware, origin,
-        variants, color, size, stockQuantity, imageData, imageUrl, images
+        variants, color, size, stockQuantity, imageData, imageUrl, images, attributes
       } = req.body;
       const trimmedName = typeof name === 'string' ? name.trim() : '';
       const firstVariantPrice = Array.isArray(variants)
@@ -292,7 +304,8 @@ class ProductController {
         stockQuantity,
         imageData,
         imageUrl,
-        images
+        images,
+        attributes
       });
 
       cache.invalidatePrefix('products:', 'categories:', 'admin:stats', 'recommendations:');
@@ -307,7 +320,7 @@ class ProductController {
       const productId = Number(req.params.id);
       const {
         name, categoryId, basePrice, description, origin,
-        material, fit, lining, hardware, variants, images
+        material, fit, lining, hardware, variants, images, attributes
       } = req.body;
       const category = await ProductRepository.findCategoryById(Number(categoryId));
       if (!category) {
@@ -325,6 +338,7 @@ class ProductController {
         lining: lining ?? '',
         hardware: hardware ?? '',
         variants: Array.isArray(variants) ? variants : undefined,
+        attributes: Array.isArray(attributes) ? attributes : undefined,
         ...(images !== undefined ? { images } : {})
       });
       if (!updated) return ApiResponse.error(res, 'Không tìm thấy sản phẩm đang bán.', 404);

@@ -7,6 +7,7 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const { poolPromise, query } = require('../src/config/db');
 const { JWT_SECRET, SEPAY } = require('../src/config/env');
 const OrderService = require('../src/modules/orders/orders.service');
+const OrderRepository = require('../src/modules/orders/orders.repository');
 
 async function request(baseUrl, endpoint, { method = 'GET', token = null, body = null, headers = {} } = {}) {
   const finalHeaders = { ...headers };
@@ -48,15 +49,22 @@ async function run() {
   const customerToken = jwt.sign({ id: custUser.id, email: custUser.email, role: 'CUSTOMER', fullName: custUser.full_name }, JWT_SECRET, { expiresIn: '5m' });
 
   const prodRes = await query(`
-    SELECT TOP 1 p.id AS product_id, p.name, p.cost_price, pv.id AS variant_id, pv.stock_quantity, COALESCE(pv.variant_price, p.base_price) AS price
+    SELECT TOP 1 p.id AS product_id, p.name, p.cost_price, pv.id AS variant_id, pv.stock_quantity, pv.variant_price AS price
     FROM products p
     JOIN product_variants pv ON pv.product_id = p.id
-    WHERE p.is_active = 1 AND pv.stock_quantity >= 3
+    WHERE p.is_active = 1
+      AND pv.stock_quantity >= 3
+      AND pv.variant_price IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM inventory_units iu
+        WHERE iu.variant_id = pv.id AND iu.status = N'AVAILABLE'
+      )
   `);
   const sample = prodRes.recordset[0];
   assert.ok(sample, 'Cần có sản phẩm đủ tồn kho để test');
 
   let testOrderId = null;
+  let refundOrderId = null;
   let testRefundId = null;
   const unmatchedTxCode = `FT-UNMATCH-${Date.now()}`;
 
@@ -106,7 +114,15 @@ async function run() {
     testOrderId = createdOrder.orderId;
     assert.ok(testOrderId, 'Phải tạo được đơn COD test');
 
-    const shipRes = await request(baseUrl, `/orders/${testOrderId}/status`, { method: 'PUT', token: adminToken, body: { status: 'SHIPPED' } });
+    // Luồng trạng thái hiện hành: PENDING -> CONFIRMED -> SHIPPED -> COMPLETED.
+    const confirmedRes = await request(baseUrl, `/orders/${testOrderId}/status`, {
+      method: 'PUT', token: adminToken, body: { status: 'CONFIRMED' }
+    });
+    assert.strictEqual(confirmedRes.status, 200, 'Chuyển đơn sang CONFIRMED phải thành công');
+    const shipRes = await request(baseUrl, `/orders/${testOrderId}/status`, {
+      method: 'PUT', token: adminToken,
+      body: { status: 'SHIPPED', trackingCode: `TEST-TRACK-${Date.now()}` }
+    });
     assert.strictEqual(shipRes.status, 200);
     const compRes = await request(baseUrl, `/orders/${testOrderId}/status`, { method: 'PUT', token: adminToken, body: { status: 'COMPLETED' } });
     assert.strictEqual(compRes.status, 200);
@@ -128,18 +144,43 @@ async function run() {
     console.log('[PASS] 4. Luồng thu tiền COD, lịch sử trạng thái và biến động tồn kho');
 
     // 5. Partial refund + Over-refund guard + CSV server export consistency
+    // Chính sách refund yêu cầu đơn đã CANCELLED và đã thanh toán, nên tạo một
+    // đơn SePay riêng cho nhánh refund thay vì dùng đơn COD đã COMPLETED ở trên.
+    const refundOrder = await OrderService.createOrder({
+      fullName: custUser.full_name,
+      phone: '0909998877',
+      address: '15 Đồng Khởi, Q.1, TP.HCM',
+      paymentMethod: 'SEPAY_QR',
+      cartItems: [{ variantId: sample.variant_id, quantity: 1 }],
+      user: { id: custUser.id }
+    });
+    refundOrderId = refundOrder.orderId;
+    await OrderService.handleSepayWebhook(
+      { authorization: `Apikey ${SEPAY.apiKey}` },
+      {
+        id: `REFUND-${Date.now()}`,
+        transferType: 'in',
+        transferAmount: Number(sample.price),
+        content: `AURALIE ${refundOrder.orderCode}`
+      }
+    );
+    const refundOrderDb = await query('SELECT id FROM orders WHERE order_code = @code', { code: refundOrder.orderCode });
+    refundOrderId = refundOrderDb.recordset[0]?.id;
+    assert.ok(refundOrderId, 'Webhook SePay phải tạo order thật trước khi hủy để test refund');
+    await OrderRepository.cancelAndRestockOrder(refundOrderId, 'Tạo dữ liệu refund kiểm thử');
+
     const refundAmount = Math.min(100000, Math.floor(Number(sample.price) / 2));
     const overRefundRes = await request(baseUrl, '/admin/reports/refunds', {
       method: 'POST',
       token: adminToken,
-      body: { orderId: testOrderId, amount: Number(sample.price) + 100000, reason: 'Test hoàn vượt mức' }
+      body: { orderId: refundOrderId, amount: Number(sample.price) + 100000, reason: 'Test hoàn vượt mức' }
     });
     assert.strictEqual(overRefundRes.status, 400, 'Không được cho phép hoàn tiền vượt quá số đã thu');
 
     const validRefundRes = await request(baseUrl, '/admin/reports/refunds', {
       method: 'POST',
       token: adminToken,
-      body: { orderId: testOrderId, amount: refundAmount, reason: 'Hoàn một phần kiểm thử' }
+      body: { orderId: refundOrderId, amount: refundAmount, reason: 'Hoàn một phần kiểm thử' }
     });
     assert.strictEqual(validRefundRes.status, 201);
     testRefundId = validRefundRes.json.data.id;
@@ -193,6 +234,15 @@ async function run() {
       await query('DELETE FROM inventory_movements WHERE source_ref = (SELECT order_code FROM orders WHERE id = @id)', { id: testOrderId }).catch(() => {});
       await query('UPDATE product_variants SET stock_quantity = stock_quantity + 1 WHERE id = @vid', { vid: sample.variant_id }).catch(() => {});
       await query('DELETE FROM orders WHERE id = @id', { id: testOrderId }).catch(() => {});
+    }
+    if (refundOrderId) {
+      await query('DELETE FROM inventory_movements WHERE source_ref = (SELECT order_code FROM orders WHERE id = @id)', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM payment_transactions WHERE order_id = @id', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM order_status_history WHERE order_id = @id', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM inventory_unit_events WHERE order_id = @id OR order_item_id IN (SELECT id FROM order_items WHERE order_id = @id)', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM inventory_unit_allocations WHERE order_id = @id OR order_item_id IN (SELECT id FROM order_items WHERE order_id = @id)', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM order_items WHERE order_id = @id', { id: refundOrderId }).catch(() => {});
+      await query('DELETE FROM orders WHERE id = @id', { id: refundOrderId }).catch(() => {});
     }
     await query('DELETE FROM sepay_unmatched_transactions WHERE transaction_code = @code', { code: unmatchedTxCode }).catch(() => {});
     await new Promise(resolve => server.close(resolve));

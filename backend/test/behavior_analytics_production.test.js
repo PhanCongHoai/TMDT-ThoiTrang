@@ -36,7 +36,7 @@ async function run() {
     "SELECT TOP 1 u.id, u.email, u.full_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.role_name = 'CUSTOMER' AND COALESCE(u.is_active, 1) = 1 ORDER BY u.id"
   )).recordset[0];
   const productRow = (await query(
-    'SELECT TOP 1 id, name, base_price FROM products WHERE is_active = 1 ORDER BY id'
+    'SELECT TOP 1 p.id, p.name, pv.variant_price FROM products p JOIN product_variants pv ON pv.product_id = p.id WHERE p.is_active = 1 AND pv.variant_price IS NOT NULL ORDER BY p.id, pv.id'
   )).recordset[0];
 
   assert.ok(adminRow && custRow && productRow, 'Expected seeded admin, customer, and active product');
@@ -149,7 +149,7 @@ async function run() {
       body: {
         anonymous_id: anonId,
         session_id: sessId,
-        cart_items: [{ id: productRow.id, name: productRow.name, price: Number(productRow.base_price || 1000000), qty: 2 }]
+        cart_items: [{ id: productRow.id, name: productRow.name, price: Number(productRow.variant_price || 1000000), qty: 2 }]
       }
     });
     assert.equal(cartRes.status, 200);

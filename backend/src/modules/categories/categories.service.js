@@ -3,6 +3,28 @@ const { generateSlug } = require('../../utils/slug');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 
 class CategoryService {
+  static _attributeOptions(value) {
+    if (!value) return [];
+    if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean).slice(0, 100);
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.map(item => String(item).trim()).filter(Boolean).slice(0, 100) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  static _mapAttribute(row) {
+    return {
+      ...row,
+      is_active: Boolean(row.is_active),
+      is_required: Boolean(row.is_required),
+      is_filterable: Boolean(row.is_filterable),
+      is_system: Boolean(row.is_system),
+      options: this._attributeOptions(row.options_json)
+    };
+  }
+
   /**
    * Lấy danh sách danh mục kèm số lượng sản phẩm.
    * Công khai mặc định chỉ trả danh mục đang bật (is_active = 1) và còn sản phẩm hoạt động.
@@ -12,7 +34,7 @@ class CategoryService {
       SELECT c.id, c.name, c.slug, c.description, CAST(COALESCE(c.is_active, 1) AS BIT) AS is_active,
              COUNT(p.id) AS product_count
       FROM categories c
-      LEFT JOIN products p ON c.id = p.category_id ${includeEmpty ? '' : 'AND p.is_active = 1'}
+      LEFT JOIN products p ON c.id = p.category_id ${includeInactive ? '' : 'AND p.is_active = 1'}
       ${includeInactive ? '' : 'WHERE COALESCE(c.is_active, 1) = 1'}
       GROUP BY c.id, c.name, c.slug, c.description, c.is_active
       ${includeEmpty ? '' : 'HAVING COUNT(p.id) > 0'}
@@ -53,6 +75,116 @@ class CategoryService {
       GROUP BY c.id, c.name, c.slug, c.description, c.is_active
     `, { id });
     return res.recordset[0] || null;
+  }
+
+  static async getAttributes(categoryId, { includeInactive = false, includeSystem = true } = {}) {
+    const result = await query(`
+      SELECT id, category_id, attribute_code, attribute_name, data_type, options_json,
+             is_required, is_filterable, is_system, sort_order, is_active, created_at, updated_at
+      FROM category_attributes
+      WHERE category_id = @categoryId
+        ${includeInactive ? '' : 'AND is_active = 1'}
+        ${includeSystem ? '' : 'AND is_system = 0'}
+      ORDER BY sort_order ASC, id ASC
+    `, { categoryId });
+    return result.recordset.map(row => this._mapAttribute(row));
+  }
+
+  static async createAttribute(categoryId, { code, name, dataType = 'text', options = [], isRequired = false, isFilterable = false, sortOrder = 0 }) {
+    const category = await this.getById(categoryId);
+    if (!category) throw Object.assign(new Error('Không tìm thấy danh mục.'), { statusCode: 404 });
+
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    if (!cleanName || cleanName.length > 150) {
+      throw Object.assign(new Error('Tên thuộc tính phải từ 1 đến 150 ký tự.'), { statusCode: 400 });
+    }
+    const cleanCode = (generateSlug(typeof code === 'string' && code.trim() ? code : cleanName) || '')
+      .replace(/-/g, '_').slice(0, 100);
+    const allowedTypes = new Set(['text', 'number', 'select', 'textarea', 'boolean']);
+    const cleanType = String(dataType || 'text').toLowerCase();
+    if (!allowedTypes.has(cleanType)) {
+      throw Object.assign(new Error('Kiểu dữ liệu thuộc tính không hợp lệ.'), { statusCode: 400 });
+    }
+    const cleanOptions = this._attributeOptions(options);
+    if (cleanType === 'select' && cleanOptions.length === 0) {
+      throw Object.assign(new Error('Thuộc tính dạng danh sách phải có ít nhất một lựa chọn.'), { statusCode: 400 });
+    }
+    const duplicate = await query(
+      'SELECT id FROM category_attributes WHERE category_id = @categoryId AND attribute_code = @attributeCode',
+      { categoryId, attributeCode: cleanCode }
+    );
+    if (duplicate.recordset.length) {
+      throw Object.assign(new Error(`Mã thuộc tính "${cleanCode}" đã tồn tại trong danh mục.`), { statusCode: 409 });
+    }
+
+    const result = await query(`
+      INSERT INTO category_attributes
+        (category_id, attribute_code, attribute_name, data_type, options_json, is_required, is_filterable, is_system, sort_order, is_active)
+      OUTPUT INSERTED.id, INSERTED.category_id, INSERTED.attribute_code, INSERTED.attribute_name,
+             INSERTED.data_type, INSERTED.options_json, INSERTED.is_required, INSERTED.is_filterable,
+             INSERTED.is_system, INSERTED.sort_order, INSERTED.is_active, INSERTED.created_at, INSERTED.updated_at
+      VALUES (@categoryId, @attributeCode, @attributeName, @dataType, @optionsJson,
+              @isRequired, @isFilterable, 0, @sortOrder, 1)
+    `, {
+      categoryId,
+      attributeCode: cleanCode,
+      attributeName: cleanName,
+      dataType: cleanType,
+      optionsJson: cleanOptions.length ? JSON.stringify(cleanOptions) : null,
+      isRequired: isRequired ? 1 : 0,
+      isFilterable: isFilterable ? 1 : 0,
+      sortOrder: Number.isInteger(Number(sortOrder)) ? Number(sortOrder) : 0
+    });
+    return this._mapAttribute(result.recordset[0]);
+  }
+
+  static async updateAttribute(categoryId, attributeId, { name, dataType, options, isRequired, isFilterable, sortOrder, isActive }) {
+    const current = (await this.getAttributes(categoryId, { includeInactive: true, includeSystem: true }))
+      .find(item => Number(item.id) === Number(attributeId));
+    if (!current) throw Object.assign(new Error('Không tìm thấy thuộc tính.'), { statusCode: 404 });
+    if (current.is_system && isActive === false) {
+      throw Object.assign(new Error('Không thể tắt thuộc tính hệ thống.'), { statusCode: 400 });
+    }
+    const cleanName = name === undefined ? current.attribute_name : String(name).trim();
+    const cleanType = String(dataType === undefined ? current.data_type : dataType).toLowerCase();
+    const cleanOptions = options === undefined ? current.options : this._attributeOptions(options);
+    if (!cleanName || cleanName.length > 150) throw Object.assign(new Error('Tên thuộc tính không hợp lệ.'), { statusCode: 400 });
+    if (!['text', 'number', 'select', 'textarea', 'boolean'].includes(cleanType)) {
+      throw Object.assign(new Error('Kiểu dữ liệu thuộc tính không hợp lệ.'), { statusCode: 400 });
+    }
+    if (cleanType === 'select' && !cleanOptions.length) {
+      throw Object.assign(new Error('Thuộc tính dạng danh sách phải có lựa chọn.'), { statusCode: 400 });
+    }
+    const result = await query(`
+      UPDATE category_attributes
+      SET attribute_name = @attributeName,
+          data_type = @dataType,
+          options_json = @optionsJson,
+          is_required = @isRequired,
+          is_filterable = @isFilterable,
+          sort_order = @sortOrder,
+          is_active = @isActive,
+          updated_at = SYSUTCDATETIME()
+      OUTPUT INSERTED.id, INSERTED.category_id, INSERTED.attribute_code, INSERTED.attribute_name,
+             INSERTED.data_type, INSERTED.options_json, INSERTED.is_required, INSERTED.is_filterable,
+             INSERTED.is_system, INSERTED.sort_order, INSERTED.is_active, INSERTED.created_at, INSERTED.updated_at
+      WHERE id = @attributeId AND category_id = @categoryId
+    `, {
+      categoryId,
+      attributeId,
+      attributeName: cleanName,
+      dataType: cleanType,
+      optionsJson: cleanOptions.length ? JSON.stringify(cleanOptions) : null,
+      isRequired: isRequired === undefined ? (current.is_required ? 1 : 0) : (isRequired ? 1 : 0),
+      isFilterable: isFilterable === undefined ? (current.is_filterable ? 1 : 0) : (isFilterable ? 1 : 0),
+      sortOrder: Number.isInteger(Number(sortOrder)) ? Number(sortOrder) : current.sort_order,
+      isActive: isActive === undefined ? (current.is_active ? 1 : 0) : (isActive ? 1 : 0)
+    });
+    return this._mapAttribute(result.recordset[0]);
+  }
+
+  static async toggleAttribute(categoryId, attributeId, isActive) {
+    return this.updateAttribute(categoryId, attributeId, { isActive });
   }
 
   /**

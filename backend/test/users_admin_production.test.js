@@ -67,7 +67,7 @@ async function main() {
     const setGoldRes = await fetch(`${BASE_URL}/users/${testUserId}`, {
       method: 'PUT',
       headers: adminHeaders,
-      body: JSON.stringify({ vipTier: 'GOLD', roleName: 'CUSTOMER', reason: 'Khởi tạo hạng kiểm thử' })
+      body: JSON.stringify({ vipTier: 'GOLD', reason: 'Khởi tạo hạng kiểm thử' })
     });
     assert.equal(setGoldRes.status, 200);
 
@@ -93,7 +93,7 @@ async function main() {
     const updRes = await fetch(`${BASE_URL}/users/${testUserId}`, {
       method: 'PUT',
       headers: adminHeaders,
-      body: JSON.stringify({ vipTier: 'VIP', roleName: 'CUSTOMER', reason: 'Nâng hạng VIP kiểm thử production' })
+      body: JSON.stringify({ vipTier: 'VIP', reason: 'Nâng hạng VIP kiểm thử production' })
     });
     const updJson = await updRes.json();
     assert.equal(updRes.status, 200);

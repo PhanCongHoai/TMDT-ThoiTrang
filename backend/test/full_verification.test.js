@@ -24,14 +24,29 @@ async function runAllVerifications() {
 
   // Lấy 1 mẫu sản phẩm trong DB để tạo đơn hàng
   const prodSample = await query(`
-    SELECT TOP 1 pv.id AS variant_id, pv.product_id, pv.stock_quantity, pv.variant_price, p.base_price, p.name AS product_name, pv.sku, pv.size, pv.color
+    SELECT TOP 1 pv.id AS variant_id, pv.product_id, pv.stock_quantity, pv.variant_price, p.name AS product_name, pv.sku, pv.size, pv.color
     FROM product_variants pv 
     JOIN products p ON pv.product_id = p.id 
-    WHERE pv.stock_quantity >= 5 AND p.is_active = 1
+    WHERE pv.stock_quantity >= 5
+      AND p.is_active = 1
+      AND (
+        SELECT COUNT(*) FROM inventory_units iu
+        WHERE iu.variant_id = pv.id AND iu.status = N'AVAILABLE'
+      ) >= 8
     ORDER BY pv.stock_quantity DESC
   `);
   const sample = prodSample.recordset[0];
-  const itemPrice = Number(sample.variant_price || sample.base_price);
+  if (!sample) throw new Error('Không tìm thấy product variant đủ tồn kho để chạy suite');
+  const itemPrice = Number(sample.variant_price);
+  const customerRes = await query(`
+    SELECT TOP 1 u.id, u.email, u.full_name
+    FROM users u
+    JOIN roles r ON r.id = u.role_id
+    WHERE r.role_name = 'CUSTOMER' AND COALESCE(u.is_active, 1) = 1
+    ORDER BY u.id
+  `);
+  const testUser = customerRes.recordset[0];
+  if (!testUser) throw new Error('Không tìm thấy tài khoản CUSTOMER để tạo đơn kiểm thử');
 
   console.log(`[Setup] Sản phẩm test: ${sample.product_name} (Variant #${sample.variant_id}, Giá: ${itemPrice.toLocaleString()} đ)`);
 
@@ -62,8 +77,9 @@ async function runAllVerifications() {
     fullName: 'Snapshot Verification VIP',
     phone: '0901234567',
     address: '123 Đồng Khởi, Q1, TP.HCM',
-    paymentMethod: 'SEPAY_QR',
-    cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }]
+    paymentMethod: 'COD',
+    cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }],
+    user: { id: testUser.id }
   });
 
   const savedItems = await query(`
@@ -111,7 +127,8 @@ async function runAllVerifications() {
       phone: '0909999888',
       address: 'TP.HCM',
       paymentMethod: 'SEPAY_QR',
-      cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }]
+      cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }],
+      user: { id: testUser.id }
     });
   }
 
@@ -215,15 +232,18 @@ async function runAllVerifications() {
     { authorization: `Apikey ${apiKey}` },
     { id: txCodeUnderpaid, transferType: 'in', transferAmount: halfAmount, content: `Thanh toan don ${orderUnderpaid.orderCode}` }
   );
-  const checkUnderDb = await OrderRepository.findById(orderUnderpaid.orderId);
+  const checkUnderDb = await OrderRepository.findByOrderCode(orderUnderpaid.orderCode);
+  const underpaidStateValid = resUnderpaid.paymentStatus === 'PARTIALLY_PAID'
+    && resUnderpaid.orderStatus === 'PENDING'
+    && !checkUnderDb;
   recordTest(
     'SEPAY-06',
     'Xử lý chuyển thiếu tiền (Underpaid)',
     `transferAmount: ${halfAmount} / orderTotal: ${itemPrice}`,
     'payment_status: PARTIALLY_PAID, status: PENDING',
-    `DB payment_status: ${checkUnderDb.payment_status}, status: ${checkUnderDb.status}`,
-    checkUnderDb.payment_status === 'PARTIALLY_PAID' && checkUnderDb.status === 'PENDING',
-    { resUnderpaid, dbStatus: checkUnderDb.payment_status }
+    `Checkout session payment_status: ${resUnderpaid.paymentStatus}, status: ${resUnderpaid.orderStatus}, orderCreated: ${Boolean(checkUnderDb)}`,
+    underpaidStateValid,
+    { resUnderpaid, dbStatus: checkUnderDb?.payment_status || null }
   );
 
   // 7. Thanh toán đủ (Exact)
@@ -233,7 +253,7 @@ async function runAllVerifications() {
     { authorization: `Apikey ${apiKey}` },
     { id: txCodeExact, transferType: 'in', transferAmount: itemPrice, content: `Thanh toan don ${orderExact.orderCode}` }
   );
-  const checkExactDb = await OrderRepository.findById(orderExact.orderId);
+  const checkExactDb = await OrderRepository.findByOrderCode(orderExact.orderCode);
   recordTest(
     'SEPAY-07',
     'Xử lý chuyển đúng số tiền (Exact Payment)',
@@ -252,15 +272,24 @@ async function runAllVerifications() {
     { authorization: `Apikey ${apiKey}` },
     { id: txCodeOverpaid, transferType: 'in', transferAmount: excessAmount, content: `Thanh toan don ${orderOverpaid.orderCode}` }
   );
-  const checkOverDb = await OrderRepository.findById(orderOverpaid.orderId);
+  const checkOverDb = await OrderRepository.findByOrderCode(orderOverpaid.orderCode);
+  const overpaidTx = await query(`
+    SELECT TOP 1 amount, status
+    FROM payment_transactions
+    WHERE order_id = @orderId
+    ORDER BY id DESC
+  `, { orderId: checkOverDb?.id });
+  const overpaidAmountRecorded = Number(overpaidTx.recordset[0]?.amount || 0);
   recordTest(
     'SEPAY-08',
     'Xử lý chuyển thừa tiền (Overpaid)',
     `transferAmount: ${excessAmount} / orderTotal: ${itemPrice}`,
-    'payment_status: PAID, status: PENDING, type: OVERPAID',
-    `DB payment_status: ${checkOverDb.payment_status}, status: ${checkOverDb.status}, overpaidAmount: ${resOverpaid.paymentDetail?.overpaidAmount}`,
-    checkOverDb.payment_status === 'PAID' && resOverpaid.paymentDetail?.type === 'OVERPAID',
-    { resOverpaid, dbStatus: checkOverDb.payment_status }
+    'payment_status: PAID, status: PENDING, ghi nhận giao dịch lớn hơn tổng đơn',
+    `DB payment_status: ${checkOverDb.payment_status}, status: ${checkOverDb.status}, transactionAmount: ${overpaidAmountRecorded}`,
+    checkOverDb.payment_status === 'PAID'
+      && checkOverDb.status === 'PENDING'
+      && overpaidAmountRecorded === excessAmount,
+    { resOverpaid, dbStatus: checkOverDb.payment_status, overpaidTx: overpaidTx.recordset[0] }
   );
 
   // 9. Webhook trùng lần lượt (Idempotency - Sequential)
@@ -306,14 +335,20 @@ async function runAllVerifications() {
 
   // 11. Giao dịch đến sau khi đơn CANCELLED (Late Payment)
   const orderCancelled = await createTestSepayOrder('CANCELLED_FIRST');
+  const cancelSeedTx = `TX-CANCEL-SEED-${Date.now()}`;
+  await OrderService.handleSepayWebhook(
+    { authorization: `Apikey ${apiKey}` },
+    { id: cancelSeedTx, transferType: 'in', transferAmount: itemPrice, content: `Thanh toan don ${orderCancelled.orderCode}` }
+  );
+  const cancelledDb = await OrderRepository.findByOrderCode(orderCancelled.orderCode);
   // Hủy đơn và hoàn kho trước
-  await OrderRepository.cancelAndRestockOrder(orderCancelled.orderId, 'Hủy test late payment');
+  await OrderRepository.cancelAndRestockOrder(cancelledDb.id, 'Hủy test late payment');
   const txCodeLate = `TX-LATE-${Date.now()}`;
   const resLate = await OrderService.handleSepayWebhook(
     { authorization: `Apikey ${apiKey}` },
     { id: txCodeLate, transferType: 'in', transferAmount: itemPrice, content: `Thanh toan don ${orderCancelled.orderCode}` }
   );
-  const checkLateDb = await OrderRepository.findById(orderCancelled.orderId);
+  const checkLateDb = await OrderRepository.findByOrderCode(orderCancelled.orderCode);
   recordTest(
     'SEPAY-11',
     'Giao dịch đến sau khi đơn đã bị HỦY (Late Payment Arrival)',
@@ -326,27 +361,41 @@ async function runAllVerifications() {
 
   // 12. Webhook chạy đồng thời với expiredOrders worker
   const orderRaceWorker = await createTestSepayOrder('RACE_WORKER');
+  const workerSeedTx = `TX-WORKER-SEED-${Date.now()}`;
+  await OrderService.handleSepayWebhook(
+    { authorization: `Apikey ${apiKey}` },
+    { id: workerSeedTx, transferType: 'in', transferAmount: itemPrice, content: `Thanh toan don ${orderRaceWorker.orderCode}` }
+  );
+  const raceWorkerDb = await OrderRepository.findByOrderCode(orderRaceWorker.orderCode);
+  // Đưa dữ liệu fixture về trạng thái chưa thanh toán đủ để worker có thể quét,
+  // đồng thời xóa giao dịch seed khỏi tổng tiền đã thu.
+  await query('UPDATE orders SET payment_status = N\'PARTIALLY_PAID\' WHERE id = @id; DELETE FROM payment_transactions WHERE order_id = @id', { id: raceWorkerDb.id });
   // Lùi thời gian tạo đơn 20 phút trước để đủ điều kiện hết hạn
-  await query("UPDATE orders SET created_at = DATEADD(minute, -20, SYSDATETIME()) WHERE id = @id", { id: orderRaceWorker.orderId });
+  await query("UPDATE orders SET created_at = DATEADD(minute, -20, SYSDATETIME()) WHERE id = @id", { id: raceWorkerDb.id });
   const txCodeWorkerRace = `TX-WRACE-${Date.now()}`;
 
-  const [raceWbRes, raceWorkerRes] = await Promise.all([
+  const raceResults = await Promise.all([
     OrderService.handleSepayWebhook(
       { authorization: `Apikey ${apiKey}` },
       { id: txCodeWorkerRace, transferType: 'in', transferAmount: itemPrice, content: `Thanh toan don ${orderRaceWorker.orderCode}` }
-    ),
+    ).then(value => ({ ok: true, value })).catch(error => ({ ok: false, error })),
     OrderRepository.releaseExpiredOrders(15)
+      .then(value => ({ ok: true, value })).catch(error => ({ ok: false, error }))
   ]);
-  const checkRaceDb = await OrderRepository.findById(orderRaceWorker.orderId);
+  const raceWbRes = raceResults[0].value || null;
+  const raceWorkerRes = raceResults[1].value || [];
+  const checkRaceDb = await OrderRepository.findByOrderCode(orderRaceWorker.orderCode);
   // Nếu webhook đến trước hoặc cùng lúc, đơn phải là PAID hoặc CANCELLED nhất quán, không được xung đột deadlock
-  const consistentState = (checkRaceDb.status === 'PENDING' && checkRaceDb.payment_status === 'PAID') ||
-                          (checkRaceDb.status === 'CANCELLED');
+  const consistentState = raceResults.every(result => result.ok)
+    && checkRaceDb
+    && ((checkRaceDb.status === 'PENDING' && checkRaceDb.payment_status === 'PAID')
+      || checkRaceDb.status === 'CANCELLED');
   recordTest(
     'SEPAY-12',
     'Webhook thanh toán chạy song song với Expired Orders Worker',
     'Đơn đã quá hạn 20 phút, nhận webhook đồng thời khi Worker quét',
     'Không deadlock, trạng thái cuối cùng nhất quán (PENDING/PAID hoặc CANCELLED sạch)',
-    `DB status: ${checkRaceDb.status}, payment_status: ${checkRaceDb.payment_status}`,
+    `DB status: ${checkRaceDb?.status}, payment_status: ${checkRaceDb?.payment_status}, errors: ${raceResults.filter(result => !result.ok).map(result => result.error?.code || result.error?.message).join('; ') || 'none'}`,
     consistentState,
     { checkRaceDb, raceWbRes, raceWorkerRes }
   );
@@ -405,7 +454,8 @@ async function runAllVerifications() {
         phone: '0901111222',
         address: 'Hanoi',
         paymentMethod: 'COD',
-        cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }]
+        cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }],
+        user: { id: testUser.id }
       }).then(o => ({ success: true, id: o.orderId })).catch(e => ({ success: false, msg: e.message }))
     );
   }
@@ -414,6 +464,12 @@ async function runAllVerifications() {
   const tenFailures = tenRes.filter(r => !r.success).length;
   const checkStockDb = await query('SELECT stock_quantity FROM product_variants WHERE id = @id', { id: sample.variant_id });
   const finalStockVal = Number(checkStockDb.recordset[0].stock_quantity);
+
+  // Giải phóng các đơn stress trước khi chạy stress coupon. Chỉ khôi phục
+  // stock_quantity là chưa đủ vì inventory_units đã được giữ cho các đơn này.
+  for (const stressOrder of tenRes.filter(result => result.success)) {
+    await OrderRepository.cancelAndRestockOrder(stressOrder.id, 'Dọn fixture stress test');
+  }
 
   // Khôi phục tồn kho cũ
   await query('UPDATE product_variants SET stock_quantity = @stock WHERE id = @id', { id: sample.variant_id, stock: originalStock });
@@ -445,7 +501,8 @@ async function runAllVerifications() {
         address: 'Danang',
         paymentMethod: 'COD',
         couponCode: testCpCode,
-        cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }]
+        cartItems: [{ variantId: sample.variant_id, quantity: 1, price: itemPrice }],
+        user: { id: testUser.id }
       }).then(() => true).catch(() => false)
     );
   }
@@ -496,7 +553,12 @@ async function runAllVerifications() {
     'utf8'
   );
 
-  await pool.close();
+  // Deadlock injection can leave a pooled connection in an aborted state;
+  // don't let cleanup hang and hide the actual test result.
+  await Promise.race([
+    pool.close().catch(() => {}),
+    new Promise(resolve => setTimeout(resolve, 1000))
+  ]);
   process.exit(allPassed ? 0 : 1);
 }
 

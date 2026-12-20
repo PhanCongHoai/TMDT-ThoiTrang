@@ -238,6 +238,41 @@
         </div>
 
         <div id="admin-products-notice" role="status" class="admin-products-notice"></div>
+        <section class="admin-product-stock-summary" aria-label="Tổng quan tồn kho sản phẩm">
+          <div class="admin-product-stock-kpis">
+            <article class="admin-product-stock-kpi is-products">
+              <span>Tổng sản phẩm</span>
+              <strong id="admin-product-total-count">—</strong>
+            </article>
+            <article class="admin-product-stock-kpi is-inventory">
+              <span>Tổng tồn kho</span>
+              <strong id="admin-product-total-stock">—</strong>
+            </article>
+            <article class="admin-product-stock-kpi is-low-stock">
+              <span>Sắp hết hàng</span>
+              <strong id="admin-product-low-stock-count">—</strong>
+            </article>
+            <article class="admin-product-stock-kpi is-out-stock">
+              <span>Hết hàng</span>
+              <strong id="admin-product-out-stock-count">—</strong>
+            </article>
+          </div>
+          <div class="admin-product-stock-status">
+            <h4>Tình trạng kho</h4>
+            <div class="admin-product-stock-status-row">
+              <div class="admin-product-stock-status-label"><span>Còn hàng bình thường</span><strong id="admin-product-normal-stock-percent">0%</strong></div>
+              <div class="admin-product-stock-progress"><span class="is-normal" id="admin-product-normal-stock-bar"></span></div>
+            </div>
+            <div class="admin-product-stock-status-row">
+              <div class="admin-product-stock-status-label"><span>Sắp hết hàng</span><strong id="admin-product-low-stock-percent">0%</strong></div>
+              <div class="admin-product-stock-progress"><span class="is-low" id="admin-product-low-stock-bar"></span></div>
+            </div>
+            <div class="admin-product-stock-status-row">
+              <div class="admin-product-stock-status-label"><span>Hết hàng</span><strong id="admin-product-out-stock-percent">0%</strong></div>
+              <div class="admin-product-stock-progress"><span class="is-out" id="admin-product-out-stock-bar"></span></div>
+            </div>
+          </div>
+        </section>
         <div class="table-responsive-wrapper">
           <table class="admin-table">
             <thead>
@@ -306,7 +341,7 @@
                 <th>Mô Tả Danh Mục</th>
                 <th style="width: 135px; text-align: center; white-space: nowrap;">Số Lượng SP</th>
                 <th style="width: 135px; text-align: center; white-space: nowrap;">Trạng Thái</th>
-                <th style="width: 170px; text-align: center; white-space: nowrap;">Thao Tác</th>
+                <th style="width: 300px; text-align: center; white-space: nowrap;">Thao Tác</th>
               </tr>
             </thead>
             <tbody id="admin-categories-tbody">
@@ -1009,9 +1044,8 @@
         <div
           style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:1.25rem;">
           <div>
-            <h3 style="margin:0; font-family:var(--font-serif);">AI Product Demand Forecasting & Model Lifecycle</h3>
-            <p style="margin:4px 0 0; font-size:0.85rem; color:var(--text-muted);">Dự báo nhu cầu 7 / 14 / 30 ngày, gợi
-              ý nhập kho và giám sát độ chính xác mô hình LightGBM</p>
+            <h3 style="margin:0; font-family:var(--font-serif);">Dự báo bán chạy &amp; cảnh báo tồn kho</h3>
+            <p style="margin:4px 0 0; font-size:0.85rem; color:var(--text-muted);">Kết hợp hành vi khách hàng, tồn kho và LightGBM để xếp hạng nhu cầu 7 / 14 / 30 ngày; không tự động nhập hàng.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <select id="ai-horizon-select" onchange="window.loadAIForecasting(this.value)"
@@ -1049,6 +1083,10 @@
             <div style="font-size:12px; color:#9b2c2c;">Nguy Cơ Thiếu Hàng</div>
             <div id="ai-low-stock-count" style="font-size:22px; font-weight:700; color:#c53030; margin-top:4px;">0</div>
           </div>
+          <div style="padding:14px; background:#fffaf0; border:1px solid #f6e0a8; border-radius:8px;">
+            <div style="font-size:12px; color:#975a16;">Sản Phẩm Nhu Cầu Cao</div>
+            <div id="ai-high-demand-count" style="font-size:22px; font-weight:700; color:#975a16; margin-top:4px;">0</div>
+          </div>
           <div style="padding:14px; background:#faf8f5; border:1px solid #e5dfd5; border-radius:8px;">
             <div style="font-size:12px; color:#666;">Mô Hình Đang Chạy</div>
             <div id="ai-active-version" style="font-size:15px; font-weight:700; color:#111; margin-top:6px;">—</div>
@@ -1067,7 +1105,7 @@
           </div>
         </div>
 
-        <h4 style="margin:0 0 10px;">Top Sản Phẩm Dự Báo Bán Chạy & Đề Xuất Nhập Kho</h4>
+        <h4 style="margin:0 0 10px;">Xếp hạng sản phẩm theo hành vi + nhu cầu dự báo</h4>
         <div class="admin-table-responsive" style="margin-bottom:1.5rem;">
           <table class="admin-table">
             <thead>
@@ -1075,17 +1113,19 @@
                 <th>Sản Phẩm</th>
                 <th>Danh Mục</th>
                 <th>Tồn Kho</th>
+                <th>Hành Vi</th>
                 <th>Bán 7d Qua</th>
                 <th>Dự Báo Kỳ Này</th>
+                <th>Điểm Nhu Cầu</th>
                 <th>Khoảng Tin Cậy</th>
-                <th>Tăng Trưởng</th>
+                <th>Áp Lực Kho</th>
                 <th>Xu Hướng</th>
-                <th>Đề Xuất Nhập</th>
+                <th>Cảnh Báo</th>
               </tr>
             </thead>
             <tbody id="ai-forecast-tbody">
               <tr>
-                <td colspan="9" style="text-align:center;">Đang tải dự báo AI...</td>
+                <td colspan="11" style="text-align:center;">Đang tải dự báo...</td>
               </tr>
             </tbody>
           </table>
@@ -1391,6 +1431,59 @@
             onclick="window.closeCategoryModal()">
             Hủy
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL QUẢN LÝ THUỘC TÍNH ĐỘNG THEO DANH MỤC -->
+  <div id="admin-category-attributes-modal" class="modal-overlay" aria-hidden="true"
+    onclick="if (event.target === this) window.closeCategoryAttributesModal()">
+    <div class="modal-container" style="max-width: 760px; padding: 2rem;">
+      <button type="button" class="modal-close-btn" onclick="window.closeCategoryAttributesModal()">&times;</button>
+      <div style="background: var(--primary-dark); color: var(--accent-gold); padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.25rem;">
+        <i class="fa-solid fa-sliders"></i>
+        THUỘC TÍNH DANH MỤC: <span id="category-attributes-modal-name">--</span>
+      </div>
+      <div id="admin-category-attributes-list" style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1.25rem;"></div>
+      <form id="admin-category-attribute-form" onsubmit="window.saveCategoryAttribute(event)" style="display:flex;flex-direction:column;gap:0.75rem;">
+        <input type="hidden" id="category-attribute-category-id">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+          <label style="font-weight:600;">Tên thuộc tính *
+            <input id="category-attribute-name" type="text" required maxlength="150" placeholder="Ví dụ: Nồng độ nước hoa"
+              style="width:100%;margin-top:0.3rem;padding:0.55rem;border:1px solid var(--border-light);border-radius:6px;">
+          </label>
+          <label style="font-weight:600;">Mã thuộc tính
+            <input id="category-attribute-code" type="text" maxlength="100" placeholder="Tự tạo nếu để trống"
+              style="width:100%;margin-top:0.3rem;padding:0.55rem;border:1px solid var(--border-light);border-radius:6px;">
+          </label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+          <label style="font-weight:600;">Kiểu dữ liệu
+            <select id="category-attribute-type" style="width:100%;margin-top:0.3rem;padding:0.55rem;border:1px solid var(--border-light);border-radius:6px;">
+              <option value="text">Văn bản ngắn</option>
+              <option value="textarea">Văn bản dài</option>
+              <option value="number">Số</option>
+              <option value="select">Danh sách lựa chọn</option>
+              <option value="boolean">Có / Không</option>
+            </select>
+          </label>
+          <label style="font-weight:600;">Thứ tự hiển thị
+            <input id="category-attribute-sort" type="number" value="100" min="0" step="1"
+              style="width:100%;margin-top:0.3rem;padding:0.55rem;border:1px solid var(--border-light);border-radius:6px;">
+          </label>
+        </div>
+        <label style="font-weight:600;">Các lựa chọn (chỉ dùng cho kiểu danh sách, phân cách bằng dấu phẩy)
+          <input id="category-attribute-options" type="text" placeholder="Ví dụ: 30ml, 50ml, 100ml"
+            style="width:100%;margin-top:0.3rem;padding:0.55rem;border:1px solid var(--border-light);border-radius:6px;">
+        </label>
+        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:600;">
+          <input id="category-attribute-required" type="checkbox"> Bắt buộc nhập khi tạo sản phẩm
+        </label>
+        <div style="display:flex;gap:0.75rem;margin-top:0.25rem;">
+          <button type="submit" class="btn-primary-luxury" style="flex:1;justify-content:center;padding:0.7rem;">
+            <i class="fa-solid fa-plus"></i> Thêm thuộc tính
+          </button>
+          <button type="button" class="btn-primary-luxury" style="background:#555;padding:0.7rem 1rem;" onclick="window.closeCategoryAttributesModal()">Đóng</button>
         </div>
       </form>
     </div>

@@ -21,6 +21,10 @@ router.get('/admin', verifyToken, requireAdmin, async (req, res, next) => {
     });
   } catch (error) { next(error); }
 });
+router.get('/:id/attributes', verifyToken, requireAdmin, CategoryController.getAttributes);
+router.post('/:id/attributes', verifyToken, requireAdmin, CategoryController.createAttribute);
+router.put('/:id/attributes/:attributeId', verifyToken, requireAdmin, CategoryController.updateAttribute);
+router.patch('/:id/attributes/:attributeId/status', verifyToken, requireAdmin, CategoryController.toggleAttribute);
 router.get('/:id', CategoryController.getById);
 
 // Admin-only endpoints (Yêu cầu quyền Quản trị viên)

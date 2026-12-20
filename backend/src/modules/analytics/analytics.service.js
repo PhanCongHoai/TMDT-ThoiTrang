@@ -1268,7 +1268,7 @@ class AnalyticsService {
       return {
         forecastBaseDate: null,
         horizonDays: horizon,
-        summary: { totalProducts: 0, upCount: 0, downCount: 0, lowStockCount: 0 },
+        summary: { totalProducts: 0, upCount: 0, downCount: 0, lowStockCount: 0, highDemandCount: 0, criticalStockCount: 0 },
         items: [],
         pagination: buildPaginationMeta(0, pg.page, pg.limit)
       };
@@ -1281,7 +1281,9 @@ class AnalyticsService {
         COUNT(*) AS total_products,
         SUM(CASE WHEN pf.trend_direction = 'UP' THEN 1 ELSE 0 END) AS up_count,
         SUM(CASE WHEN pf.trend_direction = 'DOWN' THEN 1 ELSE 0 END) AS down_count,
-        SUM(CASE WHEN pf.low_stock_risk = 1 THEN 1 ELSE 0 END) AS low_stock_count
+        SUM(CASE WHEN pf.low_stock_risk = 1 THEN 1 ELSE 0 END) AS low_stock_count,
+        SUM(CASE WHEN pf.demand_score >= 70 THEN 1 ELSE 0 END) AS high_demand_count,
+        SUM(CASE WHEN pf.low_stock_risk = 1 AND pf.stock_pressure_score >= 80 THEN 1 ELSE 0 END) AS critical_stock_count
       FROM ProductForecasts pf
       WHERE pf.forecast_base_date = @baseDate AND pf.horizon_days = @horizon${extraWhere}
     `, { baseDate, horizon });
@@ -1315,12 +1317,16 @@ class AnalyticsService {
         CAST(pf.growth_rate_percent AS FLOAT) AS growth_rate_percent,
         pf.recommended_restock_qty,
         pf.low_stock_risk,
+        CAST(pf.demand_score AS FLOAT) AS demand_score,
+        CAST(pf.behavior_score AS FLOAT) AS behavior_score,
+        CAST(pf.stock_pressure_score AS FLOAT) AS stock_pressure_score,
+        pf.alert_reason,
         pf.model_version
       FROM ProductForecasts pf
       JOIN products p ON pf.product_id = p.id
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE pf.forecast_base_date = @baseDate AND pf.horizon_days = @horizon${extraWhere}
-      ORDER BY pf.predicted_quantity DESC, pf.product_id ASC
+      ORDER BY pf.demand_score DESC, pf.predicted_quantity DESC, pf.product_id ASC
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `, { baseDate, horizon, offset: pg.offset, limit: pg.limit });
 
@@ -1331,7 +1337,9 @@ class AnalyticsService {
         totalProducts: total,
         upCount: Number(sumRow.up_count || 0),
         downCount: Number(sumRow.down_count || 0),
-        lowStockCount: Number(sumRow.low_stock_count || 0)
+        lowStockCount: Number(sumRow.low_stock_count || 0),
+        highDemandCount: Number(sumRow.high_demand_count || 0),
+        criticalStockCount: Number(sumRow.critical_stock_count || 0)
       },
       items: itemsRes.recordset,
       pagination: buildPaginationMeta(total, pg.page, pg.limit)
@@ -1345,7 +1353,11 @@ class AnalyticsService {
              CAST(confidence_low AS FLOAT) AS confidence_low,
              CAST(confidence_high AS FLOAT) AS confidence_high,
              trend_direction, CAST(growth_rate_percent AS FLOAT) AS growth_rate_percent,
-             recommended_restock_qty, low_stock_risk, model_version
+             recommended_restock_qty, low_stock_risk,
+             CAST(demand_score AS FLOAT) AS demand_score,
+             CAST(behavior_score AS FLOAT) AS behavior_score,
+             CAST(stock_pressure_score AS FLOAT) AS stock_pressure_score,
+             alert_reason, model_version
       FROM ProductForecasts
       WHERE product_id = @productId
       ORDER BY forecast_base_date DESC, horizon_days ASC

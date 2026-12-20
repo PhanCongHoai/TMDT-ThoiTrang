@@ -3,6 +3,7 @@ const { sql, poolPromise, query } = require('../../config/db');
 const { revenueReport, revenueOrders } = require('./revenue.repository');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const OrderRepository = require('../orders/orders.repository');
+const { emitRevenueChanged } = require('./revenue.events');
 
 const { periodExpressions: PERIOD_EXPRESSIONS } = require('./report-period');
 
@@ -1049,6 +1050,7 @@ class AdminReportsRepository {
       }
 
       await transaction.commit();
+      emitRevenueChanged({ source: 'refund_created', orderId: cleanOrderId, refundId: insertRes.recordset[0]?.id || null });
       return insertRes.recordset[0];
     } catch (error) {
       await transaction.rollback().catch(() => {});
@@ -1177,6 +1179,7 @@ class AdminReportsRepository {
                   @bankName, @bankAccountName, @bankAccountNumber, @customerNote)
         `);
       await transaction.commit();
+      emitRevenueChanged({ source: 'refund_requested', orderId: cleanOrderId, refundId: insertRes.recordset[0]?.id || null });
       return insertRes.recordset[0];
     } catch (error) {
       await transaction.rollback().catch(() => {});
@@ -1287,6 +1290,7 @@ class AdminReportsRepository {
       }
 
       await transaction.commit();
+      emitRevenueChanged({ source: 'refund_status_changed', orderId: existing.order_id, refundId: id, status: cleanStatus });
       return updated.recordset[0];
     } catch (error) {
       await transaction.rollback().catch(() => {});

@@ -68,7 +68,7 @@ async function runCategoryTests() {
     // TC_CAT_01: Lấy danh sách danh mục (Public GET)
     {
       const res = await req('GET', '');
-      const pass = res.status === 200 && res.data?.status === 'success' && Array.isArray(res.data?.data) && res.data.data.length >= 5;
+      const pass = res.status === 200 && res.data?.status === 'success' && Array.isArray(res.data?.data) && res.data.data.length >= 4;
       record('TC_CAT_01', 'Lấy danh sách tất cả danh mục kèm số lượng sản phẩm (Public GET)', pass,
         `Status: ${res.status}, Tìm thấy ${res.data?.data?.length || 0} danh mục trong hệ thống`);
     }

@@ -97,6 +97,18 @@ class ProductValidation {
       return ApiResponse.error(res, 'Xuất xứ không được vượt quá 150 ký tự.', 400);
     }
 
+    if (req.body.attributes !== undefined) {
+      if (!Array.isArray(req.body.attributes)) {
+        return ApiResponse.error(res, 'Danh sách thuộc tính sản phẩm không hợp lệ.', 400);
+      }
+      for (const attribute of req.body.attributes) {
+        if (!attribute || typeof attribute !== 'object'
+          || (attribute.attributeId === undefined && attribute.attribute_id === undefined && !attribute.attributeCode)) {
+          return ApiResponse.error(res, 'Mỗi thuộc tính sản phẩm phải có mã thuộc tính hợp lệ.', 400);
+        }
+      }
+    }
+
     next();
   }
 
@@ -200,6 +212,17 @@ class ProductValidation {
       }
       if (typeof value === 'string' && value.length > maxLength) {
         return ApiResponse.error(res, `${label} không được vượt quá ${maxLength} ký tự.`, 400);
+      }
+    }
+    if (req.body.attributes !== undefined) {
+      if (!Array.isArray(req.body.attributes)) {
+        return ApiResponse.error(res, 'Danh sách thuộc tính sản phẩm không hợp lệ.', 400);
+      }
+      for (const attribute of req.body.attributes) {
+        if (!attribute || typeof attribute !== 'object'
+          || (attribute.attributeId === undefined && attribute.attribute_id === undefined && !attribute.attributeCode)) {
+          return ApiResponse.error(res, 'Mỗi thuộc tính sản phẩm phải có mã thuộc tính hợp lệ.', 400);
+        }
       }
     }
     next();

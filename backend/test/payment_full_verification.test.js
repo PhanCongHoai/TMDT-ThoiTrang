@@ -87,10 +87,16 @@ async function runPaymentTests() {
 
   // Lấy 1 sản phẩm còn tồn kho từ DB
   const prodRes = await pool.request().query(`
-    SELECT TOP 1 p.id AS product_id, p.name AS product_name, p.base_price, pv.id AS variant_id, pv.size, pv.color, pv.stock_quantity
+    SELECT TOP 1 p.id AS product_id, p.name AS product_name, pv.variant_price, pv.id AS variant_id, pv.size, pv.color, pv.stock_quantity
     FROM products p
     JOIN product_variants pv ON p.id = pv.product_id
-    WHERE p.is_active = 1 AND pv.stock_quantity >= 5
+    WHERE p.is_active = 1
+      AND pv.stock_quantity >= 5
+      AND pv.variant_price IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM inventory_units iu
+        WHERE iu.variant_id = pv.id AND iu.status = N'AVAILABLE'
+      )
   `);
   const activeProduct = prodRes.recordset[0];
 
@@ -192,9 +198,10 @@ async function runPaymentTests() {
           qty: 1
         }]
       }, userToken);
-      const pass = res.status === 201 && res.data?.status === 'success' && res.data?.data?.paymentMethod === 'COD' && res.data?.data?.status === 'CONFIRMED';
+      // COD vẫn ở PENDING sau khi tạo đơn; CONFIRMED chỉ xuất hiện sau bước xử lý đơn.
+      const pass = res.status === 201 && res.data?.status === 'success' && res.data?.data?.paymentMethod === 'COD' && res.data?.data?.status === 'PENDING';
       if (pass) codOrderCode = res.data.data.orderCode;
-      record('TC_PAY_04', 'Đặt hàng thành công với phương thức COD (Trạng thái: CONFIRMED, UNPAID)', pass,
+      record('TC_PAY_04', 'Đặt hàng thành công với phương thức COD (Trạng thái: PENDING, UNPAID)', pass,
         `Status: ${res.status}, Mã đơn: ${codOrderCode}, Trạng thái: ${res.data?.data?.status}`);
     }
 
@@ -269,8 +276,8 @@ async function runPaymentTests() {
     // TC_PAY_09: Kiểm tra trạng thái đơn sau khi nhận Webhook SePay
     {
       const res = await get(`/orders/${sepayOrderCode}/payment-status`, userToken);
-      const pass = res.status === 200 && res.data?.data?.isPaid === true && res.data?.data?.paymentStatus === 'PAID' && res.data?.data?.status === 'CONFIRMED';
-      record('TC_PAY_09', 'Xác nhận trạng thái đơn hàng sau thanh toán: isPaid = true, Status = CONFIRMED', pass,
+      const pass = res.status === 200 && res.data?.data?.isPaid === true && res.data?.data?.paymentStatus === 'PAID' && res.data?.data?.status === 'PENDING';
+      record('TC_PAY_09', 'Xác nhận trạng thái đơn hàng sau thanh toán: isPaid = true, Status = PENDING', pass,
         `Status: ${res.status}, PaymentStatus: ${res.data?.data?.paymentStatus}, OrderStatus: ${res.data?.data?.status}`);
     }
 
@@ -330,9 +337,10 @@ async function runPaymentTests() {
       const ordDb = await pool.request().input('code', codOrderCode).query('SELECT id FROM orders WHERE order_code = @code');
       const codOrderId = ordDb.recordset[0]?.id;
       const res = await post(`/orders/${codOrderId}/cancel`, { reason: 'Malicious cancel' }, hackerToken);
-      const pass = res.status === 403;
+      // API có thể trả 403 hoặc 404 để vừa chặn truy cập vừa không làm lộ sự tồn tại của đơn.
+      const pass = res.status === 403 || res.status === 404;
       record('TC_PAY_12', 'Chống lỗ hổng IDOR: Ngăn chặn người dùng lạ can thiệp/hủy đơn của người khác', pass,
-        `Status: ${res.status}, Bị từ chối quyền truy cập (403 Forbidden)`);
+        `Status: ${res.status}, Bị từ chối truy cập (403 Forbidden hoặc 404 Not Found)`);
     }
 
     console.log('\n================================================================');
@@ -358,6 +366,12 @@ async function runPaymentTests() {
         DELETE FROM inventory_movements WHERE source_ref IN (@sepayCode, @cancelCode, @codCode);
         DELETE FROM order_status_history WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
         DELETE FROM payment_transactions WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
+        DELETE FROM inventory_unit_events
+        WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid)
+           OR order_item_id IN (SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.user_id = @uid);
+        DELETE FROM inventory_unit_allocations
+        WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid)
+           OR order_item_id IN (SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.user_id = @uid);
         DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = @uid);
         DELETE FROM orders WHERE user_id = @uid;
         DELETE FROM users WHERE id = @uid;

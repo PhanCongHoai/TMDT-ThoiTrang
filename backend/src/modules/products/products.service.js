@@ -1,5 +1,20 @@
 const ProductRepository = require('./products.repository');
 const ProductImage = require('./product-image');
+const VisualSearchService = require('./visual-search.service');
+
+function scheduleVisualIndex(productId) {
+  const enabled = String(process.env.VISUAL_SEARCH_AUTO_INDEX || 'true').toLowerCase() !== 'false';
+  if (!enabled || process.env.NODE_ENV === 'test' || !productId) return;
+  setImmediate(() => {
+    VisualSearchService.syncProduct(productId)
+      .then(summary => {
+        if (summary.failed || summary.skipped) {
+          console.warn(`[VisualSearch] Product ${productId} indexed with warnings: ${JSON.stringify(summary)}`);
+        }
+      })
+      .catch(error => console.warn(`[VisualSearch] Auto-index product ${productId} failed: ${error.message}`));
+  });
+}
 
 class ProductService {
   static async getFilters(category) {
@@ -74,11 +89,13 @@ class ProductService {
       }
 
       const primaryUrl = resolvedImages.find(img => img.isThumbnail)?.url || resolvedImages[0]?.url || data.imageUrl;
-      return await ProductRepository.create({
+      const created = await ProductRepository.create({
         ...data,
         imageUrl: primaryUrl,
         images: resolvedImages
       });
+      if (resolvedImages.length) scheduleVisualIndex(created?.id);
+      return created;
     } catch (error) {
       await Promise.all(savedFiles.map(file => ProductImage.remove(file)));
       throw error;
@@ -109,7 +126,9 @@ class ProductService {
         }
       }
       if (resolvedImages.length > 0 && !resolvedImages.some(image => image.isThumbnail)) resolvedImages[0].isThumbnail = true;
-      return await ProductRepository.updateBasic(id, { ...data, images: resolvedImages });
+      const updated = await ProductRepository.updateBasic(id, { ...data, images: resolvedImages });
+      scheduleVisualIndex(id);
+      return updated;
     } catch (error) {
       await Promise.all(savedFiles.map(file => ProductImage.remove(file)));
       throw error;

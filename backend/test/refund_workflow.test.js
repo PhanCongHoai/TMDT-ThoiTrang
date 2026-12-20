@@ -5,7 +5,9 @@ const jwt = require('jsonwebtoken');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const { poolPromise, query } = require('../src/config/db');
-const { JWT_SECRET } = require('../src/config/env');
+const { JWT_SECRET, SEPAY } = require('../src/config/env');
+const OrderService = require('../src/modules/orders/orders.service');
+const OrderRepository = require('../src/modules/orders/orders.repository');
 const app = require('../src/app');
 
 async function request(baseUrl, endpoint, { method = 'GET', token = null, body = null } = {}) {
@@ -30,6 +32,7 @@ async function run() {
   const baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`;
   let refundId = null;
   let orderId = null;
+  let testOrderCode = null;
   let originalPaymentStatus = null;
 
   try {
@@ -42,20 +45,47 @@ async function run() {
     const adminToken = jwt.sign({ id: admin.id, email: admin.email, role: 'ADMIN', fullName: admin.full_name }, JWT_SECRET, { expiresIn: '10m' });
     const customerToken = jwt.sign({ id: customer.id, email: customer.email, role: 'CUSTOMER', fullName: customer.full_name }, JWT_SECRET, { expiresIn: '10m' });
 
+    const productRes = await query(`
+      SELECT TOP 1 pv.id AS variant_id, pv.variant_price
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      WHERE p.is_active = 1 AND pv.stock_quantity > 0 AND pv.variant_price IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM inventory_units iu
+          WHERE iu.variant_id = pv.id AND iu.status = N'AVAILABLE'
+        )
+      ORDER BY pv.id
+    `);
+    assert.ok(productRes.recordset[0], 'Cần biến thể còn tồn kho và đơn vị vật lý để tạo order refund fixture');
+    const product = productRes.recordset[0];
+    const checkout = await OrderService.createOrder({
+      fullName: customer.full_name,
+      phone: '0909123456',
+      address: 'Quận 1, TP.HCM',
+      paymentMethod: 'SEPAY_QR',
+      cartItems: [{ variantId: product.variant_id, quantity: 1 }],
+      user: { id: customer.id }
+    });
+    testOrderCode = checkout.orderCode;
+    await OrderService.handleSepayWebhook(
+      { authorization: `Apikey ${SEPAY.apiKey}` },
+      {
+        id: `REFUND-WORKFLOW-${Date.now()}`,
+        transferType: 'in',
+        transferAmount: Number(product.variant_price),
+        content: `AURALIE ${testOrderCode}`
+      }
+    );
     const orderRes = await query(`
       SELECT TOP 1 o.id, o.order_code, o.total_amount, o.payment_status
       FROM orders o
-      WHERE o.user_id = @userId
-        AND o.status IN ('CONFIRMED', 'PROCESSING')
-        AND o.payment_status IN ('PAID', 'PARTIALLY_PAID')
-        AND COALESCE(o.refund_eligible, 1) = 1
-        AND NOT EXISTS (SELECT 1 FROM refund_records rr WHERE rr.order_id = o.id)
-      ORDER BY o.id DESC
-    `, { userId: customer.id });
+      WHERE o.order_code = @orderCode AND o.user_id = @userId
+    `, { orderCode: testOrderCode, userId: customer.id });
     const order = orderRes.recordset[0];
-    assert.ok(order, 'Cần một đơn đã thanh toán chưa có lịch sử hoàn để test');
+    assert.ok(order, 'Webhook phải materialize order refund fixture');
     orderId = order.id;
     originalPaymentStatus = order.payment_status;
+    await OrderRepository.cancelAndRestockOrder(orderId, 'Hủy đơn tạo fixture refund workflow');
     const amount = 1;
 
     const carrierBlocked = await request(baseUrl, `/orders/${orderId}/refund-requests`, {
@@ -108,6 +138,18 @@ async function run() {
     }
     if (orderId && originalPaymentStatus) {
       await query('UPDATE orders SET payment_status = @status WHERE id = @orderId', { orderId, status: originalPaymentStatus }).catch(() => {});
+    }
+    if (orderId) {
+      await query('DELETE FROM inventory_movements WHERE source_ref = (SELECT order_code FROM orders WHERE id = @orderId)', { orderId }).catch(() => {});
+      await query('DELETE FROM sepay_checkout_transfers WHERE checkout_code = @code', { code: testOrderCode }).catch(() => {});
+      await query('DELETE FROM sepay_checkout_sessions WHERE code = @code', { code: testOrderCode }).catch(() => {});
+      await query('DELETE FROM payment_transactions WHERE order_id = @orderId', { orderId }).catch(() => {});
+      await query('DELETE FROM order_status_history WHERE order_id = @orderId', { orderId }).catch(() => {});
+      await query('DELETE FROM inventory_unit_events WHERE order_id = @orderId OR order_item_id IN (SELECT id FROM order_items WHERE order_id = @orderId)', { orderId }).catch(() => {});
+      await query('DELETE FROM inventory_unit_allocations WHERE order_id = @orderId OR order_item_id IN (SELECT id FROM order_items WHERE order_id = @orderId)', { orderId }).catch(() => {});
+      await query('DELETE FROM inventory_units WHERE id IN (SELECT a.unit_id FROM inventory_unit_allocations a WHERE a.order_id = @orderId)', { orderId }).catch(() => {});
+      await query('DELETE FROM order_items WHERE order_id = @orderId', { orderId }).catch(() => {});
+      await query('DELETE FROM orders WHERE id = @orderId', { orderId }).catch(() => {});
     }
     await new Promise(resolve => server.close(resolve));
     await pool.close();

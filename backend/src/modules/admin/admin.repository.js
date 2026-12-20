@@ -12,7 +12,21 @@ class AdminRepository {
         COUNT(CASE WHEN ${revenueOrders} THEN 1 END) AS total_orders,
         COUNT(CASE WHEN o.status = 'PENDING' THEN 1 END) AS pending_orders FROM orders o`),
       query('SELECT COUNT(*) AS total_products FROM products WHERE is_active = 1'),
-      query('SELECT COALESCE(SUM(pv.stock_quantity),0) AS total_stock FROM product_variants pv JOIN products p ON p.id=pv.product_id WHERE p.is_active=1'),
+      query(`
+        WITH ProductStock AS (
+          SELECT p.id, COALESCE(SUM(pv.stock_quantity), 0) AS stock_quantity
+          FROM products p
+          LEFT JOIN product_variants pv ON pv.product_id = p.id
+          WHERE p.is_active = 1
+          GROUP BY p.id
+        )
+        SELECT
+          COALESCE(SUM(stock_quantity), 0) AS total_stock,
+          COALESCE(SUM(CASE WHEN stock_quantity > 3 THEN 1 ELSE 0 END), 0) AS normal_stock_products,
+          COALESCE(SUM(CASE WHEN stock_quantity BETWEEN 1 AND 3 THEN 1 ELSE 0 END), 0) AS low_stock_products,
+          COALESCE(SUM(CASE WHEN stock_quantity <= 0 THEN 1 ELSE 0 END), 0) AS out_of_stock_products
+        FROM ProductStock
+      `),
       query('SELECT COUNT(*) AS total_users FROM users'),
       query('SELECT COUNT(*) AS total_reviews, AVG(CAST(rating AS FLOAT)) AS avg_rating FROM product_reviews'),
       query(`
@@ -40,6 +54,7 @@ class AdminRepository {
     const totalRefunded = Number(refundResult.recordset[0]?.total_refunded || 0);
     const recognizedRefunded = Number(refundResult.recordset[0]?.recognized_refunded || 0);
 
+    const stockSummary = stockResult.recordset[0] || {};
     return {
       totalRevenue,
       totalRefunded,
@@ -47,7 +62,10 @@ class AdminRepository {
       totalOrders: Number(revSummary.total_orders),
       pendingOrders: Number(revSummary.pending_orders),
       totalProducts: Number(prodResult.recordset[0].total_products),
-      totalStock: Number(stockResult.recordset[0].total_stock),
+      totalStock: Number(stockSummary.total_stock || 0),
+      normalStockProducts: Number(stockSummary.normal_stock_products || 0),
+      lowStockProducts: Number(stockSummary.low_stock_products || 0),
+      outOfStockProducts: Number(stockSummary.out_of_stock_products || 0),
       totalCustomers: Number(userResult.recordset[0].total_users),
       totalReviews: Number(reviewSummary.total_reviews),
       avgRating: reviewSummary.avg_rating === null ? null : Math.round(reviewSummary.avg_rating * 10) / 10,

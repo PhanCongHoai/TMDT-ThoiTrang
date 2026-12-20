@@ -620,33 +620,42 @@ window.loadAIForecasting = async function (days, page = 1) {
       const upCount = sum.upCount ?? items.filter(i => i.trend_direction === 'UP').length;
       const downCount = sum.downCount ?? items.filter(i => i.trend_direction === 'DOWN').length;
       const lowStockCount = sum.lowStockCount ?? items.filter(i => i.low_stock_risk).length;
+      const highDemandCount = sum.highDemandCount ?? items.filter(i => Number(i.demand_score || 0) >= 70).length;
 
       document.getElementById('ai-total-products').textContent = sum.totalProducts ?? items.length;
       document.getElementById('ai-trend-split').textContent = `${upCount} Tăng / ${downCount} Giảm`;
       document.getElementById('ai-low-stock-count').textContent = lowStockCount;
+      document.getElementById('ai-high-demand-count').textContent = highDemandCount;
 
       const tbody = document.getElementById('ai-forecast-tbody');
       tbody.innerHTML = items.map(item => {
+        const productName = JSON.stringify(String(item.product_name || '').replace(/[\r\n]/g, ' '))
+          .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const behaviorScore = Number(item.behavior_score || 0).toFixed(0);
+        const demandScore = Number(item.demand_score || 0).toFixed(0);
+        const stockPressure = Number(item.stock_pressure_score || 0).toFixed(0);
         const trendBadge = item.trend_direction === 'UP'
           ? '<span style="color:#1f7a4c;font-weight:700;">▲ TĂNG</span>'
           : (item.trend_direction === 'DOWN' ? '<span style="color:#c53030;font-weight:700;">▼ GIẢM</span>' : '<span style="color:#666;">● ỔN ĐỊNH</span>');
-        const restockBadge = item.low_stock_risk
-          ? `<span style="background:#fff5f5;color:#c53030;padding:3px 8px;border-radius:4px;font-weight:600;">Nhập +${item.recommended_restock_qty}</span>`
+        const stockBadge = item.low_stock_risk
+          ? `<span style="background:#fff5f5;color:#c53030;padding:3px 8px;border-radius:4px;font-weight:600;display:inline-block;">${AdminUI.escape(item.alert_reason || 'Cần kiểm tra tồn kho')}<br>Nhập +${Number(item.recommended_restock_qty || 0)}</span>`
           : '<span style="color:#1f7a4c;">Đủ hàng</span>';
         return `
-          <tr style="cursor:pointer;" onclick="window.loadProductForecastChart(${item.product_id}, '${String(item.product_name).replace(/'/g, "\\'")}')">
-            <td><strong>${item.product_name}</strong></td>
-            <td>${item.category_name || '—'}</td>
+          <tr style="cursor:pointer;" onclick="window.loadProductForecastChart(${item.product_id}, ${productName})">
+            <td><strong>${AdminUI.escape(item.product_name || '—')}</strong></td>
+            <td>${AdminUI.escape(item.category_name || '—')}</td>
             <td>${item.current_stock}</td>
+            <td><strong>${behaviorScore}</strong><span style="font-size:11px;color:#777;"> / 100</span></td>
             <td>${item.sales_last_7d}</td>
             <td><strong>${item.predicted_quantity}</strong></td>
+            <td><strong>${demandScore}</strong><span style="font-size:11px;color:#777;"> / 100</span></td>
             <td style="font-size:12px;color:#666;">${item.confidence_low} – ${item.confidence_high}</td>
-            <td>${item.growth_rate_percent > 0 ? '+' : ''}${item.growth_rate_percent}%</td>
-            <td>${trendBadge}</td>
-            <td>${restockBadge}</td>
+            <td style="color:${Number(stockPressure) >= 80 ? '#c53030' : '#555'};font-weight:${Number(stockPressure) >= 80 ? '700' : '400'};">${stockPressure}%</td>
+            <td>${trendBadge}<div style="font-size:11px;color:#777;">${item.growth_rate_percent > 0 ? '+' : ''}${item.growth_rate_percent}%</div></td>
+            <td>${stockBadge}</td>
           </tr>
         `;
-      }).join('') || '<tr><td colspan="9" style="text-align:center;">Chưa có dữ liệu dự báo. Nhấn "Chạy Dự Báo" để khởi tạo.</td></tr>';
+      }).join('') || '<tr><td colspan="11" style="text-align:center;">Chưa có dữ liệu dự báo. Nhấn "Chạy Dự Báo" để khởi tạo.</td></tr>';
 
       if (items.length > 0) {
         window.loadProductForecastChart(items[0].product_id, items[0].product_name);
@@ -818,6 +827,9 @@ window.loadAdminCategories = async function (page = currentCategoriesPage) {
         </td>
         <td style="text-align: center; white-space: nowrap;">
           <div class="table-actions-cell" style="justify-content: center; gap: 8px; white-space: nowrap; flex-wrap: nowrap;">
+            <button onclick="window.openCategoryAttributesModal(${c.id})" class="admin-action-btn" style="background:#0f766e;color:#fff;padding:0.4rem 0.75rem;font-size:0.75rem;border-radius:6px;font-weight:600;cursor:pointer;border:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;" title="Quản lý thuộc tính động">
+              <i class="fa-solid fa-sliders"></i> Thuộc tính
+            </button>
             <button onclick="window.openEditCategoryModal(${c.id})" class="admin-action-btn" style="background: linear-gradient(135deg, #c5a059, #9e7d3b); color: #ffffff; padding: 0.4rem 0.75rem; font-size: 0.75rem; border-radius: 6px; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(197, 160, 89, 0.35);" title="Chỉnh sửa danh mục">
               <i class="fa-solid fa-pen-to-square"></i> Sửa
             </button>
@@ -923,6 +935,100 @@ window.saveCategory = async function (e) {
       saveBtn.disabled = false;
       saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Lưu Danh Mục';
     }
+  }
+};
+
+let currentAttributeCategoryId = null;
+
+window.closeCategoryAttributesModal = function () {
+  const modal = document.getElementById('admin-category-attributes-modal');
+  if (!modal) return;
+  modal.classList.remove('active');
+  modal.setAttribute('aria-hidden', 'true');
+  currentAttributeCategoryId = null;
+};
+
+window.loadCategoryAttributes = async function () {
+  const categoryId = Number(currentAttributeCategoryId);
+  const list = document.getElementById('admin-category-attributes-list');
+  if (!categoryId || !list) return;
+  list.innerHTML = '<div style="padding:0.75rem;text-align:center;color:#777;">Đang tải thuộc tính...</div>';
+  try {
+    const res = await window.ApiClient.get(`/api/v1/categories/${categoryId}/attributes?includeSystem=1&includeInactive=1`);
+    if (res.status !== 'success') throw new Error(res.message || 'Không tải được thuộc tính.');
+    const attributes = Array.isArray(res.data) ? res.data : [];
+    if (!attributes.length) {
+      list.innerHTML = '<div style="padding:0.75rem;text-align:center;color:#777;">Danh mục chưa có thuộc tính.</div>';
+      return;
+    }
+    list.innerHTML = attributes.map(attribute => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;border:1px solid #e2e8f0;border-radius:7px;padding:0.65rem 0.75rem;background:${attribute.is_active ? '#fff' : '#f8fafc'};opacity:${attribute.is_active ? '1' : '0.65'};">
+        <div style="min-width:0;">
+          <strong>${AdminUI.escape(attribute.attribute_name)}</strong>
+          <code style="margin-left:0.35rem;color:#64748b;">${AdminUI.escape(attribute.attribute_code)}</code>
+          <div style="font-size:0.75rem;color:#64748b;margin-top:0.2rem;">Kiểu: ${AdminUI.escape(attribute.data_type)}${attribute.is_required ? ' · Bắt buộc' : ''}${attribute.is_system ? ' · Hệ thống' : ''}</div>
+        </div>
+        <button type="button" onclick="window.toggleCategoryAttribute(${attribute.id}, ${!attribute.is_active})" class="admin-action-btn" style="background:${attribute.is_active ? '#475569' : '#15803d'};color:#fff;border:none;border-radius:5px;padding:0.35rem 0.55rem;white-space:nowrap;">
+          ${attribute.is_active ? 'Ẩn' : 'Hiện'}
+        </button>
+      </div>
+    `).join('');
+  } catch (error) {
+    list.innerHTML = `<div style="padding:0.75rem;color:#b91c1c;">${AdminUI.escape(error.message || 'Không tải được thuộc tính.')}</div>`;
+  }
+};
+
+window.openCategoryAttributesModal = async function (categoryId) {
+  const category = (window.adminCategoriesData || []).find(item => Number(item.id) === Number(categoryId));
+  if (!category) return;
+  currentAttributeCategoryId = Number(categoryId);
+  document.getElementById('category-attributes-modal-name').textContent = category.name;
+  document.getElementById('category-attribute-category-id').value = String(categoryId);
+  document.getElementById('admin-category-attribute-form')?.reset();
+  document.getElementById('category-attribute-sort').value = '100';
+  const modal = document.getElementById('admin-category-attributes-modal');
+  modal?.classList.add('active');
+  modal?.setAttribute('aria-hidden', 'false');
+  await window.loadCategoryAttributes();
+};
+
+window.saveCategoryAttribute = async function (event) {
+  event.preventDefault();
+  const categoryId = Number(currentAttributeCategoryId || document.getElementById('category-attribute-category-id')?.value);
+  const name = document.getElementById('category-attribute-name')?.value.trim();
+  const code = document.getElementById('category-attribute-code')?.value.trim();
+  const dataType = document.getElementById('category-attribute-type')?.value || 'text';
+  const options = (document.getElementById('category-attribute-options')?.value || '')
+    .split(',').map(value => value.trim()).filter(Boolean);
+  const sortOrder = Number(document.getElementById('category-attribute-sort')?.value || 100);
+  const isRequired = Boolean(document.getElementById('category-attribute-required')?.checked);
+  if (!categoryId || !name) {
+    await Commerce.notify('Vui lòng nhập tên thuộc tính.');
+    return;
+  }
+  try {
+    const response = await window.ApiClient.post(`/api/v1/categories/${categoryId}/attributes`, {
+      name, code, dataType, options, sortOrder, isRequired
+    });
+    if (response.status !== 'success') throw new Error(response.message || 'Không thể thêm thuộc tính.');
+    document.getElementById('admin-category-attribute-form')?.reset();
+    document.getElementById('category-attribute-sort').value = '100';
+    await window.loadCategoryAttributes();
+    await Commerce.notify('Đã thêm thuộc tính cho danh mục.');
+  } catch (error) {
+    await Commerce.notify(error.message || 'Không thể thêm thuộc tính.');
+  }
+};
+
+window.toggleCategoryAttribute = async function (attributeId, nextActive) {
+  const categoryId = Number(currentAttributeCategoryId);
+  if (!categoryId) return;
+  try {
+    const response = await window.ApiClient.patch(`/api/v1/categories/${categoryId}/attributes/${Number(attributeId)}/status`, { isActive: Boolean(nextActive) });
+    if (response.status !== 'success') throw new Error(response.message || 'Không thể cập nhật thuộc tính.');
+    await window.loadCategoryAttributes();
+  } catch (error) {
+    await Commerce.notify(error.message || 'Không thể cập nhật thuộc tính.');
   }
 };
 

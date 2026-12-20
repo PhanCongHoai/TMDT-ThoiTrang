@@ -254,6 +254,7 @@ class ProductRepository {
 
     const imgResult = await query(`SELECT * FROM product_images WHERE product_id = @id ORDER BY is_thumbnail DESC, id ASC`, { id });
     product.images = imgResult.recordset;
+    product.attributes = await this.findProductAttributes(id);
 
     return product;
   }
@@ -266,9 +267,104 @@ class ProductRepository {
     return result.recordset[0] || null;
   }
 
+  static async findProductAttributes(productId) {
+    const result = await query(`
+      SELECT ca.id AS attribute_id, ca.category_id, ca.attribute_code, ca.attribute_name,
+             ca.data_type, ca.options_json, ca.is_required, ca.is_filterable,
+             ca.is_system, ca.sort_order, ca.is_active, pav.value_text
+      FROM category_attributes ca
+      LEFT JOIN product_attribute_values pav
+        ON pav.attribute_id = ca.id AND pav.product_id = @productId
+      JOIN products p ON p.category_id = ca.category_id AND p.id = @productId
+      WHERE ca.is_active = 1 OR pav.product_id IS NOT NULL
+      ORDER BY ca.is_system DESC, ca.sort_order ASC, ca.id ASC
+    `, { productId });
+    return result.recordset.map(row => ({
+      ...row,
+      is_required: Boolean(row.is_required),
+      is_filterable: Boolean(row.is_filterable),
+      is_system: Boolean(row.is_system),
+      is_active: Boolean(row.is_active),
+      options: row.options_json ? JSON.parse(row.options_json) : []
+    }));
+  }
+
+  static async saveProductAttributes(transaction, { productId, categoryId, attributes, legacy = {}, replace = false, enforceRequired = false }) {
+    const definitionRequest = new sql.Request(transaction)
+      .input('categoryId', sql.Int, Number(categoryId));
+    const definitionResult = await definitionRequest.query(`
+      SELECT id, category_id, attribute_code, attribute_name, data_type, is_required, is_active
+      FROM category_attributes
+      WHERE category_id = @categoryId AND is_active = 1
+    `);
+    const definitions = definitionResult.recordset;
+    const byId = new Map(definitions.map(item => [Number(item.id), item]));
+    const byCode = new Map(definitions.map(item => [String(item.attribute_code), item]));
+    const values = new Map();
+
+    for (const [code, rawValue] of Object.entries(legacy || {})) {
+      const definition = byCode.get(code);
+      if (!definition || rawValue === undefined || rawValue === null) continue;
+      values.set(Number(definition.id), String(rawValue).trim());
+    }
+
+    if (Array.isArray(attributes)) {
+      for (const item of attributes) {
+        if (!item || typeof item !== 'object') {
+          throw Object.assign(new Error('Danh sách thuộc tính sản phẩm không hợp lệ.'), { statusCode: 400 });
+        }
+        const id = Number(item.attributeId ?? item.attribute_id ?? item.id);
+        const code = typeof item.attributeCode === 'string' ? item.attributeCode.trim() : '';
+        const definition = (Number.isInteger(id) && id > 0 ? byId.get(id) : null) || (code ? byCode.get(code) : null);
+        if (!definition) {
+          throw Object.assign(new Error('Thuộc tính không thuộc danh mục sản phẩm hoặc đã bị khóa.'), { statusCode: 400 });
+        }
+        let value = item.value ?? item.value_text ?? '';
+        if (definition.data_type === 'boolean') {
+          value = value === true || value === 1 || String(value).toLowerCase() === 'true' ? 'true' : 'false';
+        } else {
+          value = String(value ?? '').trim();
+        }
+        if (definition.data_type === 'number' && value !== '' && !Number.isFinite(Number(value))) {
+          throw Object.assign(new Error(`Giá trị thuộc tính "${definition.attribute_name}" phải là số.`), { statusCode: 400 });
+        }
+        values.set(Number(definition.id), value);
+      }
+    }
+
+    if (enforceRequired) {
+      for (const definition of definitions) {
+        if (definition.is_required && !String(values.get(Number(definition.id)) || '').trim()) {
+          throw Object.assign(new Error(`Thuộc tính "${definition.attribute_name}" là bắt buộc.`), { statusCode: 400 });
+        }
+      }
+    }
+
+    if (replace) {
+      await new sql.Request(transaction)
+        .input('productId', sql.Int, Number(productId))
+        .query('DELETE FROM product_attribute_values WHERE product_id = @productId');
+    }
+
+    for (const [attributeId, value] of values.entries()) {
+      await new sql.Request(transaction)
+        .input('productId', sql.Int, Number(productId))
+        .input('attributeId', sql.Int, attributeId)
+        .input('valueText', sql.NVarChar(sql.MAX), value === '' ? null : value)
+        .query(`
+          MERGE product_attribute_values AS target
+          USING (SELECT @productId AS product_id, @attributeId AS attribute_id) AS source
+          ON target.product_id = source.product_id AND target.attribute_id = source.attribute_id
+          WHEN MATCHED THEN UPDATE SET value_text = @valueText, updated_at = SYSUTCDATETIME()
+          WHEN NOT MATCHED THEN
+            INSERT (product_id, attribute_id, value_text) VALUES (@productId, @attributeId, @valueText);
+        `);
+    }
+  }
+
   static async create({
     name, categoryId, categorySlug, basePrice, costPrice, tag, description, material, fit,
-    lining, hardware, origin, variants, color, size, stockQuantity, imageUrl, images
+    lining, hardware, origin, variants, color, size, stockQuantity, imageUrl, images, attributes
   }) {
     const baseSlug = generateSlug(name) || 'san-pham';
     const slug = `${baseSlug}-${Date.now()}`;
@@ -313,6 +409,15 @@ class ProductRepository {
           ) THEN N'' ELSE @hardware END, @origin, 1)
       `);
       const id = insertResult.recordset[0].id;
+
+      await this.saveProductAttributes(transaction, {
+        productId: id,
+        categoryId,
+        attributes,
+        legacy: { fit, material, lining, hardware },
+        replace: true,
+        enforceRequired: Array.isArray(attributes)
+      });
 
       const resolvedImages = Array.isArray(images) && images.length > 0
         ? images.filter(img => img && img.url).map((img, idx, arr) => ({
@@ -540,7 +645,7 @@ class ProductRepository {
   }
 
   static async updateBasic(id, {
-    name, categoryId, basePrice, description, origin, material, fit, lining, hardware, variants, images
+    name, categoryId, basePrice, description, origin, material, fit, lining, hardware, variants, images, attributes
   }) {
     const variantPrices = Array.isArray(variants)
       ? variants
@@ -548,6 +653,9 @@ class ProductRepository {
         .filter(value => Number.isFinite(value) && value > 0)
       : [];
     const normalizedBasePrice = variantPrices.length ? Math.min(...variantPrices) : Number(basePrice);
+    const existingCategoryResult = await query('SELECT category_id FROM products WHERE id = @id', { id });
+    const previousCategoryId = Number(existingCategoryResult.recordset[0]?.category_id || 0);
+    const replaceAttributes = Array.isArray(attributes) || previousCategoryId !== Number(categoryId);
     const transaction = new sql.Transaction(await poolPromise);
     await transaction.begin();
     try {
@@ -583,6 +691,15 @@ class ProductRepository {
         await transaction.rollback();
         return null;
       }
+
+      await this.saveProductAttributes(transaction, {
+        productId: id,
+        categoryId,
+        attributes,
+        legacy: { fit, material, lining, hardware },
+        replace: replaceAttributes,
+        enforceRequired: Array.isArray(attributes)
+      });
 
       const existingVariantsResult = await new sql.Request(transaction)
         .input('productId', sql.Int, id)

@@ -13,6 +13,9 @@ class Request {
   input(key,...values) { this.inputs[key]=values.at(-1); return this; }
   async query(sql) {
     assert.ok(this.transaction instanceof Transaction);
+    if(sql.includes("OBJECT_ID('dbo.inventory_units'")) {
+      return {recordset:[{enabled:0}]};
+    }
     if(sql.includes('INSERT INTO products')) {
       const id=state.products.length+1; state.products.push({id,...this.inputs}); return {recordset:[{id}]};
     }
@@ -22,6 +25,15 @@ class Request {
     }
     if(sql.includes('INSERT INTO product_variants')) {
       return {recordset:[{id: state.products.length * 100 + 1}]};
+    }
+    if(sql.includes('FROM category_attributes')) {
+      return {recordset:[]};
+    }
+    if(sql.includes('DELETE FROM product_attribute_values')) {
+      return {recordset:[]};
+    }
+    if(sql.includes('MERGE product_attribute_values')) {
+      return {recordset:[]};
     }
     throw new Error('Unexpected SQL');
   }

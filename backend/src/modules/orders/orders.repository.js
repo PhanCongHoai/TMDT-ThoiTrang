@@ -3,6 +3,7 @@ const { OrderStateMachine } = require('./orders.state-machine');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const VouchersRepository = require('../vouchers/vouchers.repository');
 const InventoryUnitsRepository = require('../inventory/inventory-units.repository');
+const { emitRevenueChanged } = require('../admin/revenue.events');
 
 /**
  * OrderRepository - Tầng tương tác CSDL cho Đơn hàng & Tồn kho
@@ -394,6 +395,7 @@ class OrderRepository {
           ) THEN 1 ELSE 0 END AS refund_pending;
         `);
       await transaction.commit();
+      emitRevenueChanged({ source: 'order_cancelled', orderId: Number(orderId), orderCode: order.order_code });
       return {
         success: true,
         orderCode: order.order_code,
@@ -863,6 +865,7 @@ class OrderRepository {
       }
 
       await transaction.commit();
+      emitRevenueChanged({ source: 'order_status_changed', orderId: Number(id), orderCode: order.order_code, status });
       return true;
     } catch (err) {
       await OrderRepository.safeRollback(transaction, 'updateStatus');
@@ -964,6 +967,7 @@ class OrderRepository {
               N'Đã nhận chuyển khoản sau khi đơn bị hủy. Cần đối soát và hoàn tiền.', N'OVERPAYMENT', 'PENDING');
           `);
         await transaction.commit();
+        emitRevenueChanged({ source: 'payment_recorded', orderId: Number(orderId), transactionCode, late: true });
         return { success: true, late: true, transactionCode };
       }
 
@@ -1001,6 +1005,7 @@ class OrderRepository {
       }
 
       await transaction.commit();
+      emitRevenueChanged({ source: 'payment_recorded', orderId: Number(orderId), transactionCode });
       return { success: true, duplicate: false, transactionCode };
     } catch (err) {
       await OrderRepository.safeRollback(transaction, 'recordPaymentAndProcessOrder: error');

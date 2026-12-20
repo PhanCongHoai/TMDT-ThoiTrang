@@ -14,6 +14,8 @@ class Request {
   input(key,...values){this.inputs[key]=values.at(-1);return this;}
   async query(sql){
     const p=this.inputs;
+    if(sql.includes("SELECT p.id, p.name, p.cost_price"))return{recordset:state.products.filter(x=>x.id===p.productId&&x.is_active).map(x=>({...x,product_price:100000}))};
+    if(sql.includes("SELECT CASE WHEN OBJECT_ID('dbo.inventory_units'"))return{recordset:[{enabled:0}]};
     if(sql.includes('FROM products WITH'))return{recordset:state.products.filter(x=>x.id===p.productId&&x.is_active)};
     if(sql.includes('FROM inventory_imports WITH'))return{recordset:state.logs.filter(x=>x.batch_code===p.batchCode)};
     if(sql.includes('FROM product_variants WITH'))return{recordset:state.variants.filter(x=>x.product_id===p.productId&&x.size.toLowerCase()===p.size.toLowerCase()&&x.color.toLowerCase()===p.color.toLowerCase()).map(x=>({...x}))};

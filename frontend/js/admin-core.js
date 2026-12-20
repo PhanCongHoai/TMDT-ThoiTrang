@@ -108,6 +108,35 @@ document.addEventListener('DOMContentLoaded', async () => {
   let productSearchTimer = null;
   let productInventory = new Map();
 
+  function renderProductStockSummary(stats) {
+    if (!stats) return;
+    const totalProducts = Math.max(0, Number(stats.totalProducts || 0));
+    const totalStock = Math.max(0, Number(stats.totalStock || 0));
+    const normalStock = Math.max(0, Number(stats.normalStockProducts || 0));
+    const lowStock = Math.max(0, Number(stats.lowStockProducts || 0));
+    const outOfStock = Math.max(0, Number(stats.outOfStockProducts || 0));
+    const percent = value => totalProducts > 0 ? Math.round((value / totalProducts) * 100) : 0;
+    const setText = (id, value) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = value;
+    };
+    const setBar = (id, value) => {
+      const element = document.getElementById(id);
+      if (element) element.style.width = `${Math.min(100, Math.max(0, value))}%`;
+    };
+
+    setText('admin-product-total-count', totalProducts.toLocaleString('vi-VN'));
+    setText('admin-product-total-stock', totalStock.toLocaleString('vi-VN'));
+    setText('admin-product-low-stock-count', lowStock.toLocaleString('vi-VN'));
+    setText('admin-product-out-stock-count', outOfStock.toLocaleString('vi-VN'));
+    setText('admin-product-normal-stock-percent', `${percent(normalStock)}%`);
+    setText('admin-product-low-stock-percent', `${percent(lowStock)}%`);
+    setText('admin-product-out-stock-percent', `${percent(outOfStock)}%`);
+    setBar('admin-product-normal-stock-bar', percent(normalStock));
+    setBar('admin-product-low-stock-bar', percent(lowStock));
+    setBar('admin-product-out-stock-bar', percent(outOfStock));
+  }
+
   const costPriceCell = inventory => {
     if (!inventory) return '<span class="admin-muted">Chưa tải được</span>';
     const prices = String(inventory.cost_prices || '')
@@ -341,9 +370,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const notice = document.getElementById('admin-products-notice');
     if (notice) notice.textContent = '';
-    return AdminUI.loadProductsData({ page: productPage, limit, search, category })
-      .then(({ result, inventoryResult }) => {
+    const stockSummaryPromise = AdminDashboard.get('/api/v1/admin/stats').catch(error => {
+      console.warn('Không tải được tổng quan tồn kho sản phẩm:', error);
+      return null;
+    });
+    return Promise.all([
+      AdminUI.loadProductsData({ page: productPage, limit, search, category }),
+      stockSummaryPromise
+    ])
+      .then(([{ result, inventoryResult }, stockSummary]) => {
         if (version !== productLoadVersion) return;
+        renderProductStockSummary(stockSummary);
         if (notice) notice.textContent = inventoryResult.status === 'success' ? '' : 'Chưa tải được số lượng tồn kho: ' + inventoryResult.message;
         if (result.status !== 'success') throw new Error(result.message);
         const inventory = new Map((inventoryResult.status === 'success' ? inventoryResult.data : []).map(row => [Number(row.product_id), row]));
@@ -1262,7 +1299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('add-prod-name').value = product.name || '';
       document.getElementById('add-prod-origin').value = product.origin || '';
       document.getElementById('add-prod-desc').value = product.description || '';
-      window.renderCategoryAttributes?.('shoes', productSizeMode(product));
+      window.renderCategoryAttributes?.('shoes', productSizeMode(product), product.attributes || []);
       setProductSelectValue('attr-fit', product.fit);
       setProductSelectValue('attr-material', product.material);
       setProductSelectValue('attr-lining', product.lining);

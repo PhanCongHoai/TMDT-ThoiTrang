@@ -18,9 +18,13 @@ FEATURE_COLUMNS = [
     "views_1_day",
     "views_7_days",
     "views_30_days",
+    "search_clicks_7_days",
+    "search_clicks_30_days",
     "cart_adds_7_days",
     "cart_adds_30_days",
     "wishlist_adds_7_days",
+    "behavior_signal_7d",
+    "behavior_momentum_7d",
     "conversion_rate",
     "view_growth_rate",
     "cart_growth_rate",
@@ -29,6 +33,7 @@ FEATURE_COLUMNS = [
     "stock_quantity",
     "is_out_of_stock",
     "out_of_stock_days_7d",
+    "stock_coverage_days_7d",
     "day_of_week",
     "day_of_month",
     "month",
@@ -102,6 +107,7 @@ def load_raw_product_daily_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
                 product_id,
                 metric_date,
                 total_views,
+                total_searches_clicked,
                 total_cart_adds,
                 total_wishlist_adds,
                 stock_quantity,
@@ -117,11 +123,12 @@ def load_raw_product_daily_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
                 product_id,
                 CAST(DATEADD(HOUR, 7, event_timestamp) AS DATE) AS metric_date,
                 SUM(CASE WHEN event_name = 'product_view' THEN 1 ELSE 0 END) AS evt_views,
+                SUM(CASE WHEN event_name = 'search_result_click' THEN 1 ELSE 0 END) AS evt_search_clicks,
                 SUM(CASE WHEN event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS evt_cart_adds,
                 SUM(CASE WHEN event_name = 'wishlist_add' THEN 1 ELSE 0 END) AS evt_wishlist_adds
             FROM user_events
             WHERE product_id IS NOT NULL
-              AND event_name IN ('product_view', 'add_to_cart', 'wishlist_add')
+              AND event_name IN ('product_view', 'search_result_click', 'add_to_cart', 'wishlist_add')
             GROUP BY product_id, CAST(DATEADD(HOUR, 7, event_timestamp) AS DATE)
         """)
         evt_cols = [d[0] for d in cur.description]
@@ -165,6 +172,7 @@ def load_raw_product_daily_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
         panel = panel.merge(pdm_df, on=["product_id", "metric_date"], how="left")
     else:
         panel["total_views"] = np.nan
+        panel["total_searches_clicked"] = np.nan
         panel["total_cart_adds"] = np.nan
         panel["total_wishlist_adds"] = np.nan
         panel["stock_quantity"] = np.nan
@@ -175,6 +183,7 @@ def load_raw_product_daily_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
         panel = panel.merge(evt_df, on=["product_id", "metric_date"], how="left")
     else:
         panel["evt_views"] = 0
+        panel["evt_search_clicks"] = 0
         panel["evt_cart_adds"] = 0
         panel["evt_wishlist_adds"] = 0
 
@@ -182,6 +191,7 @@ def load_raw_product_daily_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
     panel["revenue"] = panel["revenue"].fillna(0.0).astype(float)
     panel["orders_count"] = panel["orders_count"].fillna(0).astype(int)
     panel["views"] = panel["total_views"].fillna(panel["evt_views"]).fillna(0).astype(float)
+    panel["search_clicks"] = panel["total_searches_clicked"].fillna(panel["evt_search_clicks"]).fillna(0).astype(float)
     panel["cart_adds"] = panel["total_cart_adds"].fillna(panel["evt_cart_adds"]).fillna(0).astype(float)
     panel["wishlist_adds"] = panel["total_wishlist_adds"].fillna(panel["evt_wishlist_adds"]).fillna(0).astype(float)
     panel["stock_quantity"] = panel["stock_quantity"].fillna(panel["current_stock"]).fillna(0).astype(float)
@@ -219,6 +229,7 @@ def build_features(panel: pd.DataFrame) -> pd.DataFrame:
     shifted_sales = g["units_sold"].shift(1)
     shifted_rev = g["revenue"].shift(1)
     shifted_views = g["views"].shift(1)
+    shifted_searches = g["search_clicks"].shift(1)
     shifted_carts = g["cart_adds"].shift(1)
     shifted_wish = g["wishlist_adds"].shift(1)
     shifted_oos = g["is_out_of_stock"].shift(1)
@@ -236,6 +247,8 @@ def build_features(panel: pd.DataFrame) -> pd.DataFrame:
     df["views_1_day"] = shifted_views.fillna(0.0)
     df["views_7_days"] = shifted_views.groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
     df["views_30_days"] = shifted_views.groupby(df["product_id"]).transform(lambda s: s.rolling(30, min_periods=1).sum()).fillna(0.0)
+    df["search_clicks_7_days"] = shifted_searches.groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
+    df["search_clicks_30_days"] = shifted_searches.groupby(df["product_id"]).transform(lambda s: s.rolling(30, min_periods=1).sum()).fillna(0.0)
     df["cart_adds_7_days"] = shifted_carts.groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
     df["cart_adds_30_days"] = shifted_carts.groupby(df["product_id"]).transform(lambda s: s.rolling(30, min_periods=1).sum()).fillna(0.0)
     df["wishlist_adds_7_days"] = shifted_wish.groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
@@ -250,8 +263,27 @@ def build_features(panel: pd.DataFrame) -> pd.DataFrame:
     prev_carts_7d = shifted_carts.groupby(df["product_id"]).shift(7).groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
     df["cart_growth_rate"] = np.where(prev_carts_7d > 0, (df["cart_adds_7_days"] - prev_carts_7d) / prev_carts_7d, 0.0)
 
+    # 3b. Tín hiệu hành vi tổng hợp: dùng để hỗ trợ cold-start và giải thích
+    # vì sao một sản phẩm được xếp vào nhóm có khả năng bán chạy.
+    df["behavior_signal_7d"] = (
+        0.25 * np.log1p(df["views_7_days"])
+        + 0.20 * np.log1p(df["search_clicks_7_days"])
+        + 0.30 * np.log1p(df["cart_adds_7_days"])
+        + 0.25 * np.log1p(df["wishlist_adds_7_days"])
+    )
+    df["behavior_momentum_7d"] = np.clip(
+        0.60 * df["view_growth_rate"] + 0.40 * df["cart_growth_rate"],
+        -5.0,
+        5.0,
+    )
+
     # 4. Inventory features
     df["out_of_stock_days_7d"] = shifted_oos.groupby(df["product_id"]).transform(lambda s: s.rolling(7, min_periods=1).sum()).fillna(0.0)
+    df["stock_coverage_days_7d"] = np.where(
+        df["avg_sales_7_days"] > 0,
+        df["stock_quantity"] / df["avg_sales_7_days"],
+        np.where(df["stock_quantity"] > 0, 999.0, 0.0),
+    )
 
     # 5. Time & Product features
     dt = pd.to_datetime(df["metric_date"])
