@@ -205,7 +205,7 @@ async function runPaymentTests() {
         `Status: ${res.status}, Mã đơn: ${codOrderCode}, Trạng thái: ${res.data?.data?.status}`);
     }
 
-    // TC_PAY_05: Đặt hàng thành công với phương thức SePay VietQR (Khóa giữ tồn kho 15 phút)
+    // TC_PAY_05: Đặt hàng thành công với phương thức SePay VietQR (Khóa giữ tồn kho khi QR còn mở)
     {
       const res = await post('/orders', {
         fullName: testUser.full_name,
@@ -226,8 +226,19 @@ async function runPaymentTests() {
         sepayOrderId = res.data.data.orderId;
         sepayTotalAmount = res.data.data.totalAmount;
       }
-      record('TC_PAY_05', 'Tạo đơn hàng SePay VietQR thành công (Sinh mã QR & Khóa giữ hàng 15 phút)', pass,
+      record('TC_PAY_05', 'Tạo đơn hàng SePay VietQR thành công (Sinh mã QR & Khóa giữ hàng khi QR còn mở)', pass,
         `Status: ${res.status}, Mã đơn: ${sepayOrderCode}, QR Link: ${res.data?.data?.qrCodeUrl ? 'Hợp lệ' : 'Thiếu'}`);
+    }
+
+    // TC_PAY_05B: Heartbeat gia hạn thời gian giữ kho khi cửa sổ QR còn mở
+    {
+      const res = await post(`/orders/${sepayOrderCode}/checkout-heartbeat`, {}, userToken);
+      const pass = res.status === 200
+        && res.data?.status === 'success'
+        && res.data?.data?.status === 'PENDING'
+        && Boolean(res.data?.data?.holdExpiresAt);
+      record('TC_PAY_05B', 'Heartbeat QR gia hạn phiên giữ tồn kho khi màn hình thanh toán còn mở', pass,
+        `Status: ${res.status}, Hạn giữ mới: ${res.data?.data?.holdExpiresAt || 'Thiếu'}`);
     }
 
     // TC_PAY_06: Kiểm tra trạng thái thanh toán ban đầu của đơn SePay (Client Polling)

@@ -487,6 +487,346 @@ def add_table_section(doc, title, cases):
     doc.add_paragraph().paragraph_format.space_after = Pt(1)
 
 
+def add_recommendation_function_section(doc):
+    """Add the report-ready description of the product recommendation feature."""
+    add_heading(doc, "MÔ TẢ CHỨC NĂNG HỆ KHUYẾN NGHỊ SẢN PHẨM")
+
+    def paragraph(text, bold_prefix=None):
+        p = doc.add_paragraph()
+        p.paragraph_format.first_line_indent = Inches(0.3)
+        p.paragraph_format.line_spacing = 1.15
+        if bold_prefix and text.startswith(bold_prefix):
+            r = p.add_run(bold_prefix)
+            set_run_font(r, 10.5, bold=True)
+            r = p.add_run(text[len(bold_prefix):])
+            set_run_font(r, 10.5)
+        else:
+            r = p.add_run(text)
+            set_run_font(r, 10.5)
+        return p
+
+    def bullet(text):
+        p = doc.add_paragraph(style=None)
+        p.paragraph_format.left_indent = Inches(0.45)
+        p.paragraph_format.first_line_indent = Inches(-0.2)
+        p.paragraph_format.line_spacing = 1.1
+        r = p.add_run("• " + text)
+        set_run_font(r, 10.5)
+        return p
+
+    def formula(text):
+        p = doc.add_paragraph()
+        p.paragraph_format.left_indent = Inches(0.55)
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(4)
+        r = p.add_run(text)
+        set_run_font(r, 10, bold=True, color=(31, 78, 121))
+        return p
+
+    paragraph(
+        "Tên thuật toán: Weighted Explainable Hybrid Recommendation "
+        "(thuật toán khuyến nghị lai có trọng số, có giải thích và suy giảm theo thời gian).",
+        bold_prefix="Tên thuật toán:"
+    )
+    paragraph(
+        "Hệ thống kết hợp bốn cơ chế: lọc theo nội dung sản phẩm, chấm điểm từ hành vi ngầm của người dùng, "
+        "chấm điểm đồng xuất hiện từ nhóm người dùng có hành vi tương tự và bổ sung sản phẩm phổ biến khi chưa đủ dữ liệu cá nhân hóa."
+    )
+    paragraph(
+        "Mã nguồn chính: backend/src/modules/recommendations/recommendations.service.js "
+        "(phần triển khai RecommendationService, bắt đầu từ khu vực xử lý getRecommendations)."
+    )
+
+    add_heading(doc, "1. Luồng hoạt động tổng quan", level=2)
+    formula(
+        "Người dùng / phiên khách → Thu thập hành vi → Tính điểm quan tâm và suy giảm theo thời gian → "
+        "Chọn sản phẩm ngữ cảnh → So khớp nội dung và người dùng tương tự → Tính điểm lai → "
+        "Sắp xếp → Bổ sung sản phẩm phổ biến nếu thiếu → Trả danh sách gợi ý"
+    )
+
+    add_heading(doc, "2. Thu thập dữ liệu người dùng", level=2)
+    paragraph("Dữ liệu phục vụ gợi ý được tổng hợp từ các bảng và nguồn nghiệp vụ sau:")
+    for text in [
+        "user_events: lượt xem, click, xem hình ảnh, chọn biến thể, thêm giỏ và mua hàng.",
+        "product_interactions: các tương tác trực tiếp với sản phẩm.",
+        "wishlists: sản phẩm người dùng đã yêu thích.",
+        "orders và order_items: lịch sử mua hàng không bị hủy.",
+        "products, categories, product_reviews và product_variants: nội dung, phân loại, đánh giá và biến thể sản phẩm.",
+    ]:
+        bullet(text)
+    paragraph(
+        "Người dùng đã đăng nhập được nhận diện bằng userId. Khách chưa đăng nhập được nhận diện bằng sessionId "
+        "hoặc anonymousId để có thể cá nhân hóa trong phạm vi phiên mà không làm lộ dữ liệu của tài khoản khác."
+    )
+
+    add_heading(doc, "3. Trọng số hành vi", level=2)
+    weight_rows = [
+        ("Hành vi", "Trọng số", "Ý nghĩa"),
+        ("Xem sản phẩm (product_view)", "1", "Tín hiệu quan tâm ban đầu"),
+        ("Click sản phẩm (product_click)", "2", "Quan tâm chủ động hơn"),
+        ("Xem hình ảnh (product_image_view)", "1,25", "Quan tâm đến hình ảnh chi tiết"),
+        ("Chọn size/màu (product_variant_select)", "2,5", "Đã xem xét biến thể cụ thể"),
+        ("Thêm vào giỏ (add_to_cart)", "4", "Nhu cầu mua tương đối rõ"),
+        ("Thêm yêu thích (wishlist_add)", "4", "Lưu sản phẩm để cân nhắc"),
+        ("Chia sẻ sản phẩm (product_share)", "2,5", "Tín hiệu quan tâm và lan truyền"),
+        ("Mua hàng (purchase)", "6", "Tín hiệu nhu cầu mạnh nhất"),
+    ]
+    table = doc.add_table(rows=1, cols=3)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    set_table_borders(table)
+    widths = [Inches(3.0), Inches(1.0), Inches(5.0)]
+    for col, value in enumerate(weight_rows[0]):
+        cell = table.rows[0].cells[col]
+        cell.width = widths[col]
+        set_cell_shading(cell, "D9EAF7")
+        set_cell_margins(cell)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(value)
+        set_run_font(r, 9, bold=True)
+    keep_row_together(table.rows[0], repeat_header=True)
+    for values in weight_rows[1:]:
+        row = table.add_row()
+        keep_row_together(row)
+        for col, value in enumerate(values):
+            cell = row.cells[col]
+            cell.width = widths[col]
+            set_cell_margins(cell)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if col != 1 else WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(value)
+            set_run_font(r, 9)
+    paragraph(
+        "Mua hàng và thêm vào giỏ có trọng số cao hơn vì thể hiện ý định mua rõ hơn so với chỉ xem hoặc click sản phẩm."
+    )
+
+    add_heading(doc, "4. Suy giảm theo thời gian và chọn sản phẩm ngữ cảnh", level=2)
+    paragraph("Hành vi cũ giảm ảnh hưởng dần để kết quả ưu tiên nhu cầu gần đây của người dùng:")
+    formula("decay = max(0,35; e^(-số ngày đã qua / 90))")
+    formula("Điểm hành vi = Trọng số hành vi × Hệ số suy giảm thời gian")
+    paragraph(
+        "Điểm của các hành vi liên quan đến cùng một sản phẩm được cộng dồn, giới hạn tối đa 24 điểm cho mỗi sản phẩm. "
+        "Sáu sản phẩm có điểm cao nhất được chọn làm sản phẩm ngữ cảnh để tạo gợi ý tiếp theo."
+    )
+
+    add_heading(doc, "5. Tính độ phù hợp theo nội dung", level=2)
+    content_rows = [
+        ("Tiêu chí trùng khớp", "Điểm"),
+        ("Cùng danh mục", "40"),
+        ("Cùng chất liệu", "30"),
+        ("Cùng tag/phân loại", "15"),
+        ("Giá nằm trong khoảng ±40% giá trung bình", "15"),
+        ("Không cùng khoảng giá", "5"),
+    ]
+    table = doc.add_table(rows=1, cols=2)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    set_table_borders(table)
+    widths = [Inches(7.8), Inches(1.2)]
+    for col, value in enumerate(content_rows[0]):
+        cell = table.rows[0].cells[col]
+        cell.width = widths[col]
+        set_cell_shading(cell, "D9EAF7")
+        set_cell_margins(cell)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(value)
+        set_run_font(r, 9, bold=True)
+    keep_row_together(table.rows[0], repeat_header=True)
+    for values in content_rows[1:]:
+        row = table.add_row()
+        keep_row_together(row)
+        for col, value in enumerate(values):
+            cell = row.cells[col]
+            cell.width = widths[col]
+            set_cell_margins(cell)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if col == 0 else WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(value)
+            set_run_font(r, 9)
+    formula("Content Score = Category Score + Material Score + Tag Score + Price Score")
+    paragraph(
+        "Các sản phẩm đã được chọn làm nhóm ngữ cảnh bị loại khỏi kết quả để tránh gợi ý lặp lại đúng sản phẩm người dùng vừa xem. "
+        "Chỉ sản phẩm đang hoạt động, thuộc danh mục đang hoạt động và còn tồn kho mới được chấm điểm."
+    )
+
+    add_heading(doc, "6. Điểm cộng tác từ đồng xuất hiện hành vi", level=2)
+    paragraph(
+        "Hệ thống tìm những người dùng khác đã cùng quan tâm đến các sản phẩm ngữ cảnh. Sau đó, hệ thống kiểm tra các sản phẩm "
+        "mà nhóm người dùng này cũng từng tương tác và cộng điểm cho các sản phẩm đó. Cách tính này được gọi là "
+        "Collaborative Co-occurrence Scoring trên hành vi ngầm."
+    )
+    paragraph(
+        "Đây là cơ chế cộng tác dựa trên đồng xuất hiện và chưa phải mô hình Collaborative Filtering được huấn luyện bằng "
+        "Matrix Factorization hoặc Neural Network. Vì vậy, kết quả có thể giải thích được trực tiếp từ các hành vi và nhóm sản phẩm liên quan."
+    )
+
+    add_heading(doc, "7. Điểm khuyến nghị lai và thứ tự sắp xếp", level=2)
+    formula("Hybrid Score = Content Score + 2 × Collaborative Score")
+    paragraph("Sau khi tính điểm lai, sản phẩm được sắp xếp theo thứ tự ưu tiên:")
+    for text in [
+        "Hybrid Score giảm dần.",
+        "Số lượng đã bán giảm dần.",
+        "Điểm đánh giá giảm dần.",
+        "Thời gian tạo sản phẩm mới nhất.",
+    ]:
+        bullet(text)
+
+    add_heading(doc, "8. Cơ chế dự phòng khi thiếu dữ liệu cá nhân hóa", level=2)
+    paragraph(
+        "Nếu người dùng chưa có đủ hành vi hoặc số lượng sản phẩm cá nhân hóa chưa đủ, hệ thống bổ sung sản phẩm phổ biến theo thứ tự:"
+    )
+    formula("Số lượng bán giảm dần → Điểm đánh giá giảm dần → Sản phẩm mới nhất")
+    paragraph("API trả về một trong hai chế độ:")
+    bullet("PERSONALIZED_HYBRID: có gợi ý cá nhân hóa từ hành vi, nội dung và đồng xuất hiện.")
+    bullet("POPULARITY_TRENDING: chưa đủ dữ liệu cá nhân hóa, trả về sản phẩm phổ biến theo tiêu chí dự phòng.")
+
+    add_heading(doc, "9. Cache và API triển khai", level=2)
+    paragraph(
+        "Kết quả khuyến nghị được lưu cache trong 15 giây để giảm truy vấn lặp lại và tăng tốc độ phản hồi. "
+        "Cache chỉ giúp tái sử dụng kết quả tính toán trong thời gian ngắn; khi lấy dữ liệu mới, hệ thống vẫn truy vấn CSDL để bảo đảm sản phẩm, tồn kho và bộ lọc hiện tại được cập nhật."
+    )
+    bullet("GET /api/v1/recommendations")
+    bullet("GET /api/v1/recommendations/similar/:productId")
+
+    add_heading(doc, "10. Ví dụ cụ thể cách tính một lần khuyến nghị", level=2)
+    paragraph(
+        "Giả sử tại thời điểm truy vấn, khách hàng U01 có hai hành vi trong 180 ngày gần nhất. "
+        "Để minh họa ngắn gọn, các giá trị dưới đây được làm tròn đến ba chữ số thập phân."
+    )
+    example_rows = [
+        ("Sản phẩm", "Hành vi", "Tuổi hành vi", "Tính điểm", "Điểm"),
+        ("P101 – Váy lụa hồng", "Xem sản phẩm", "2 ngày", "1 × e^(-2/90) = 1 × 0,978", "0,978"),
+        ("P101 – Váy lụa hồng", "Thêm vào giỏ", "10 ngày", "4 × e^(-10/90) = 4 × 0,895", "3,580"),
+        ("P102 – Túi da cao cấp", "Mua hàng", "40 ngày", "6 × e^(-40/90) = 6 × 0,641", "3,846"),
+    ]
+    table = doc.add_table(rows=1, cols=5)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    set_table_borders(table)
+    widths = [Inches(1.8), Inches(1.55), Inches(1.05), Inches(4.0), Inches(0.8)]
+    for col, value in enumerate(example_rows[0]):
+        cell = table.rows[0].cells[col]
+        cell.width = widths[col]
+        set_cell_shading(cell, "D9EAF7")
+        set_cell_margins(cell)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(value)
+        set_run_font(r, 8.5, bold=True)
+    keep_row_together(table.rows[0], repeat_header=True)
+    for values in example_rows[1:]:
+        row = table.add_row()
+        keep_row_together(row)
+        for col, value in enumerate(values):
+            cell = row.cells[col]
+            cell.width = widths[col]
+            set_cell_margins(cell)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if col in (2, 4) else WD_ALIGN_PARAGRAPH.LEFT
+            r = p.add_run(value)
+            set_run_font(r, 8.5)
+    paragraph(
+        "Bước 1 – Cộng dồn điểm theo sản phẩm: P101 có tổng điểm 0,978 + 3,580 = 4,558; "
+        "P102 có tổng điểm 3,846. Vì cả hai sản phẩm đều dưới giới hạn 24 điểm, hệ thống giữ nguyên các giá trị này. "
+        "Sau khi sắp xếp, P101 và P102 trở thành hai sản phẩm ngữ cảnh."
+    )
+    paragraph(
+        "Bước 2 – Tính giá trung bình của nhóm ngữ cảnh: giả sử giá thấp nhất của P101 là 10.000.000 đồng "
+        "và của P102 là 12.000.000 đồng. Giá trung bình = (10.000.000 + 12.000.000) / 2 = 11.000.000 đồng. "
+        "Khoảng giá được chấp nhận là ±40%, tương đương 4.400.000 đồng quanh mức trung bình."
+    )
+
+    candidate_rows = [
+        ("Ứng viên", "Danh mục", "Chất liệu", "Tag", "Giá", "Content Score"),
+        ("C201 – Váy lụa đen", "Trùng", "Trùng", "Trùng", "13 triệu", "40 + 30 + 15 + 15 = 100"),
+        ("C202 – Váy satin", "Trùng", "Trùng", "Khác", "8 triệu", "40 + 30 + 0 + 15 = 85"),
+        ("C203 – Áo khoác", "Khác", "Khác", "Khác", "30 triệu", "0 + 0 + 0 + 5 = 5"),
+    ]
+    table = doc.add_table(rows=1, cols=6)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    set_table_borders(table)
+    widths = [Inches(1.7), Inches(1.0), Inches(1.0), Inches(0.85), Inches(1.0), Inches(3.45)]
+    for col, value in enumerate(candidate_rows[0]):
+        cell = table.rows[0].cells[col]
+        cell.width = widths[col]
+        set_cell_shading(cell, "D9EAF7")
+        set_cell_margins(cell)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(value)
+        set_run_font(r, 8.5, bold=True)
+    keep_row_together(table.rows[0], repeat_header=True)
+    for values in candidate_rows[1:]:
+        row = table.add_row()
+        keep_row_together(row)
+        for col, value in enumerate(values):
+            cell = row.cells[col]
+            cell.width = widths[col]
+            set_cell_margins(cell)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if col in (1, 2, 3, 4) else WD_ALIGN_PARAGRAPH.LEFT
+            r = p.add_run(value)
+            set_run_font(r, 8.5)
+    paragraph(
+        "Bước 3 – Tính điểm cộng tác: trong 180 ngày, giả sử U02 cũng xem P101 và mua C201 "
+        "(trọng số 6), còn U03 cũng xem P102 và thêm C201 vào giỏ (trọng số 4), "
+        "U02 click C202 (trọng số 2). Khi đó Collaborative Score của C201 = 6 + 4 = 10; "
+        "Collaborative Score của C202 = 2; C203 = 0. Đây là tổng trọng số sự kiện của những actor cùng xuất hiện với nhóm ngữ cảnh."
+    )
+    hybrid_rows = [
+        ("Ứng viên", "Content Score", "Collaborative Score", "Hybrid Score", "Kết quả"),
+        ("C201 – Váy lụa đen", "100", "10", "100 + 2 × 10 = 120", "Xếp hạng 1"),
+        ("C202 – Váy satin", "85", "2", "85 + 2 × 2 = 89", "Xếp hạng 2"),
+        ("C203 – Áo khoác", "5", "0", "5 + 2 × 0 = 5", "Xếp hạng 3"),
+    ]
+    table = doc.add_table(rows=1, cols=5)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    set_table_borders(table)
+    widths = [Inches(2.2), Inches(1.3), Inches(1.7), Inches(2.3), Inches(1.5)]
+    for col, value in enumerate(hybrid_rows[0]):
+        cell = table.rows[0].cells[col]
+        cell.width = widths[col]
+        set_cell_shading(cell, "D9EAF7")
+        set_cell_margins(cell)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(value)
+        set_run_font(r, 8.5, bold=True)
+    keep_row_together(table.rows[0], repeat_header=True)
+    for values in hybrid_rows[1:]:
+        row = table.add_row()
+        keep_row_together(row)
+        for col, value in enumerate(values):
+            cell = row.cells[col]
+            cell.width = widths[col]
+            set_cell_margins(cell)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if col in (1, 2, 3, 4) else WD_ALIGN_PARAGRAPH.LEFT
+            r = p.add_run(value)
+            set_run_font(r, 8.5)
+    paragraph(
+        "Bước 4 – Loại và sắp xếp kết quả: P101 và P102 bị loại vì đã là sản phẩm ngữ cảnh. "
+        "Các ứng viên C201, C202 và C203 còn được kiểm tra điều kiện sản phẩm đang hoạt động, danh mục đang hoạt động và còn tồn kho. "
+        "Sau đó hệ thống sắp xếp theo Hybrid Score; nếu hai sản phẩm bằng điểm thì tiếp tục ưu tiên số lượng đã bán, điểm đánh giá và sản phẩm mới hơn."
+    )
+    paragraph(
+        "Bước 5 – Bổ sung fallback: nếu API yêu cầu limit = 5 nhưng mới có hai sản phẩm cá nhân hóa hợp lệ, "
+        "hệ thống lấy thêm ba sản phẩm chưa nằm trong nhóm ngữ cảnh theo số lượng bán giảm dần, rồi đến điểm đánh giá và thời gian tạo mới nhất. "
+        "Nếu không có sản phẩm cá nhân hóa nào, mode trả về là POPULARITY_TRENDING; ngược lại là PERSONALIZED_HYBRID."
+    )
+
+    add_heading(doc, "11. Kết luận chức năng", level=2)
+    paragraph(
+        "Hệ thống hiện tại là thuật toán khuyến nghị lai dựa trên luật và trọng số, có khả năng cá nhân hóa theo hành vi, nội dung sản phẩm, "
+        "người dùng tương tự và độ phổ biến. Hệ thống chưa phải mô hình AI/ML được huấn luyện, nhưng có ưu điểm là dễ giải thích, dễ kiểm thử "
+        "và phù hợp với dữ liệu hiện tại của đồ án. Các tiêu chí, trọng số, công thức suy giảm và chế độ fallback đều có thể kiểm chứng từ mã nguồn và dữ liệu nghiệp vụ."
+    )
+
+
 def build_document():
     doc = Document()
     section = doc.sections[0]
@@ -565,6 +905,9 @@ def build_document():
     for index, (title_text, _prefix, items) in enumerate(SECTIONS):
         doc.add_page_break()
         add_table_section(doc, title_text, items)
+
+    doc.add_page_break()
+    add_recommendation_function_section(doc)
 
     doc.add_page_break()
     add_heading(doc, "KẾT LUẬN VÀ HƯỚNG CẬP NHẬT KẾT QUẢ")

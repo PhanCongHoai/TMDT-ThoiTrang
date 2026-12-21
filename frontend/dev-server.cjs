@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = __dirname;
-const upstream = { hostname: '127.0.0.1', port: 5000 };
+const upstream = { hostname: 'localhost', port: 5000 };
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

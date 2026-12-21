@@ -1,5 +1,24 @@
 // Checkout helpers. Addresses and recipient snapshots stay in this browser; no DB migration.
 (() => {
+  const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+  const asValidDate = value => {
+    const date = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+  const formatVietnamDateTime = (value, options = {}) => {
+    const date = asValidDate(value);
+    return date ? date.toLocaleString('vi-VN', { ...options, timeZone: VIETNAM_TIME_ZONE }) : '';
+  };
+  const formatVietnamDateKey = value => {
+    const date = asValidDate(value);
+    if (!date) return '';
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: VIETNAM_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+  const formatVietnamDate = value => formatVietnamDateTime(value, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const formatVietnamTime = value => formatVietnamDateTime(value, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const formattedNumberSelector = '[data-format-number="thousands"]';
   const parseFormattedNumber = value => {
@@ -172,11 +191,26 @@
   function normalizeCart(cart) {
     return cart.map(item => ({ ...item, cartKey: item.cartKey || crypto.randomUUID(), selected: item.selected === true }));
   }
+  const cartStockQuantity = item => {
+    const raw = item?.stockQuantity ?? item?.stock_quantity;
+    if (raw === undefined || raw === null || raw === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? Math.max(0, value) : null;
+  };
+  const isCartItemStockUnavailable = item => {
+    const stockQuantity = cartStockQuantity(item);
+    if (stockQuantity === null) return false;
+    return stockQuantity < Math.max(1, Number(item?.qty || 1));
+  };
+  const isCartItemUnavailable = item => item?.isActive === false
+    || Number(item?.is_active) === 0
+    || Boolean(item?.isStockUnavailable)
+    || isCartItemStockUnavailable(item);
   const selectedItems = () => {
     let cart;
     try { cart = window.getCart ? window.getCart() : JSON.parse(localStorage.getItem('auralie_cart') || '[]'); } catch { cart = []; }
     return Array.isArray(cart)
-      ? cart.filter(item => item.selected === true && item.isActive !== false && Number(item.is_active) !== 0)
+      ? cart.filter(item => item.selected === true && !isCartItemUnavailable(item))
       : [];
   };
   async function refreshCartPrices() {
@@ -197,14 +231,20 @@
         const isActive = Number(product.is_active) !== 0;
         if (!isActive) {
           changed = true;
-          updates.set(item.cartKey, { ...item, isActive: false, selected: false });
+          updates.set(item.cartKey, { ...item, isActive: false, isStockUnavailable: false, selected: false });
           return;
         }
         if (!Number.isInteger(variantId) || variantId <= 0) return;
         const variant = (product.variants || []).find(entry => Number(entry.id) === variantId);
-        if (!variant) return;
+        if (!variant) {
+          changed = true;
+          updates.set(item.cartKey, { ...item, isStockUnavailable: true, selected: false });
+          return;
+        }
         const price = Number(variant.variant_price ?? product.price ?? 0);
         if (!Number.isFinite(price) || price <= 0) return;
+        const stockQuantity = Math.max(0, Number(variant.stock_quantity ?? 0));
+        const isStockUnavailable = stockQuantity < Math.max(1, Number(item.qty || 1));
         const photo = (product.images || []).find(image => Number(image.variant_id) === variantId)
           || (product.images || []).find(image => image.color && image.color === variant.color)
           || (product.images || [])[0];
@@ -218,9 +258,10 @@
           color: variant.color,
           category: product.category_name || product.category || item.category,
           price,
-          stockQuantity: Number(variant.stock_quantity ?? 0),
+          stockQuantity,
           isActive,
-          selected: isActive ? item.selected === true : false,
+          isStockUnavailable,
+          selected: isActive && !isStockUnavailable ? item.selected === true : false,
           img: photo?.image_url || item.img || ''
         };
         if (item.isActive === undefined
@@ -228,6 +269,8 @@
           || Number(item.stockQuantity ?? item.stock_quantity) !== fresh.stockQuantity
           || (item.isActive !== undefined && Boolean(item.isActive) !== isActive)
           || (item.is_active !== undefined && Boolean(item.is_active) !== isActive)
+          || Boolean(item.isStockUnavailable) !== isStockUnavailable
+          || (isStockUnavailable && item.selected === true)
           || (!isActive && item.selected === true)) changed = true;
         updates.set(item.cartKey, fresh);
       } catch (_) {
@@ -1168,6 +1211,6 @@
 
   normalizeSiteFooter();
   normalizeSiteHeader();
-  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, refreshCartPrices, readDraft, saveDraft, restoreDraft, refreshCoupon, refreshVoucher, loadVoucherWallet, refreshShippingQuote, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary, renderPagination, parseFormattedNumber, formatThousands, initFormattedNumberInputs, normalizeFormattedNumberInputs };
+  window.Commerce = { escape, request, dialog, notify, redirectToLogin, requireUser, prepareCheckout, checkoutAttempt, rememberOrder, trackOrder, openTracker, reorder, shippingPage, savedAddresses, validShipping, editAddress, normalizeCart, selectedItems, refreshCartPrices, isCartItemUnavailable, cartStockQuantity, isCartItemStockUnavailable, readDraft, saveDraft, restoreDraft, refreshCoupon, refreshVoucher, loadVoucherWallet, refreshShippingQuote, cartChanged, completePurchase, applyCoupon, checkoutPage, renderCheckoutButton, renderCheckoutSummary, renderPagination, parseFormattedNumber, formatThousands, initFormattedNumberInputs, normalizeFormattedNumberInputs, formatVietnamDateTime, formatVietnamDateKey, formatVietnamDate, formatVietnamTime, VIETNAM_TIME_ZONE };
   document.addEventListener('DOMContentLoaded', () => { initFormattedNumberInputs(document); shippingPage(); });
 })();

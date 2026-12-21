@@ -1,11 +1,12 @@
 (() => {
   const esc = value => Commerce.escape(value ?? '');
   const money = value => Number(value || 0).toLocaleString('en-US') + ' ₫';
-  const date = value => value ? new Date(value).toLocaleString('vi-VN') : '—';
+  const date = value => value ? Commerce.formatVietnamDateTime(value) : '—';
   const api = (path, options = {}) => AdminDashboard.request(path, options);
   let templates = [];
   let selectedCustomers = new Set();
   let manualPreview = null;
+  let manualPreviewSignature = '';
 
   function page(view) {
     return document.getElementById(`tab-sec-${view}`) || document.querySelector(`[data-voucher-view="${view}"]`);
@@ -147,15 +148,91 @@
     const table = target.querySelector('[data-customer-table]');
     if (!table) return;
     table.innerHTML = rows.length ? rows.map(row => `<tr><td><input type="checkbox" data-customer-id="${Number(row.id)}" ${selectedCustomers.has(Number(row.id)) ? 'checked' : ''}></td><td>#${Number(row.id)}</td><td><strong>${esc(row.full_name)}</strong><small style="display:block;color:var(--text-muted)">${esc(row.email)}</small></td><td>${esc(row.phone || '—')}</td><td>${esc(row.vip_tier)}</td><td>${money(row.total_spent)}</td><td>${Number(row.completed_order_count || 0)}</td><td>${Number(row.is_active) ? statusBadge('ACTIVE') : statusBadge('LOCKED')}</td></tr>`).join('') : '<tr><td colspan="8" style="text-align:center;padding:1.5rem">Không có khách hàng phù hợp.</td></tr>';
-    table.querySelectorAll('[data-customer-id]').forEach(input => input.onchange = () => { const id = Number(input.dataset.customerId); if (input.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); updateSelectedCount(target); });
+    table.querySelectorAll('[data-customer-id]').forEach(input => input.onchange = () => { const id = Number(input.dataset.customerId); if (input.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); updateSelectedCount(target); invalidateManualPreview(target); });
     const pagination = target.querySelector('[data-customer-pagination]');
     if (pagination) pagination.innerHTML = `<span>Đã chọn <strong data-selected-count>${selectedCustomers.size}</strong> · ${Number(data.pagination?.total || 0)} khách hàng</span><div><button type="button" class="pagination-btn" data-prev ${Number(data.pagination?.page || 1) <= 1 ? 'disabled' : ''}>Trước</button><button type="button" class="pagination-btn" data-next ${Number(data.pagination?.page || 1) >= Number(data.pagination?.totalPages || 1) ? 'disabled' : ''}>Sau</button></div>`;
-    pagination?.querySelector('[data-prev]')?.addEventListener('click', () => void loadCustomersTable(target, filters, Number(data.pagination.page) - 1));
-    pagination?.querySelector('[data-next]')?.addEventListener('click', () => void loadCustomersTable(target, filters, Number(data.pagination.page) + 1));
+    const reloadPage = pageNumber => loadCustomersTable(target, filters, pageNumber).catch(error => showManualError(target, error, 'Không thể tải danh sách khách hàng'));
+    pagination?.querySelector('[data-prev]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) - 1));
+    pagination?.querySelector('[data-next]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) + 1));
   }
   function updateSelectedCount(target) {
     target.querySelectorAll('[data-selected-count]').forEach(node => { node.textContent = selectedCustomers.size; });
     target.querySelectorAll('[data-selected-summary]').forEach(node => { node.textContent = `${selectedCustomers.size} khách hàng`; });
+  }
+  function clearManualFeedback(target) {
+    target?.querySelectorAll('[data-voucher-feedback]').forEach(node => node.remove());
+  }
+  function showManualError(target, error, title = 'Không thể phát voucher') {
+    if (!target) return;
+    clearManualFeedback(target);
+    const host = target.querySelector('[data-preview-output]') || target;
+    const box = document.createElement('div');
+    box.className = 'voucher-error-box';
+    box.dataset.voucherFeedback = 'error';
+    box.setAttribute('role', 'alert');
+    box.setAttribute('aria-live', 'assertive');
+    const status = error?.status ? `Mã HTTP: ${error.status}` : 'Vui lòng kiểm tra lại dữ liệu và kết nối máy chủ.';
+    box.innerHTML = `<div class="voucher-error-icon"><i class="fa-solid fa-triangle-exclamation"></i></div><div class="voucher-error-content"><strong>${esc(title)}</strong><p>${esc(error?.message || 'Hành động không thể hoàn tất.')}</p><small>${esc(status)}</small></div><button type="button" class="voucher-error-close" data-close-voucher-error aria-label="Đóng thông báo">×</button>`;
+    if (host !== target) host.replaceChildren(box);
+    else target.prepend(box);
+    box.querySelector('[data-close-voucher-error]').onclick = () => box.remove();
+  }
+  function createIdempotencyKey() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    if (globalThis.crypto?.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      globalThis.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      return [...bytes].map((value, index) => `${value.toString(16).padStart(2, '0')}${[3, 5, 7, 9].includes(index) ? '-' : ''}`).join('').replace(/-$/, '');
+    }
+    return `manual-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+  function manualFormState(target) {
+    const templateId = Number(target.querySelector('[data-template]')?.value || 0);
+    const userIds = [...selectedCustomers].map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+    const perCustomerValue = String(target.querySelector('[data-per-customer]')?.value || '').trim();
+    const perCustomer = Number(perCustomerValue);
+    const expiresAtValue = String(target.querySelector('[data-expires-at]')?.value || '').trim();
+    const errors = [];
+    if (!templateId) errors.push('Vui lòng chọn mẫu voucher.');
+    if (!userIds.length) errors.push('Vui lòng chọn ít nhất một khách hàng.');
+    if (!perCustomerValue || !Number.isInteger(perCustomer) || perCustomer < 1 || perCustomer > 20) {
+      errors.push('Số voucher mỗi khách phải là số nguyên từ 1 đến 20.');
+    }
+    if (expiresAtValue) {
+      const expiresAt = new Date(expiresAtValue);
+      if (Number.isNaN(expiresAt.getTime())) errors.push('Ngày hết hạn không hợp lệ.');
+      else if (expiresAt <= new Date()) errors.push('Ngày hết hạn phải ở tương lai.');
+    }
+    return { templateId, userIds, perCustomer, expiresAtValue, errors, valid: errors.length === 0 };
+  }
+  function manualFormSignature(state) {
+    return `${state.templateId}|${state.perCustomer}|${state.expiresAtValue}|${[...state.userIds].sort((a, b) => a - b).join(',')}`;
+  }
+  function invalidateManualPreview(target) {
+    manualPreview = null;
+    manualPreviewSignature = '';
+    const issue = target?.querySelector('[data-issue]');
+    if (issue && !issue.dataset.busy) issue.disabled = true;
+  }
+  function setManualBusy(button, busy, label) {
+    if (!button) return () => {};
+    const original = button.innerHTML;
+    button.disabled = busy;
+    if (busy) {
+      button.dataset.busy = '1';
+      button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${esc(label)}`;
+    } else {
+      delete button.dataset.busy;
+      button.innerHTML = original;
+    }
+    return () => {
+      if (!button.isConnected) return;
+      delete button.dataset.busy;
+      button.innerHTML = original;
+      button.disabled = false;
+    };
   }
   function showManualSuccess(target, result) {
     if (!target) return;
@@ -178,7 +255,14 @@
   async function loadManual() {
     const target = page('voucher-manual');
     if (!target) return;
-    await loadTemplates();
+    manualPreview = null;
+    manualPreviewSignature = '';
+    try {
+      await loadTemplates();
+    } catch (error) {
+      showManualError(target, error, 'Không thể tải mẫu voucher');
+      return;
+    }
     target.innerHTML = `${header('Phát voucher thủ công', 'Chọn khách hàng, kiểm tra điều kiện và xác nhận phát voucher vào Ví ưu đãi.', '<span class="voucher-page-badge"><i class="fa-solid fa-shield-heart"></i> Phát có kiểm soát</span>')}
       <div class="voucher-manual-layout">
         <section class="voucher-manual-panel voucher-customer-panel">
@@ -197,31 +281,68 @@
         </aside>
       </div>`;
     const filters = () => ({ search: target.querySelector('[data-search]').value.trim(), memberTier: target.querySelector('[data-tier]').value, segment: target.querySelector('[data-segment]').value });
-    const reload = () => void loadCustomersTable(target, filters());
-    target.querySelectorAll('[data-search],[data-tier],[data-segment]').forEach(node => node.addEventListener(node.matches('input') ? 'input' : 'change', reload));
-    target.querySelector('[data-clear]').onclick = () => { selectedCustomers.clear(); target.querySelectorAll('[data-customer-id]').forEach(node => { node.checked = false; }); updateSelectedCount(target); };
-    target.querySelector('[data-select-page]').onchange = event => { target.querySelectorAll('[data-customer-id]').forEach(node => { node.checked = event.target.checked; const id = Number(node.dataset.customerId); if (event.target.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); }); updateSelectedCount(target); };
+    const reload = () => loadCustomersTable(target, filters()).catch(error => showManualError(target, error, 'Không thể tải danh sách khách hàng'));
+    target.querySelectorAll('[data-search],[data-tier],[data-segment]').forEach(node => node.addEventListener(node.matches('input') ? 'input' : 'change', () => void reload()));
+    target.querySelectorAll('[data-template],[data-per-customer],[data-expires-at]').forEach(node => {
+      node.addEventListener(node.matches('input') ? 'input' : 'change', () => invalidateManualPreview(target));
+    });
+    target.querySelector('[data-clear]').onclick = () => { selectedCustomers.clear(); target.querySelectorAll('[data-customer-id]').forEach(node => { node.checked = false; }); updateSelectedCount(target); invalidateManualPreview(target); };
+    target.querySelector('[data-select-page]').onchange = event => { target.querySelectorAll('[data-customer-id]').forEach(node => { node.checked = event.target.checked; const id = Number(node.dataset.customerId); if (event.target.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); }); updateSelectedCount(target); invalidateManualPreview(target); };
     target.querySelector('[data-preview]').onclick = async () => {
-      const templateId = Number(target.querySelector('[data-template]').value);
-      if (!templateId || !selectedCustomers.size) { await Commerce.notify('Vui lòng chọn mẫu voucher và ít nhất một khách hàng.'); return; }
+      clearManualFeedback(target);
+      const state = manualFormState(target);
+      if (!state.valid) {
+        showManualError(target, new Error(state.errors.join(' ')), 'Chưa đủ dữ liệu để xem trước');
+        return;
+      }
+      const releasePreviewBusy = setManualBusy(target.querySelector('[data-preview]'), true, 'Đang kiểm tra');
       try {
-        manualPreview = await api('/api/v1/admin/vouchers/preview', { method: 'POST', body: JSON.stringify({ templateId, userIds: [...selectedCustomers], perCustomer: Number(target.querySelector('[data-per-customer]').value || 1) }) });
+        manualPreview = await api('/api/v1/admin/vouchers/preview', { method: 'POST', body: JSON.stringify({ templateId: state.templateId, userIds: state.userIds, perCustomer: state.perCustomer }) });
+        manualPreviewSignature = manualFormSignature(state);
         target.querySelector('[data-preview-output]').innerHTML = `<p>Khách chọn: <strong>${manualPreview.selectedCount}</strong> · Đủ điều kiện: <strong>${manualPreview.eligibleCount}</strong> · Không đủ điều kiện: <strong>${manualPreview.skippedCount}</strong> · Dự kiến phát: <strong>${manualPreview.voucherCount}</strong></p>${manualPreview.skipped?.length ? `<details open><summary>Xem điều kiện chưa đạt của ${manualPreview.skipped.length} khách</summary><ul>${manualPreview.skipped.map(row => `<li><strong>${esc(row.full_name || `Khách hàng #${row.id}`)}</strong><div>${esc(row.reason || 'Không xác định được lý do.')}</div>${Array.isArray(row.failedConditions) && row.failedConditions.length ? `<small>Điều kiện chưa đạt: ${row.failedConditions.map(condition => esc(condition)).join(' · ')}</small>` : ''}</li>`).join('')}</ul></details>` : ''}`;
         target.querySelector('[data-issue]').disabled = !manualPreview.eligibleCount;
-      } catch (error) { await Commerce.notify(error.message); }
+        if (!manualPreview.eligibleCount) {
+          const reasons = (manualPreview.skipped || []).map(row => row.reason).filter(Boolean).slice(0, 3).join(' ');
+          showManualError(target, new Error(`Không có khách hàng đủ điều kiện để phát voucher. ${reasons}`.trim()), 'Không thể phát voucher');
+        }
+      } catch (error) {
+        invalidateManualPreview(target);
+        showManualError(target, error, 'Không thể xem trước phát voucher');
+      } finally {
+        releasePreviewBusy();
+      }
     };
     target.querySelector('[data-issue]').onclick = async () => {
-      if (!manualPreview?.eligibleCount) return;
-      const key = crypto.randomUUID();
+      const issueButton = target.querySelector('[data-issue]');
+      const state = manualFormState(target);
+      let releaseIssueBusy = () => {};
       try {
+        clearManualFeedback(target);
+        if (!state.valid) throw new Error(state.errors.join(' '));
+        if (!manualPreview?.eligibleCount) throw new Error('Chưa có khách hàng đủ điều kiện. Hãy xem trước lại trước khi phát.');
+        if (manualPreviewSignature !== manualFormSignature(state)) throw new Error('Bản xem trước đã cũ vì mẫu, khách hàng, số lượng hoặc ngày hết hạn đã thay đổi. Hãy xem trước lại.');
+        releaseIssueBusy = setManualBusy(issueButton, true, 'Đang phát');
+        const key = createIdempotencyKey();
         const result = await api('/api/v1/admin/vouchers/issue', { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ templateId: Number(target.querySelector('[data-template]').value), userIds: manualPreview.eligible.map(row => Number(row.id)), perCustomer: Number(target.querySelector('[data-per-customer]').value || 1), expiresAt: target.querySelector('[data-expires-at]').value || undefined, reason: target.querySelector('[data-reason]').value.trim(), notificationContent: target.querySelector('[data-notification-content]').value.trim(), idempotencyKey: key }) });
+        const batchStatus = String(result?.batch?.status || '').toUpperCase();
         selectedCustomers.clear();
         manualPreview = null;
         await loadManual();
-        showManualSuccess(page('voucher-manual'), result);
-      } catch (error) { await Commerce.notify(error.message); }
+        if (['FAILED', 'CANCELLED'].includes(batchStatus)) {
+          showManualError(page('voucher-manual'), new Error(`Batch ${result?.batch?.batch_code || 'phát voucher'} ở trạng thái ${batchStatus}: không có voucher nào được phát.`), 'Phát voucher thất bại');
+        } else if (batchStatus === 'PARTIAL') {
+          showManualError(page('voucher-manual'), new Error(`Batch ${result?.batch?.batch_code || 'phát voucher'} chỉ phát được ${Number(result?.batch?.success_count || 0)} khách, ${Number(result?.batch?.failure_count || 0)} khách bị lỗi/bỏ qua.`), 'Phát voucher chưa hoàn tất');
+        } else {
+          showManualSuccess(page('voucher-manual'), result);
+        }
+        releaseIssueBusy();
+      } catch (error) {
+        releaseIssueBusy();
+        if (issueButton?.isConnected) issueButton.disabled = !manualPreview?.eligibleCount;
+        showManualError(page('voucher-manual') || target, error, 'Không thể phát voucher');
+      }
     };
-    await loadCustomersTable(target, filters());
+    await loadCustomersTable(target, filters()).catch(error => showManualError(target, error, 'Không thể tải danh sách khách hàng'));
   }
 
   async function loadCampaigns() {

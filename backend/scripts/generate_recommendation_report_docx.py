@@ -3,6 +3,7 @@
 import json
 import os
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
@@ -16,6 +17,7 @@ from docx.shared import Inches, Pt, RGBColor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 SNAPSHOT = os.path.join(ROOT, "database", "schema_snapshot.generated.json")
 OUTPUT = os.path.join(ROOT, "DOC", "Bao_Cao_He_Khuyen_Nghi_San_Pham_AURALIE.docx")
+REPORT_DATE = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y")
 
 NAVY = "17365D"
 BLUE = "D9EAF7"
@@ -354,7 +356,7 @@ def build_report():
     # Chapter 3
     add_heading(doc, "CHƯƠNG 3. PHÂN TÍCH DỮ LIỆU VÀ KIẾN TRÚC", 1)
     add_heading(doc, "3.1. Dữ liệu được sử dụng", 2)
-    add_body(doc, f"Tại thời điểm kiểm tra ngày 04/12/2026, database AURALIE_FashionDB có {counts['tables']} bảng vật lý, {counts['products']} sản phẩm, {counts['orders']} đơn hàng, {counts['user_events']} sự kiện hành vi, {counts['product_interactions']} tương tác sản phẩm và {counts['wishlists']} bản ghi wishlist. Các con số này mô tả snapshot dữ liệu thật, không phải dữ liệu giả lập được sinh riêng cho báo cáo.")
+    add_body(doc, f"Tại thời điểm kiểm tra ngày {REPORT_DATE}, database AURALIE_FashionDB có {counts['tables']} bảng vật lý, {counts['products']} sản phẩm, {counts['orders']} đơn hàng, {counts['user_events']} sự kiện hành vi, {counts['product_interactions']} tương tác sản phẩm và {counts['wishlists']} bản ghi wishlist. Các con số này mô tả snapshot dữ liệu thật, không phải dữ liệu giả lập được sinh riêng cho báo cáo.")
     data_rows = [
         ("products", "Đặc trưng nội dung", "category_id, base_price, material, fit, tag, is_active", "Nguồn thông tin sản phẩm và điều kiện lọc."),
         ("user_events", "Hành vi tổng quát", "event_name, product_id, user_id, anonymous_id, session_id, event_timestamp", "Nguồn context và collaborative co-occurrence."),
@@ -392,6 +394,7 @@ def build_report():
     signal_rows = [
         ("product_view", "1.0", "Mức quan tâm ban đầu."),
         ("product_click", "2.0", "Người dùng chủ động mở/chọn sản phẩm."),
+        ("product_image_view", "1.25", "Người dùng quan tâm đến hình ảnh chi tiết."),
         ("product_variant_select", "2.5", "Quan tâm sâu đến size/màu."),
         ("add_to_cart", "4.0", "Ý định mua cao."),
         ("wishlist_add", "4.0", "Sở thích được xác nhận."),
@@ -456,7 +459,7 @@ def build_report():
     add_body(doc, "Ví dụ, nếu người dùng thường xem váy lụa, chọn size và thêm wishlist, các sản phẩm váy có chất liệu lụa, phong cách tương tự và giá gần mức quan tâm sẽ được đẩy lên trước. Nếu một người khác thường xem túi da, context và thứ hạng của người đó sẽ khác. Sau khi người dùng click vào một sản phẩm đề xuất, frontend ghi lại product_view với source recommendation_section để làm tín hiệu cho lần gợi ý sau.")
     add_heading(doc, "5.5. Tối ưu dữ liệu và cache", 2)
     for item in [
-        "Cache recommendation list trong 5 giây theo user/session/anonymous/product/limit.",
+        "Cache recommendation list trong 15 giây theo user/session/anonymous/product/limit.",
         "Tracking controller invalidates prefix recommendations khi có event mới.",
         "Bổ sung IX_ProductInteractions_User_Time và IX_ProductInteractions_Session_Time.",
         "Bổ sung IX_Wishlists_User_Created và IX_OrderItems_Variant_Order.",
@@ -471,7 +474,7 @@ def build_report():
         ("Database", "Microsoft SQL Server", "AURALIE_FashionDB"),
         ("Backend", "Node.js + Express + mssql", "http://localhost:5000"),
         ("Frontend", "HTML/CSS/JavaScript MPA", "http://localhost:3000"),
-        ("Dữ liệu", "Snapshot database thật", "04/12/2026"),
+        ("Dữ liệu", "Snapshot database thật", REPORT_DATE),
         ("Lệnh test", "npm.cmd run test:recommendations --prefix backend", "PASS"),
     ]
     add_table(doc, ["Hạng mục", "Công nghệ/cách thức", "Giá trị"], env_rows, [1.5, 3.1, 2.0], size=9)

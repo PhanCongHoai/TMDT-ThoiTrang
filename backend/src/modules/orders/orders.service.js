@@ -14,6 +14,7 @@ const { OrderStateMachine } = require('./orders.state-machine');
 const { query } = require('../../config/db');
 const TrackingRepository = require('../tracking/tracking.repository');
 const { emitBehaviorEvent } = require('../analytics/analytics.events');
+const { vietnamDateKey } = require('../../utils/time');
 
 /**
  * OrderService - Xử lý Business Logic cho Đơn Hàng & Tồn Kho & SePay
@@ -46,14 +47,13 @@ class OrderService {
 
   static generateOrderCode(sepayCfg = this.getSepayConfig()) {
     const prefix = String(sepayCfg?.orderCodePrefix || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    const now = new Date();
+    const dateStr = vietnamDateKey();
     const randSuffix = Math.random().toString(36).substring(2, 8).toUpperCase();
     if (prefix) {
-      const yyMMdd = now.toISOString().slice(2, 10).replace(/-/g, '');
+      const yyMMdd = dateStr.slice(2).replace(/-/g, '');
       return `${prefix}${yyMMdd}${randSuffix}`;
     }
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
-    return `AUR-${dateStr}-${randSuffix}`;
+    return `AUR-${dateStr.replace(/-/g, '')}-${randSuffix}`;
   }
 
   static extractOrderCodeCandidates(content = '', bodyCode = '') {
@@ -173,7 +173,7 @@ class OrderService {
    * - Xác thực biến thể, tồn kho và trạng thái kích hoạt của sản phẩm.
    * - Xác thực mã giảm giá (coupon) từ CSDL.
    * - Thực thi trong SQL Transaction nguyên tử với UPDLOCK / ROWLOCK.
-   * - Giữ hàng trong 15 phút cho thanh toán SePay VietQR.
+    * - Giữ hàng khi cửa sổ QR còn mở; 15 phút là lease dự phòng nếu trình duyệt mất kết nối.
    */
   static async createOrder(input) {
     const { checkoutRequestKey, user } = input;
@@ -579,7 +579,7 @@ class OrderService {
   }
 
   /**
-   * Quét và hủy các đơn hàng SePay chờ thanh toán quá 15 phút
+   * Quét và hủy các phiên/đơn SePay mất heartbeat quá thời gian lease dự phòng
    */
   static async releaseExpiredReservations() {
     const sessions = await SepayCheckoutRepository.releaseExpired();
@@ -1094,6 +1094,15 @@ class OrderService {
       throw err;
     }
     return SepayCheckoutRepository.cancelByCode(String(code).trim(), user.id);
+  }
+
+  static async heartbeatCheckoutSession(code, user = null) {
+    if (!user?.id) {
+      const err = new Error('Vui lòng đăng nhập để duy trì phiên thanh toán.');
+      err.statusCode = 401;
+      throw err;
+    }
+    return SepayCheckoutRepository.heartbeat(String(code).trim(), user.id);
   }
 
   /**

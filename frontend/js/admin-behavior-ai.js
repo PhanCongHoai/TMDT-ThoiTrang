@@ -1,5 +1,6 @@
 let funnelChartInst = null;
 let behaviorTimelineChartInst = null;
+let behaviorTimelineChartType = null;
 let behaviorDeviceChartInst = null;
 let forecastChartInst = null;
 let behTopProductsPage = 1;
@@ -202,7 +203,7 @@ function renderLiveFeedTable() {
       ? 'background:#dcfce7;color:#166534;'
       : (isHighIntent ? 'background:#fef3c7;color:#92400e;' : 'background:#f1f5f9;color:#334155;');
     const detail = formatLiveEventDetail(ev);
-    const when = new Date(ev.event_timestamp || Date.now()).toLocaleTimeString('vi-VN');
+    const when = Commerce.formatVietnamTime(ev.event_timestamp || Date.now());
     const journeyBtn = ev.user_id
       ? `<button type="button" class="admin-action-btn btn-edit" onclick="window.openCustomerJourney(${Number(ev.user_id)})" style="padding:3px 8px;font-size:11px;"><i class="fa-solid fa-route"></i> Xem</button>`
       : '<span style="color:#aaa;font-size:11px;">Chưa ĐN</span>';
@@ -297,7 +298,7 @@ async function connectBehaviorStream() {
               renderLiveFeedTable();
             }
             const updatedEl = document.getElementById('beh-feed-updated');
-            if (updatedEl) updatedEl.textContent = `Cập nhật trực tiếp lúc ${new Date().toLocaleTimeString('vi-VN')}`;
+            if (updatedEl) updatedEl.textContent = `Cập nhật trực tiếp lúc ${Commerce.formatVietnamTime(new Date())}`;
           }
           clearTimeout(refreshDebounce);
           refreshDebounce = setTimeout(() => {
@@ -364,7 +365,7 @@ window.refreshRealtimeSnapshot = async (page = behFeedPage) => {
       }, 'sự kiện');
     }
     if (updatedEl) {
-      updatedEl.textContent = `Đồng bộ lúc ${new Date(rt.serverTime || Date.now()).toLocaleTimeString('vi-VN')}`;
+      updatedEl.textContent = `Đồng bộ lúc ${Commerce.formatVietnamTime(rt.serverTime || Date.now())}`;
     }
   } catch {}
 };
@@ -411,23 +412,55 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
       const series = timelineRes.data.series || [];
       const tlCtx = document.getElementById('behavior-timeline-chart');
       if (tlCtx) {
-        const labels = series.map(s => timelineRes.data.granularity === 'hour' ? String(s.bucket).slice(11, 16) : String(s.bucket));
+        const realtimeChart = ['minute5', 'minute10'].includes(timelineRes.data.granularity);
+        const chartType = realtimeChart ? 'bar' : 'line';
+        const titleEl = document.getElementById('beh-timeline-title');
+        if (titleEl) {
+          titleEl.textContent = realtimeChart
+            ? `Hành Vi Real-time theo ${timelineRes.data.granularity === 'minute5' ? '5' : '10'} phút`
+            : 'Xu Hướng Hành Vi Theo Thời Gian';
+        }
+        const labels = series.map(s => ['hour', 'minute5', 'minute10'].includes(timelineRes.data.granularity)
+          ? String(s.bucket).slice(11, 16)
+          : String(s.bucket));
+        const colors = ['#1f2937', '#b8860b', '#d97706', '#15803d'];
         const datasets = [
-          { label: 'Xem trang', data: series.map(s => Number(s.page_views || 0)), borderColor: '#1f2937', backgroundColor: 'rgba(31,41,55,0.08)', tension: 0.3, fill: true },
-          { label: 'Xem SP', data: series.map(s => Number(s.product_views || 0)), borderColor: '#b8860b', backgroundColor: 'transparent', tension: 0.3 },
-          { label: 'Thêm giỏ', data: series.map(s => Number(s.add_to_cart || 0)), borderColor: '#d97706', backgroundColor: 'transparent', tension: 0.3 },
-          { label: 'Mua hàng', data: series.map(s => Number(s.purchases || 0)), borderColor: '#15803d', backgroundColor: 'transparent', tension: 0.3 }
-        ];
+          { label: 'Xem trang', data: series.map(s => Number(s.page_views || 0)) },
+          { label: 'Xem SP', data: series.map(s => Number(s.product_views || 0)) },
+          { label: 'Thêm giỏ', data: series.map(s => Number(s.add_to_cart || 0)) },
+          { label: 'Mua hàng', data: series.map(s => Number(s.purchases || 0)) }
+        ].map((dataset, index) => ({
+          ...dataset,
+          borderColor: colors[index],
+          backgroundColor: realtimeChart ? colors[index] : (index === 0 ? 'rgba(31,41,55,0.08)' : 'transparent'),
+          borderWidth: 2,
+          borderRadius: realtimeChart ? 4 : 0,
+          tension: realtimeChart ? 0 : 0.3,
+          fill: !realtimeChart && index === 0
+        }));
+        if (behaviorTimelineChartInst && behaviorTimelineChartType !== chartType) {
+          behaviorTimelineChartInst.destroy();
+          behaviorTimelineChartInst = null;
+        }
         if (behaviorTimelineChartInst) {
           behaviorTimelineChartInst.data.labels = labels;
           behaviorTimelineChartInst.data.datasets.forEach((ds, idx) => { ds.data = datasets[idx].data; });
           behaviorTimelineChartInst.update('none');
         } else {
           behaviorTimelineChartInst = new Chart(tlCtx, {
-            type: 'line',
+            type: chartType,
             data: { labels, datasets },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom' } },
+              scales: {
+                x: { ticks: { maxTicksLimit: realtimeChart ? 8 : 12 } },
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+              }
+            }
           });
+          behaviorTimelineChartType = chartType;
         }
       }
     }

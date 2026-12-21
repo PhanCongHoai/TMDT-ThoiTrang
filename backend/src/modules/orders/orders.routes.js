@@ -55,6 +55,13 @@ router.get(
   OrderController.getPaymentStatus
 );
 
+router.post(
+  '/orders/:orderCode/checkout-heartbeat',
+  verifyToken,
+  OrderValidation.validateOrderCode,
+  OrderController.heartbeatCheckoutSession
+);
+
 router.get(
   '/orders/track/:code',
   optionalAuth,

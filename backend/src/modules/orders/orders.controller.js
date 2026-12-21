@@ -51,6 +51,15 @@ class OrderController {
     }
   }
 
+  static async heartbeatCheckoutSession(req, res, next) {
+    try {
+      const result = await OrderService.heartbeatCheckoutSession(req.params.orderCode, req.user);
+      return ApiResponse.success(res, result, 'Đã duy trì phiên giữ tồn kho QR');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getSepayConfig(req, res, next) {
     try {
       const cfg = OrderService.resolveSepayTarget();

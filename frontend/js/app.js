@@ -412,15 +412,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if (summarySidebar) summarySidebar.style.display = 'block';
 
     const totalQty = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
-    const selected = cart.filter(item => item.selected && item.isActive !== false && Number(item.is_active) !== 0);
+    const selected = cart.filter(item => item.selected && !Commerce.isCartItemUnavailable(item));
     const subtotal = selected.reduce((sum, item) => sum + (Number(item.price) * (item.qty || 1)), 0);
 
     if (headerTitle) headerTitle.textContent = `Giỏ Hàng Của Bạn (${totalQty} Sản Phẩm)`;
 
     container.innerHTML = `<label class="cart-select-all"><input type="checkbox" id="cart-select-all" ${selected.length === cart.length ? 'checked' : ''} onchange="window.selectAllCart(this.checked)"> Chọn tất cả <span>Đã chọn ${selected.length} / ${cart.length} sản phẩm</span></label>` + cart.map((item, idx) => {
-      const isLocked = item.isActive === false || Number(item.is_active) === 0;
+      const stockQuantity = Commerce.cartStockQuantity(item);
+      const isOutOfStock = stockQuantity !== null && stockQuantity <= 0;
+      const isLocked = Commerce.isCartItemUnavailable(item);
+      const isInactive = item.isActive === false || Number(item.is_active) === 0;
+      const lockMessage = isInactive
+        ? 'Sản phẩm đã ngừng kinh doanh, không thể thanh toán.'
+        : isOutOfStock
+          ? 'Sản phẩm đã hết hàng, vui lòng xóa khỏi giỏ hoặc quay lại sau.'
+          : `Chỉ còn ${stockQuantity} sản phẩm, vui lòng giảm số lượng để tiếp tục.`;
       return `
-      <div class="cart-item-card${isLocked ? ' is-locked' : ''}" data-locked="${isLocked ? '1' : '0'}" style="display: flex; gap: 1.5rem; background: #ffffff; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-light); align-items: center; justify-content: space-between; flex-wrap: wrap;">
+      <div class="cart-item-card${isLocked ? ' is-locked' : ''}${isOutOfStock ? ' is-out-of-stock' : ''}" data-locked="${isLocked ? '1' : '0'}" aria-disabled="${isLocked ? 'true' : 'false'}" style="display: flex; gap: 1.5rem; background: #ffffff; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-light); align-items: center; justify-content: space-between; flex-wrap: wrap;">
         <div style="display: flex; gap: 1.25rem; align-items: center;">
           <input type="checkbox" class="cart-item-select" aria-label="Chọn ${window.Commerce.escape(item.name)}" ${isLocked ? 'disabled' : ''} ${item.selected && !isLocked ? 'checked' : ''} onchange="window.selectCartItem(${idx}, this.checked)">
           ${item.img ? `<img src="${Commerce.escape(item.img)}" alt="${Commerce.escape(item.name)}" style="width:90px;height:110px;object-fit:cover;border-radius:8px;">` : '<span class="product-image-placeholder" aria-label="Chưa có ảnh sản phẩm"></span>'}
@@ -430,14 +438,14 @@ document.addEventListener('DOMContentLoaded', () => {
             <p style="font-size: 0.85rem; color: var(--text-muted);">Size: <strong>${item.size || 'M'}</strong> | Màu: <strong>${item.color || 'Đen Lux'}</strong></p>
             <p style="font-size: 1.1rem; font-weight: 700; color: var(--primary-dark); margin-top: 0.4rem;">${Number(item.price).toLocaleString('en-US')} ₫</p>
             ${isLocked
-              ? '<p class="cart-locked-notice"><i class="fa-solid fa-lock"></i> Sản phẩm đã bị khóa, không thể thanh toán.</p>'
-              : `<p class="cart-stock-hint">Tối đa ${Number(item.stockQuantity || item.stock_quantity || 10)} sản phẩm cho biến thể này</p>`}
+              ? `<p class="cart-locked-notice"><i class="fa-solid ${isOutOfStock ? 'fa-box-open' : 'fa-lock'}"></i> ${lockMessage}</p>`
+              : `<p class="cart-stock-hint">Tối đa ${stockQuantity ?? 10} sản phẩm cho biến thể này</p>`}
           </div>
         </div>
 
         <div style="display: flex; align-items: center; gap: 1.5rem;">
           <div class="quantity-control" style="display: inline-flex; align-items: center; border: 1px solid var(--border-light); border-radius: 20px; padding: 0.15rem 0.4rem; background: #faf8f5;">
-            <button ${isLocked ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, -1)" style="background: none; border: none; cursor: ${isLocked ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">-</button>
+            <button ${isOutOfStock || isInactive ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, -1)" style="background: none; border: none; cursor: ${isOutOfStock || isInactive ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">-</button>
             <span style="font-size: 0.9rem; font-weight: 600; min-width: 24px; text-align: center; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums lining-nums;">${item.qty || 1}</span>
             <button ${isLocked ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, 1)" style="background: none; border: none; cursor: ${isLocked ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">+</button>
           </div>
@@ -498,7 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.selectCartItem = function(index, checked) {
     const cart = window.getCart();
     if (cart[index]) {
-      const isLocked = cart[index].isActive === false || Number(cart[index].is_active) === 0;
+      const isLocked = Commerce.isCartItemUnavailable(cart[index]);
       cart[index].selected = isLocked ? false : checked;
       window.saveCart(cart);
     }
@@ -506,7 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.selectAllCart = function(checked) {
     const cart = window.getCart();
     cart.forEach(item => {
-      const isLocked = item.isActive === false || Number(item.is_active) === 0;
+      const isLocked = Commerce.isCartItemUnavailable(item);
       item.selected = isLocked ? false : checked;
     });
     window.saveCart(cart);
@@ -515,11 +523,13 @@ document.addEventListener('DOMContentLoaded', () => {
   window.changeCartQty = function(index, delta) {
     const cart = window.getCart();
     if (cart[index]) {
-      const isLocked = cart[index].isActive === false || Number(cart[index].is_active) === 0;
-      if (isLocked) return;
+      const isInactive = cart[index].isActive === false || Number(cart[index].is_active) === 0;
+      const stockQuantity = Commerce.cartStockQuantity(cart[index]);
+      const isOutOfStock = stockQuantity !== null && stockQuantity <= 0;
+      if (isInactive || isOutOfStock) return;
       const prevQty = cart[index].qty || 1;
       const newQty = Math.max(1, prevQty + delta);
-      const maxQty = Math.max(1, Number(cart[index].stockQuantity ?? cart[index].stock_quantity ?? 10));
+      const maxQty = Math.max(0, Number(stockQuantity ?? 10));
       if (newQty > maxQty) {
         void Commerce.notify(`Bạn chỉ có thể mua tối đa ${maxQty} sản phẩm cho biến thể này.`);
         return;
@@ -3411,7 +3421,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="sepay-label"><i class="fa-solid fa-credit-card"></i> ${bankInfo.isVirtualAccount ? 'Số TK ảo (VA):' : 'Số tài khoản:'}</span>
                 <div class="sepay-val-group">
                   <span class="sepay-val" id="sepay-acc-val">${bankInfo.accountNumber}</span>
-                  <button class="sepay-copy-btn" id="copy-acc-btn">Sao chép</button>
+                  <button type="button" class="sepay-copy-btn" id="copy-acc-btn" title="Sao chép số tài khoản" aria-label="Sao chép số tài khoản"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                 </div>
               </div>
               <div class="sepay-detail-row">
@@ -3422,14 +3432,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="sepay-label"><i class="fa-solid fa-money-bill-wave"></i> Số tiền:</span>
                 <div class="sepay-val-group">
                   <span class="sepay-val">${Number(numAmount).toLocaleString('en-US')} ₫</span>
-                  <button class="sepay-copy-btn" id="copy-amt-btn">Sao chép</button>
+                  <button type="button" class="sepay-copy-btn" id="copy-amt-btn" title="Sao chép số tiền" aria-label="Sao chép số tiền"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                 </div>
               </div>
               <div class="sepay-detail-row">
                 <span class="sepay-label"><i class="fa-solid fa-comment-dots"></i> Nội dung CK:</span>
                 <div class="sepay-val-group">
                   <span class="sepay-val highlight" id="sepay-code-val">${orderCode}</span>
-                  <button class="sepay-copy-btn" id="copy-code-btn">Sao chép</button>
+                  <button type="button" class="sepay-copy-btn" id="copy-code-btn" title="Sao chép nội dung chuyển khoản" aria-label="Sao chép nội dung chuyển khoản"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                 </div>
               </div>
             </div>
@@ -3439,7 +3449,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>Đang chờ hệ thống SePay quét giao dịch chuyển khoản...</span>
             </div>
             <p class="sepay-hold-countdown" id="sepay-hold-countdown" role="timer">
-              Đơn hàng được giữ trong 15 phút để chờ thanh toán.
+               Đang giữ tồn kho khi cửa sổ QR còn mở. Hệ thống sẽ tự gia hạn trong lúc bạn chờ thanh toán.
             </p>
 
             <div class="sepay-actions-group">
@@ -3454,43 +3464,80 @@ document.addEventListener('DOMContentLoaded', () => {
         checkoutBtn.disabled = true;
 
         let paymentCompleted = false;
+        let finished = false;
+        let checkoutReleaseSent = false;
+        let heartbeatTimer = null;
         const holdCountdown = modal.querySelector('#sepay-hold-countdown');
-        const holdExpiresAt = orderData.holdExpiresAt ? new Date(orderData.holdExpiresAt).getTime() : (Date.now() + 15 * 60 * 1000);
+        let holdExpiresAt = orderData.holdExpiresAt ? new Date(orderData.holdExpiresAt).getTime() : (Date.now() + 15 * 60 * 1000);
         const updateHoldCountdown = () => {
           if (!holdCountdown || paymentCompleted) return;
           const remaining = Math.max(0, holdExpiresAt - Date.now());
           const minutes = Math.floor(remaining / 60000);
           const seconds = Math.floor((remaining % 60000) / 1000).toString().padStart(2, '0');
           holdCountdown.textContent = remaining > 0
-            ? `Đơn hàng được giữ trong ${minutes}:${seconds} để chờ thanh toán.`
-            : 'Phiên giữ hàng đã hết hạn. Vui lòng đóng cửa sổ và tạo lại đơn hàng.';
+            ? `Đang giữ tồn kho khi QR còn mở · gia hạn dự phòng ${minutes}:${seconds}`
+            : 'Phiên giữ hàng đã mất kết nối. Vui lòng đóng cửa sổ và tạo lại đơn hàng.';
           if (remaining <= 0) holdCountdown.classList.add('is-expired');
         };
         updateHoldCountdown();
         const holdTimer = setInterval(updateHoldCountdown, 1000);
 
-        // Nút sao chép thông tin
-        modal.querySelector('#copy-acc-btn')?.addEventListener('click', (e) => {
-          navigator.clipboard.writeText(bankInfo.accountNumber);
-          e.target.textContent = 'Đã chép!';
-          setTimeout(() => { e.target.textContent = 'Sao chép'; }, 2000);
-        });
-        modal.querySelector('#copy-amt-btn')?.addEventListener('click', (e) => {
-          navigator.clipboard.writeText(numAmount.toString());
-          e.target.textContent = 'Đã chép!';
-          setTimeout(() => { e.target.textContent = 'Sao chép'; }, 2000);
-        });
-        modal.querySelector('#copy-code-btn')?.addEventListener('click', (e) => {
-          navigator.clipboard.writeText(orderCode);
-          e.target.textContent = 'Đã chép!';
-          setTimeout(() => { e.target.textContent = 'Sao chép'; }, 2000);
-        });
+        const checkoutSessionUrl = `/api/v1/orders/${encodeURIComponent(orderCode)}`;
+        const releaseCheckoutSession = ({ keepalive = false } = {}) => {
+          if (checkoutReleaseSent || paymentCompleted) return Promise.resolve(null);
+          checkoutReleaseSent = true;
+          const token = sessionStorage.getItem('auralie_token');
+          const options = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: '{}',
+            ...(keepalive ? { keepalive: true } : {})
+          };
+          if (keepalive) {
+            return fetch(`${checkoutSessionUrl}/cancel`, options).catch(() => null);
+          }
+          return Commerce.request(`${checkoutSessionUrl}/cancel`, { method: 'POST', body: '{}' }).catch(() => null);
+        };
+        const releaseOnPageHide = () => {
+          if (!paymentCompleted && !finished) void releaseCheckoutSession({ keepalive: true });
+        };
+        window.addEventListener('pagehide', releaseOnPageHide, { once: true });
+
+        // Nút sao chép thông tin: dùng icon gọn, vẫn có tooltip và trạng thái đã sao chép.
+        const bindCopyButton = (selector, value, label) => {
+          const button = modal.querySelector(selector);
+          if (!button) return;
+          const defaultIcon = '<i class="fa-regular fa-copy" aria-hidden="true"></i>';
+          button.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(String(value));
+              button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
+              button.classList.add('is-copied');
+              button.title = 'Đã sao chép';
+              button.setAttribute('aria-label', 'Đã sao chép');
+              setTimeout(() => {
+                if (!button.isConnected) return;
+                button.innerHTML = defaultIcon;
+                button.classList.remove('is-copied');
+                button.title = label;
+                button.setAttribute('aria-label', label);
+              }, 2000);
+            } catch (_) {
+              void Commerce.notify('Không thể sao chép tự động. Vui lòng chọn và sao chép thủ công.');
+            }
+          });
+        };
+        bindCopyButton('#copy-acc-btn', bankInfo.accountNumber, 'Sao chép số tài khoản');
+        bindCopyButton('#copy-amt-btn', numAmount, 'Sao chép số tiền');
+        bindCopyButton('#copy-code-btn', orderCode, 'Sao chép nội dung chuyển khoản');
 
         // Hàm hiển thị giao diện thành công
         const renderPaymentSuccess = () => {
           if (!modal.isConnected || paymentCompleted) return;
           paymentCompleted = true;
           clearInterval(holdTimer);
+          clearInterval(heartbeatTimer);
+          window.removeEventListener('pagehide', releaseOnPageHide);
           window.Commerce.completePurchase(cart);
           attempt.clear();
           window.appliedCouponDiscount = 0;
@@ -3527,12 +3574,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               </div>
 
-              <div style="display: flex; gap: 0.75rem;">
+              <div class="sepay-success-actions">
                 <a href="profile.html#orders" class="btn-primary-luxury" style="flex: 1; justify-content: center; text-decoration: none;">
-                  <i class="fa-solid fa-box-archive"></i> Xem Đơn Hàng Của Tôi
+                  <i class="fa-solid fa-box-archive"></i> Xem đơn hàng
                 </a>
                 <a href="index.html#catalog" class="btn-primary-luxury btn-vip-consult" style="flex: 1; justify-content: center; text-decoration: none;">
-                  Tiếp Tục Mua Sắm
+                  Tiếp tục mua sắm
                 </a>
               </div>
             </div>
@@ -3542,7 +3589,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const manualCheck = modal.querySelector('#btn-sepay-manual-check');
         const statusText = modal.querySelector('#sepay-poll-status');
         let checking = false;
-        let finished = false;
         const checkPayment = async (manual = false) => {
           if (checking || finished || !modal.isConnected) return;
           checking = true;
@@ -3574,12 +3620,43 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const pollTimer = setInterval(checkPayment, 2500);
 
-        // Closing dismisses the payment view without changing the existing order.
+        const heartbeat = async () => {
+          if (paymentCompleted || finished || !modal.isConnected) return;
+          try {
+            const data = await Commerce.request(`${checkoutSessionUrl}/checkout-heartbeat`, {
+              method: 'POST',
+              body: '{}',
+              signal: AbortSignal.timeout(5000)
+            });
+            if (!modal.isConnected || paymentCompleted) return;
+            if (data?.holdExpiresAt) {
+              holdExpiresAt = new Date(data.holdExpiresAt).getTime();
+              holdCountdown?.classList.remove('is-expired');
+              updateHoldCountdown();
+            }
+            if (data?.status === 'CANCELLED') {
+              finished = true;
+              clearInterval(pollTimer);
+              clearInterval(holdTimer);
+              clearInterval(heartbeatTimer);
+              statusText.textContent = 'Phiên thanh toán đã hết hạn. Đóng cửa sổ để nhận mã QR mới.';
+            }
+          } catch (_) {
+            // expires_at là lease dự phòng; không đóng QR chỉ vì một heartbeat lỗi tạm thời.
+          }
+        };
+        heartbeatTimer = setInterval(() => { void heartbeat(); }, 20000);
+        void heartbeat();
+
+        // Đóng QR sẽ hủy phiên và hoàn tồn kho ngay; pagehide xử lý trường hợp đóng tab/navigate.
         const closePayment = () => {
           finished = true;
           clearInterval(pollTimer);
           clearInterval(holdTimer);
+          clearInterval(heartbeatTimer);
           document.removeEventListener('keydown', closeOnEscape);
+          window.removeEventListener('pagehide', releaseOnPageHide);
+          void releaseCheckoutSession({ keepalive: true });
           modal.remove();
           delete checkoutBtn.dataset.submitting;
           window.Commerce.renderCheckoutSummary();

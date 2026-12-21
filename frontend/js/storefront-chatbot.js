@@ -379,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const itemsHtml = sessions.map(s => {
           const title = escape((s.first_question || s.last_message || 'Tư vấn thời trang AURALIÈ').slice(0, 58));
-          const when = s.updated_at ? new Date(s.updated_at).toLocaleString('vi-VN') : '';
+          const when = s.updated_at ? Commerce.formatVietnamDateTime(s.updated_at) : '';
           const activeLabel = s.status === 'ACTIVE' ? '<span style="color:#16a34a;font-weight:700;">Đang mở</span>' : '<span style="color:#64748b;">Đã lưu</span>';
           return `
             <div class="chat-history-item" style="background:#fff;border:1px solid var(--border-light);border-radius:8px;padding:0.55rem 0.65rem;display:flex;justify-content:space-between;align-items:center;gap:0.45rem;">

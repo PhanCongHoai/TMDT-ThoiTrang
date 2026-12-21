@@ -1,5 +1,6 @@
 const { query } = require('../../config/db');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+const { vietnamDateKey, vietnamIso } = require('../../utils/time');
 
 function parseDateBoundary(dateStr, isEnd = false) {
   const clean = String(dateStr || '').trim();
@@ -43,10 +44,10 @@ function resolveAnalyticsWindow({ range, days, from, to } = {}) {
   const now = new Date();
   const cleanRange = String(range || '').toLowerCase();
   if (cleanRange === '15m') {
-    return { range: '15m', label: '15 phút qua', sinceUtc: new Date(now.getTime() - 15 * 60 * 1000), untilUtc: now, granularity: 'hour' };
+    return { range: '15m', label: '15 phút qua', sinceUtc: new Date(now.getTime() - 15 * 60 * 1000), untilUtc: now, granularity: 'minute5' };
   }
   if (cleanRange === '1h') {
-    return { range: '1h', label: '1 giờ qua', sinceUtc: new Date(now.getTime() - 60 * 60 * 1000), untilUtc: now, granularity: 'hour' };
+    return { range: '1h', label: '1 giờ qua', sinceUtc: new Date(now.getTime() - 60 * 60 * 1000), untilUtc: now, granularity: 'minute10' };
   }
   if (cleanRange === 'today') {
     const vnNow = new Date(now.getTime() + 7 * 3600 * 1000);
@@ -525,7 +526,12 @@ class AnalyticsService {
   static async getBehaviorTimeline({ range, days, from, to } = {}) {
     const win = resolveAnalyticsWindow({ range, days, from, to });
     const evFilter = REAL_EVENT_FILTER('ue');
-    const bucketExpr = win.granularity === 'hour'
+    const minuteStep = win.granularity === 'minute5' ? 5 : (win.granularity === 'minute10' ? 10 : null);
+    const bucketExpr = minuteStep
+      ? `FORMAT(DATEADD(MINUTE,
+          (DATEDIFF(MINUTE, CONVERT(datetime2, '2000-01-01T00:00:00'), DATEADD(HOUR, 7, ue.event_timestamp)) / ${minuteStep}) * ${minuteStep},
+          CONVERT(datetime2, '2000-01-01T00:00:00')), 'yyyy-MM-dd HH:mm')`
+      : win.granularity === 'hour'
       ? `FORMAT(DATEADD(HOUR, 7, ue.event_timestamp), 'yyyy-MM-dd HH:00')`
       : `CONVERT(char(10), DATEADD(HOUR, 7, ue.event_timestamp), 23)`;
 
@@ -1000,7 +1006,7 @@ class AnalyticsService {
       activeSessions: activeSessionsRes.recordset,
       recentEvents: recentEventsRes.recordset,
       pagination: buildPaginationMeta(totalFeed, pg.page, pg.limit),
-      serverTime: new Date().toISOString()
+      serverTime: vietnamIso()
     };
   }
 
@@ -1056,7 +1062,7 @@ class AnalyticsService {
     ];
 
     return {
-      filename: `Bao_cao_hanh_vi_AURALIE_${overview.range}_${new Date().toISOString().slice(0, 10)}.csv`,
+      filename: `Bao_cao_hanh_vi_AURALIE_${overview.range}_${vietnamDateKey()}.csv`,
       csv: '\uFEFF' + lines.join('\r\n')
     };
   }

@@ -194,7 +194,7 @@
         for (const frame of frames) {
           const eventName = frame.split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
           if (eventName !== 'revenue_changed') continue;
-          setRevenueLiveStatus(`● Có giao dịch mới · ${new Date().toLocaleTimeString('vi-VN')}`);
+          setRevenueLiveStatus(`● Có giao dịch mới · ${Commerce.formatVietnamTime(new Date())}`);
           clearTimeout(revenueRefreshTimer);
           revenueRefreshTimer = setTimeout(() => {
             if (form.isConnected) void refresh({ live: true });
@@ -214,6 +214,7 @@
   function openRevenue() {
     revenueStreamController?.abort();
     clearTimeout(revenueRefreshTimer);
+    const today = Commerce.formatVietnamDateKey(new Date());
     renderReport('revenue', `
       <div class="rev-dashboard-top">
         <div>
@@ -240,12 +241,13 @@
       </div>
 
       <div class="admin-report-filters">
-        <label>Từ ngày<input type="date" name="from"></label>
-        <label>Đến ngày<input type="date" name="to"></label>
+        <label>Từ ngày<input type="date" name="from" max="${today}"></label>
+        <label>Đến ngày<input type="date" name="to" max="${today}"></label>
         <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
         <label>Sản phẩm<select name="productId"><option value="">Tất cả sản phẩm</option></select></label>
       </div>
       <p class="rev-filter-note"><i class="fa-solid fa-circle-info"></i> Khoảng thời gian đã chọn được áp dụng đồng thời cho báo cáo theo thời gian, sản phẩm và khách hàng.</p>
+      <p data-rev-filter-validation role="alert" aria-live="polite" hidden style="margin:.55rem 0 0;color:#b91c1c;font-size:.78rem;font-weight:600;"></p>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.65rem 0 0;">
         <button type="button" class="btn-primary-luxury" data-report-filter><i class="fa-solid fa-filter"></i> Lọc doanh thu</button>
         <button type="button" class="review-pill" data-report-export><i class="fa-solid fa-file-csv"></i> Tải báo cáo CSV (Server)</button>
@@ -256,16 +258,47 @@
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
       const exportBtn = form.querySelector('[data-report-export]');
+       const validation = form.querySelector('[data-rev-filter-validation]');
       const picker = form.elements.productId;
       const presetButtons = [...form.querySelectorAll('.rev-preset-btn')];
       let appliedFilters;
       let activeBreakdownTab = 'period';
+       let loading = false;
+
+       function syncRevenueDateConstraints() {
+         const fromInput = form.elements.from;
+         const toInput = form.elements.to;
+         const from = fromInput.value;
+         const to = toInput.value;
+         const currentDay = Commerce.formatVietnamDateKey(new Date());
+
+         // Không cho chọn ngày tương lai; mỗi ô cũng khóa theo giá trị của ô còn lại.
+         fromInput.max = to && to < currentDay ? to : currentDay;
+         toInput.min = from || '';
+         toInput.max = currentDay;
+
+         let message = '';
+         if (from && from > currentDay) {
+           message = 'Ngày bắt đầu không được lớn hơn ngày hiện tại.';
+         } else if (to && to > currentDay) {
+           message = 'Ngày kết thúc không được lớn hơn ngày hiện tại.';
+         } else if (from && to && from > to) {
+           message = 'Ngày bắt đầu không được lớn hơn ngày kết thúc.';
+         }
+
+         fromInput.setCustomValidity(message);
+         toInput.setCustomValidity(message);
+         validation.hidden = !message;
+         validation.textContent = message;
+         filter.disabled = loading || Boolean(message);
+         return !message;
+       }
 
       presetButtons.forEach(btn => {
         btn.addEventListener('click', () => {
           presetButtons.forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          const now = new Date();
+           const now = new Date(`${Commerce.formatVietnamDateKey(new Date())}T12:00:00`);
           const preset = btn.dataset.preset;
           if (preset === '7d') {
             const start = new Date(now);
@@ -284,26 +317,42 @@
             form.elements.period.value = 'month';
           } else if (preset === 'year') {
             form.elements.from.value = `${now.getFullYear()}-01-01`;
-            form.elements.to.value = `${now.getFullYear()}-12-31`;
+             // Năm hiện tại chưa kết thúc nên chỉ lọc đến ngày hôm nay.
+             form.elements.to.value = toIsoDay(now);
             form.elements.period.value = 'month';
           } else {
             form.elements.from.value = '';
             form.elements.to.value = '';
             form.elements.period.value = 'month';
           }
+           syncRevenueDateConstraints();
           void refresh();
         });
       });
 
-      ['from', 'to', 'period'].forEach(field => {
-        form.elements[field]?.addEventListener('change', () => {
+       ['from', 'to'].forEach(field => {
+         ['input', 'change'].forEach(eventName => form.elements[field]?.addEventListener(eventName, () => {
           presetButtons.forEach(b => b.classList.remove('active'));
-        });
+           appliedFilters = null;
+           exportBtn.disabled = true;
+           syncRevenueDateConstraints();
+         }));
+       });
+       form.elements.period?.addEventListener('change', () => {
+         presetButtons.forEach(b => b.classList.remove('active'));
+         appliedFilters = null;
+         exportBtn.disabled = true;
       });
 
       async function refresh({ live = false } = {}) {
+         if (!syncRevenueDateConstraints()) {
+           appliedFilters = null;
+           exportBtn.disabled = true;
+           return;
+         }
         const params = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
         appliedFilters = null;
+         loading = true;
         filter.disabled = true;
         exportBtn.disabled = true;
         destroyRevenueCharts();
@@ -572,12 +621,13 @@
           }
 
           appliedFilters = params;
-          setRevenueLiveStatus(`● Đã đồng bộ ${new Date().toLocaleTimeString('vi-VN')}`);
+          setRevenueLiveStatus(`● Đã đồng bộ ${Commerce.formatVietnamTime(new Date())}`);
         } catch (error) {
           output.innerHTML = `<p>${Commerce.escape(error.message)}</p><button type="button" data-retry>Thử lại</button>`;
           output.querySelector('[data-retry]').onclick = refresh;
         } finally {
-          filter.disabled = false;
+           loading = false;
+           syncRevenueDateConstraints();
           exportBtn.disabled = !appliedFilters;
         }
       }

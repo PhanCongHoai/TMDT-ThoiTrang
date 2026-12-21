@@ -1,5 +1,6 @@
 const logger = require('../utils/logger');
 const AnalyticsService = require('../modules/analytics/analytics.service');
+const { vietnamDateKey, vietnamIso } = require('../utils/time');
 
 let lastPredictDate = null;
 let lastEvalWeek = null;
@@ -17,7 +18,7 @@ async function runLifecycleTick() {
     return { status: 'SKIPPED', reason: 'CONCURRENT_RUN_IN_PROGRESS' };
   }
   isTickRunning = true;
-  const startedAt = new Date().toISOString();
+  const startedAt = vietnamIso();
   const steps = {
     aggregation: { status: 'SKIPPED' },
     prediction: { status: 'SKIPPED' },
@@ -27,8 +28,8 @@ async function runLifecycleTick() {
 
   try {
     const now = new Date();
-    const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-    const dateStr = vnTime.toISOString().slice(0, 10);
+    const dateStr = vietnamDateKey(now);
+    const vnTime = new Date(`${dateStr}T00:00:00Z`);
     const monthStr = dateStr.slice(0, 7);
     const dayOfWeek = vnTime.getUTCDay(); // 1 = Monday
     const dayOfMonth = vnTime.getUTCDate();
@@ -91,7 +92,7 @@ async function runLifecycleTick() {
       status: hasFailed ? 'FAILED' : 'SUCCESS',
       dateStr,
       startedAt,
-      finishedAt: new Date().toISOString(),
+      finishedAt: vietnamIso(),
       steps
     };
     return lastTickSummary;

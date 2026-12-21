@@ -6,6 +6,7 @@ const { globalLimiter } = require('./middlewares/rateLimit.middleware');
 const errorHandler = require('./middlewares/error.middleware');
 const notFoundHandler = require('./middlewares/notFound.middleware');
 const ApiResponse = require('./utils/response');
+const { vietnamIso } = require('./utils/time');
 
 // Import Modules Routes
 const authRoutes = require('./modules/auth/auth.routes');
@@ -76,7 +77,7 @@ app.get('/api/health', async (req, res, next) => {
       message: 'AURALIÈ Haute Couture Enterprise API is running with Live Database',
       database: `Microsoft SQL Server (${database_name})`,
       totalProductsInDB: total_products,
-      timestamp: new Date().toISOString()
+      timestamp: vietnamIso()
     });
   } catch (err) {
     next(err);

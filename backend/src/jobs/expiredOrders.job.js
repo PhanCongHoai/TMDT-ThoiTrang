@@ -5,7 +5,7 @@ let timer = null;
 let isRunning = false;
 
 /**
- * Worker tự động quét và giải phóng tồn kho các đơn hàng hết hạn thanh toán (TTL 15 phút)
+ * Worker tự động quét và giải phóng tồn kho các phiên/đơn SePay mất heartbeat
  */
 async function runCleanupTask() {
   if (isRunning) return; // Tránh overlapping nếu một vòng quét chạy quá 60s
@@ -13,7 +13,7 @@ async function runCleanupTask() {
   try {
     const releasedOrders = await OrderService.releaseExpiredReservations();
     if (releasedOrders && releasedOrders.length > 0) {
-      logger.info(`[ExpiredOrdersJob] Đã tự động hủy và hoàn kho cho ${releasedOrders.length} đơn hàng hết hạn 15 phút:`, {
+      logger.info(`[ExpiredOrdersJob] Đã tự động hủy và hoàn kho cho ${releasedOrders.length} phiên/đơn SePay hết lease:`, {
         orders: releasedOrders.map(o => o.orderCode)
       });
     }

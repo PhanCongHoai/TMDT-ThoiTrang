@@ -9,6 +9,7 @@ const InventoryUnitsRepository = require('../inventory/inventory-units.repositor
 const { revenueBus } = require('./revenue.events');
 const cache = require('../../utils/memoryCache');
 const cacheTtl = require('../../config/cache');
+const { vietnamIso } = require('../../utils/time');
 
 /**
  * AdminController - Điều hướng HTTP cho phân hệ Quản trị, Tồn kho và Báo cáo tài chính.
@@ -166,7 +167,7 @@ class AdminController {
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
-    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: new Date().toISOString() })}\n\n`);
+    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: vietnamIso() })}\n\n`);
 
     const onRevenueChanged = payload => {
       try {

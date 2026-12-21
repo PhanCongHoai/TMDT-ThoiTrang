@@ -2,7 +2,7 @@
   const esc = value => Commerce.escape(value);
   const money = value => Number(value || 0).toLocaleString('en-US') + ' ₫';
   const text = value => value === null || value === undefined || value === '' ? 'Chưa cung cấp' : esc(value);
-  const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleString('vi-VN') : 'Chưa cung cấp';
+  const date = value => value && Commerce.formatVietnamDateTime(value) || 'Chưa cung cấp';
   const status = value => ({PENDING:'Đang chờ kho xác nhận',CONFIRMED:'Đã xác nhận',PROCESSING:'Kho đang xử lý',SHIPPED:'Đang giao',COMPLETED:'Hoàn thành',CANCELLED:'Đã hủy'}[value] || value || 'Chưa có');
   const productRows = new Map();
   async function getAdminArray(url, attempt = 0) {

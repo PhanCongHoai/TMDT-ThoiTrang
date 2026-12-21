@@ -3,6 +3,7 @@ const AnalyticsService = require('./analytics.service');
 const { analyticsBus } = require('./analytics.events');
 const cache = require('../../utils/memoryCache');
 const cacheTtl = require('../../config/cache');
+const { vietnamIso } = require('../../utils/time');
 
 function rangeParams(query) {
   return {
@@ -149,7 +150,7 @@ class AnalyticsController {
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
-    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: new Date().toISOString() })}\n\n`);
+    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, serverTime: vietnamIso() })}\n\n`);
 
     const onEvent = (payload) => {
       try {

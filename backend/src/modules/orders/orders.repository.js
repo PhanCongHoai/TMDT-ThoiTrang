@@ -409,7 +409,7 @@ class OrderRepository {
   }
 
   /**
-   * Quét và hủy các đơn hàng chờ SePay hết hạn 15 phút (TTL)
+   * Quét và hủy các đơn hàng SePay đã hết lease dự phòng (heartbeat không còn hoạt động)
    * Bao gồm cả đơn hàng chưa thanh toán (UNPAID) và chưa thanh toán đủ (PARTIALLY_PAID)
    */
   static async releaseExpiredOrders(ttlMinutes = 15) {

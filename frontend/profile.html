@@ -652,8 +652,9 @@
                   ${refundReasonOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
                 </select>
               </label>
-              <label class="refund-request-full">Số tiền yêu cầu hoàn <span>(tối đa ${Number(maxAmount || 0).toLocaleString('en-US')} ₫)</span>
-                <input name="amount" type="text" inputmode="numeric" data-format-number="thousands" min="1" max="${Math.max(1, Number(maxAmount || 0))}" step="1" value="${Math.max(1, Number(maxAmount || 0))}" required>
+              <label class="refund-request-full">Số tiền hoàn theo đơn hàng <span>(đã khóa)</span>
+                <input name="amount" type="text" value="${Math.max(0, Number(maxAmount || 0)).toLocaleString('en-US')} ₫" readonly aria-readonly="true" tabindex="-1">
+                <small class="refund-request-locked-note">Số tiền được hệ thống tự xác định theo khoản đã thanh toán và số tiền còn được hoàn của đơn hàng.</small>
               </label>
               <div class="refund-request-section-title refund-request-bank-title"><span>Tài khoản nhận tiền</span><small>Chuyển khoản thủ công</small></div>
               <label class="refund-request-full">Ngân hàng nhận tiền<input name="bankName" maxlength="120" required placeholder="Ví dụ: Vietcombank, MB Bank"></label>
@@ -664,9 +665,11 @@
               <label class="refund-request-full">Ghi chú <span>(không bắt buộc)</span><textarea name="customerNote" maxlength="1000" rows="4" placeholder="Thông tin bổ sung nếu cần"></textarea></label>
             </div>`, 'Gửi yêu cầu');
           if (!values) return;
+          const refundPayload = { ...values };
+          delete refundPayload.amount;
           await Commerce.request(`/api/v1/orders/${orderId}/refund-requests`, {
             method: 'POST',
-            body: JSON.stringify({ ...values, amount: Number(values.amount) })
+            body: JSON.stringify(refundPayload)
           });
           await Commerce.notify('Đã gửi yêu cầu hoàn tiền. Vui lòng chờ admin duyệt và chuyển khoản.');
           location.reload();

@@ -24,7 +24,7 @@ const PAYMENT_METHOD = Object.freeze({
   SEPAY_QR: 'SEPAY_QR'      // Chuyển khoản VietQR tự động qua SePay
 });
 
-const ORDER_HOLD_MINUTES = 15; // Thời gian giữ tồn kho khi chờ chuyển khoản QR
+const ORDER_HOLD_MINUTES = 15; // Lease dự phòng; heartbeat khi QR mở sẽ gia hạn, đóng QR sẽ hoàn kho ngay
 
 module.exports = {
   ORDER_STATUS,

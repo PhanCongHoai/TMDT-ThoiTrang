@@ -108,6 +108,17 @@ async function run() {
     });
     assert.equal(created.status, 201, created.text);
     assert.equal(created.json?.data?.status, 'PENDING');
+    const paidAmountRes = await query(`
+      SELECT COALESCE(SUM(amount), 0) AS total_paid
+      FROM payment_transactions
+      WHERE order_id = @orderId
+        AND status IN ('SUCCESS', 'OVERPAYMENT_OR_EXTRA', 'LATE_PAYMENT')
+    `, { orderId });
+    assert.equal(
+      Number(created.json?.data?.amount),
+      Number(paidAmountRes.recordset[0]?.total_paid || 0),
+      'Yêu cầu của khách phải dùng đúng số tiền còn được hoàn, không dùng amount từ request'
+    );
     refundId = created.json.data.id;
 
     const customerHistory = await request(baseUrl, `/orders/${orderId}/refund-requests`, { token: customerToken });
@@ -130,7 +141,7 @@ async function run() {
     assert.equal(confirmed.json?.data?.status, 'CONFIRMED');
 
     const updatedOrder = await query('SELECT payment_status FROM orders WHERE id = @orderId', { orderId });
-    assert.equal(updatedOrder.recordset[0].payment_status, 'PARTIALLY_PAID');
+    assert.equal(updatedOrder.recordset[0].payment_status, 'REFUNDED');
     console.log('[PASS] Refund workflow: carrier blocked -> customer request -> admin approve -> manual transfer confirmation');
   } finally {
     if (refundId) {

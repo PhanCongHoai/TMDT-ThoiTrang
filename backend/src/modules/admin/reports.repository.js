@@ -1067,7 +1067,6 @@ class AdminReportsRepository {
    */
   static async createCustomerRefundRequest(orderId, {
     requestType,
-    amount,
     reason,
     bankName,
     bankAccountName,
@@ -1148,10 +1147,11 @@ class AdminReportsRepository {
       const remaining = refundableCap - reserved;
       if (remaining <= 0) throw createHttpError('Đơn hàng không còn số tiền được phép hoàn.');
 
-      const numericAmount = amount === undefined || amount === null || amount === '' ? remaining : Number(amount);
-      if (!Number.isFinite(numericAmount) || numericAmount <= 0) throw createHttpError('Số tiền hoàn phải lớn hơn 0.');
-      if (numericAmount > remaining) {
-        throw createHttpError(`Số tiền yêu cầu vượt quá số tiền còn được hoàn (${remaining.toLocaleString('vi-VN')} ₫).`);
+      // Khoá cứng số tiền theo đơn: không lấy amount từ request của khách hàng.
+      // Mọi giá trị khách gửi lên (kể cả qua DevTools/API trực tiếp) đều bị bỏ qua.
+      const numericAmount = Number(remaining.toFixed(2));
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+        throw createHttpError('Đơn hàng không còn số tiền hợp lệ được phép hoàn.');
       }
 
       const refundCode = `RF-REQ-${order.order_code}-${randomUUID().slice(0, 8).toUpperCase()}`;

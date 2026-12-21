@@ -157,6 +157,64 @@ class SepayCheckoutRepository {
     });
   }
 
+  /**
+   * Gia hạn lease tồn kho trong lúc cửa sổ QR vẫn đang được khách mở.
+   * expires_at vẫn là mốc dự phòng để xử lý trường hợp trình duyệt mất kết nối/crash.
+   */
+  static async heartbeat(code, userId) {
+    return transact(async transaction => {
+      const result = await forSession(transaction, code)
+        .query(sessionStatus + ' WITH (UPDLOCK, ROWLOCK) WHERE code = @code');
+      const session = result.recordset[0];
+      if (!session) {
+        const err = new Error(`Không tìm thấy phiên thanh toán ${code}`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (Number(session.user_id) !== Number(userId)) {
+        const err = new Error('Bạn không có quyền duy trì phiên thanh toán này.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (session.order_id) {
+        return {
+          orderId: session.order_id,
+          orderCode: session.code,
+          status: 'PAID',
+          paymentStatus: 'PAID',
+          holdExpiresAt: null
+        };
+      }
+      if (session.expired || session.past_deadline) {
+        if (!session.expired) await release(transaction, session);
+        return {
+          orderId: null,
+          orderCode: session.code,
+          status: 'CANCELLED',
+          paymentStatus: Number(session.received_amount) > 0 ? 'PARTIALLY_PAID' : 'UNPAID',
+          released: true,
+          holdExpiresAt: null
+        };
+      }
+
+      const renewed = await forSession(transaction, code)
+        .input('ttl', sql.Int, ORDER_HOLD_MINUTES)
+        .query(`
+          UPDATE dbo.sepay_checkout_sessions
+          SET expires_at = DATEADD(minute, @ttl, SYSUTCDATETIME())
+          OUTPUT INSERTED.expires_at
+          WHERE code = @code AND expired = 0 AND order_id IS NULL
+        `);
+      return {
+        orderId: null,
+        orderCode: session.code,
+        status: 'PENDING',
+        paymentStatus: Number(session.received_amount) > 0 ? 'PARTIALLY_PAID' : 'UNPAID',
+        holdExpiresAt: renewed.recordset[0]?.expires_at ? new Date(renewed.recordset[0].expires_at).toISOString() : null
+      };
+    });
+  }
+
   static async recordTransfer(code, transactionCode, amount) {
     try {
       return await transact(async transaction => {

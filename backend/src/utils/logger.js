@@ -1,4 +1,5 @@
 const { NODE_ENV } = require('../config/env');
+const { vietnamIso } = require('./time');
 
 const LogLevel = {
   INFO: 'INFO',
@@ -8,7 +9,7 @@ const LogLevel = {
 };
 
 function formatMessage(level, message, meta = null) {
-  const timestamp = new Date().toISOString();
+  const timestamp = vietnamIso();
   const metaStr = meta ? ` | ${JSON.stringify(meta)}` : '';
   return `[${timestamp}] [${level}] ${message}${metaStr}`;
 }

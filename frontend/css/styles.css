@@ -5505,11 +5505,17 @@ body:has(.d-header) {
 }
 
 .sepay-copy-btn {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   background: #ffffff;
   border: 1px solid var(--border-light);
-  border-radius: 4px;
-  padding: 0.15rem 0.45rem;
-  font-size: 0.7rem;
+  border-radius: 7px;
+  font-size: 0.76rem;
   cursor: pointer;
   color: var(--primary-dark);
   transition: var(--transition);
@@ -5519,6 +5525,12 @@ body:has(.d-header) {
   background: var(--accent-gold);
   color: #ffffff;
   border-color: var(--accent-gold);
+}
+
+.sepay-copy-btn.is-copied {
+  background: #2e7d32;
+  color: #ffffff;
+  border-color: #2e7d32;
 }
 
 .sepay-status-indicator {
