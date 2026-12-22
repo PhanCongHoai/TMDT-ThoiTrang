@@ -3,6 +3,19 @@
   const money = value => Number(value || 0).toLocaleString('en-US') + ' ₫';
   const date = value => value ? Commerce.formatVietnamDateTime(value) : '—';
   const api = (path, options = {}) => AdminDashboard.request(path, options);
+  const padDatePart = value => String(value).padStart(2, '0');
+  const toLocalDateTimeValue = value => {
+    if (!value) return '';
+    const parsed = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return `${parsed.getFullYear()}-${padDatePart(parsed.getMonth() + 1)}-${padDatePart(parsed.getDate())}T${padDatePart(parsed.getHours())}:${padDatePart(parsed.getMinutes())}`;
+  };
+  const currentLocalDateTimeValue = () => {
+    const nextMinute = new Date();
+    nextMinute.setSeconds(0, 0);
+    nextMinute.setMinutes(nextMinute.getMinutes() + 1);
+    return toLocalDateTimeValue(nextMinute);
+  };
   let templates = [];
   let selectedCustomers = new Set();
   let manualPreview = null;
@@ -150,10 +163,8 @@
     table.innerHTML = rows.length ? rows.map(row => `<tr><td><input type="checkbox" data-customer-id="${Number(row.id)}" ${selectedCustomers.has(Number(row.id)) ? 'checked' : ''}></td><td>#${Number(row.id)}</td><td><strong>${esc(row.full_name)}</strong><small style="display:block;color:var(--text-muted)">${esc(row.email)}</small></td><td>${esc(row.phone || '—')}</td><td>${esc(row.vip_tier)}</td><td>${money(row.total_spent)}</td><td>${Number(row.completed_order_count || 0)}</td><td>${Number(row.is_active) ? statusBadge('ACTIVE') : statusBadge('LOCKED')}</td></tr>`).join('') : '<tr><td colspan="8" style="text-align:center;padding:1.5rem">Không có khách hàng phù hợp.</td></tr>';
     table.querySelectorAll('[data-customer-id]').forEach(input => input.onchange = () => { const id = Number(input.dataset.customerId); if (input.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); updateSelectedCount(target); invalidateManualPreview(target); });
     const pagination = target.querySelector('[data-customer-pagination]');
-    if (pagination) pagination.innerHTML = `<span>Đã chọn <strong data-selected-count>${selectedCustomers.size}</strong> · ${Number(data.pagination?.total || 0)} khách hàng</span><div><button type="button" class="pagination-btn" data-prev ${Number(data.pagination?.page || 1) <= 1 ? 'disabled' : ''}>Trước</button><button type="button" class="pagination-btn" data-next ${Number(data.pagination?.page || 1) >= Number(data.pagination?.totalPages || 1) ? 'disabled' : ''}>Sau</button></div>`;
     const reloadPage = pageNumber => loadCustomersTable(target, filters, pageNumber).catch(error => showManualError(target, error, 'Không thể tải danh sách khách hàng'));
-    pagination?.querySelector('[data-prev]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) - 1));
-    pagination?.querySelector('[data-next]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) + 1));
+    if (pagination) Commerce.renderPagination(pagination, data.pagination, reloadPage, 'khách hàng');
   }
   function updateSelectedCount(target) {
     target.querySelectorAll('[data-selected-count]').forEach(node => { node.textContent = selectedCustomers.size; });
@@ -269,7 +280,7 @@
           <div class="voucher-manual-panel-header"><span class="voucher-step">1</span><div><h3>Chọn khách hàng</h3><p>Lọc theo hạng thành viên hoặc nhóm hành vi, sau đó chọn một hoặc nhiều khách hàng.</p></div><span class="voucher-panel-status"><i class="fa-solid fa-users"></i> <span data-selected-count>0</span> đã chọn</span></div>
           <div class="admin-voucher-toolbar voucher-manual-filters"><select data-template required>${templateOptions()}</select><input data-search placeholder="Tìm tên, email, số điện thoại"><select data-tier><option value="">Tất cả cấp độ</option><option>STANDARD</option><option>SILVER</option><option>GOLD</option><option>PLATINUM</option><option>VIP</option></select><select data-segment><option value="">Tất cả nhóm</option><option value="NEW">Khách hàng mới</option><option value="OLD">Khách hàng cũ</option><option value="VIP">Khách VIP</option><option value="NO_PURCHASE">Chưa từng mua</option><option value="COMPLETED_ORDER">Có đơn hoàn tất</option></select><button type="button" class="review-pill" data-clear><i class="fa-solid fa-rotate-left"></i> Bỏ chọn</button></div>
           <div class="table-responsive-wrapper voucher-customer-table-wrapper"><table class="admin-table"><thead><tr><th><input type="checkbox" data-select-page aria-label="Chọn toàn bộ khách hàng trong trang"></th><th>Mã KH</th><th>Khách hàng</th><th>Số điện thoại</th><th>Cấp độ</th><th>Tổng chi tiêu</th><th>Đơn hoàn tất</th><th>Trạng thái</th></tr></thead><tbody data-customer-table><tr><td colspan="8">Đang tải…</td></tr></tbody></table></div>
-          <div class="admin-pagination-bar" data-customer-pagination></div>
+          <div class="store-pagination-bar" data-customer-pagination hidden></div>
         </section>
         <aside class="voucher-manual-panel voucher-manual-confirm">
           <div class="voucher-manual-panel-header"><span class="voucher-step">2</span><div><h3>Xác nhận phát</h3><p>Thiết lập thời hạn, lý do và nội dung gửi đến khách hàng.</p></div></div>
@@ -431,7 +442,7 @@
     const editing = Boolean(existingCampaign);
     let currentRules = {};
     try { currentRules = existingCampaign?.target_rules_json ? JSON.parse(existingCampaign.target_rules_json) : {}; } catch { currentRules = {}; }
-    const dateInput = value => value ? new Date(value).toISOString().slice(0, 16) : '';
+    const dateInput = value => toLocalDateTimeValue(value);
     const valueOf = (value, fallback = '') => Commerce.escape(value ?? fallback);
     const result = await Commerce.dialog(editing ? 'Sửa chiến dịch voucher' : 'Tạo chiến dịch voucher', `
       <div class="admin-form-grid voucher-campaign-form">
@@ -441,9 +452,10 @@
         <label>Nhóm khách hàng<select name="segment"><option value="">Tất cả khách đủ điều kiện</option><option value="VIP" ${currentRules.segment === 'VIP' ? 'selected' : ''}>Khách VIP</option><option value="NEW" ${currentRules.segment === 'NEW' ? 'selected' : ''}>Khách hàng mới</option><option value="NO_PURCHASE" ${currentRules.segment === 'NO_PURCHASE' ? 'selected' : ''}>Chưa từng mua</option><option value="COMPLETED_ORDER" ${currentRules.segment === 'COMPLETED_ORDER' ? 'selected' : ''}>Có đơn hoàn tất</option></select></label>
         <label>Số khách tối đa nhận<input name="maxRecipients" value="${valueOf(existingCampaign?.max_recipients)}" data-max-recipients type="number" min="1" required placeholder="Ví dụ: 100 khách"></label>
         <label>Voucher / khách<input name="perCustomer" value="${valueOf(existingCampaign?.per_customer, 1)}" type="number" min="1" max="20" required></label>
-        <label>Bắt đầu nhận<input name="claimStartsAt" value="${dateInput(existingCampaign?.claim_starts_at)}" type="datetime-local"></label>
-        <label>Kết thúc nhận<input name="claimEndsAt" value="${dateInput(existingCampaign?.claim_ends_at)}" data-claim-ends-at type="datetime-local"></label>
-        <label>Hạn dùng voucher<input name="useExpiryDate" value="${dateInput(existingCampaign?.use_expiry_date)}" type="datetime-local"></label>
+        <label>Bắt đầu nhận<input name="claimStartsAt" value="${dateInput(existingCampaign?.claim_starts_at)}" data-claim-starts-at type="datetime-local" step="60"></label>
+        <label>Kết thúc nhận<input name="claimEndsAt" value="${dateInput(existingCampaign?.claim_ends_at)}" data-claim-ends-at type="datetime-local" step="60"></label>
+        <label>Hạn dùng voucher<input name="useExpiryDate" value="${dateInput(existingCampaign?.use_expiry_date)}" data-use-expiry-date type="datetime-local" step="60"></label>
+        <p class="admin-form-full voucher-date-help" data-campaign-date-help role="status" aria-live="polite"></p>
         <p class="admin-form-full voucher-type-help" data-campaign-help></p>
         <p class="admin-form-full voucher-type-help" data-campaign-capacity-help></p>
         <label class="admin-form-full">Mô tả<textarea name="description" maxlength="1500">${valueOf(existingCampaign?.description)}</textarea></label>
@@ -451,16 +463,110 @@
         const maxRecipients = form.querySelector('[data-max-recipients]');
         const template = form.querySelector('[data-campaign-template]');
         const perCustomer = form.querySelector('[name="perCustomer"]');
+         const claimStartsAt = form.querySelector('[data-claim-starts-at]');
         const claimEndsAt = form.querySelector('[data-claim-ends-at]');
+         const useExpiryDate = form.querySelector('[data-use-expiry-date]');
         const help = form.querySelector('[data-campaign-help]');
         const capacityHelp = form.querySelector('[data-campaign-capacity-help]');
+         const dateHelp = form.querySelector('[data-campaign-date-help]');
         const submitButton = form.querySelector('button[type="submit"]');
         if (existingCampaign?.template_id) template.value = String(existingCampaign.template_id);
+         const dateFields = [claimStartsAt, claimEndsAt, useExpiryDate].filter(Boolean);
+         const existingStartValue = claimStartsAt?.value || '';
+         const existingStartDate = existingStartValue ? new Date(existingStartValue) : null;
+         const startAlreadyPassed = editing && existingStartDate && !Number.isNaN(existingStartDate.getTime()) && existingStartDate <= new Date();
+         if (startAlreadyPassed) {
+           claimStartsAt.disabled = true;
+           claimStartsAt.title = 'Chiến dịch đã bắt đầu nên không thể lùi hoặc đổi lại thời gian bắt đầu.';
+         }
         const markInvalidField = field => {
           const invalid = !field.validity.valid;
           field.classList.toggle('is-invalid', invalid);
           field.setAttribute('aria-invalid', String(invalid));
         };
+         const setDateError = (field, message) => {
+           if (!field || field.disabled) return;
+           field.setCustomValidity(message || '');
+           field.classList.toggle('is-invalid', Boolean(message) || !field.validity.valid);
+           field.setAttribute('aria-invalid', String(Boolean(message) || !field.validity.valid));
+         };
+         const syncDateConstraints = () => {
+           const nowValue = currentLocalDateTimeValue();
+           const selected = templates.find(row => Number(row.id) === Number(template.value));
+           const templateExpiryValue = toLocalDateTimeValue(selected?.expiry_date);
+           const startValue = claimStartsAt?.value || '';
+           const endValue = claimEndsAt?.value || '';
+           const startMin = startAlreadyPassed ? '' : nowValue;
+           if (claimStartsAt) {
+             claimStartsAt.min = startMin;
+             claimStartsAt.max = templateExpiryValue;
+           }
+           if (claimEndsAt) {
+             claimEndsAt.min = startValue && (!startAlreadyPassed || startValue > nowValue) ? startValue : nowValue;
+             claimEndsAt.max = templateExpiryValue;
+           }
+           if (useExpiryDate) {
+             const expiryMin = [nowValue, startValue, endValue].filter(Boolean).sort().at(-1) || nowValue;
+             useExpiryDate.min = expiryMin;
+             useExpiryDate.max = templateExpiryValue;
+           }
+           dateFields.forEach(field => field.setCustomValidity(''));
+           const errors = [];
+           const now = new Date();
+           const starts = claimStartsAt?.value ? new Date(claimStartsAt.value) : null;
+           const ends = claimEndsAt?.value ? new Date(claimEndsAt.value) : null;
+           const expires = useExpiryDate?.value ? new Date(useExpiryDate.value) : null;
+           const valid = value => !value || !Number.isNaN(value.getTime());
+           if (claimStartsAt?.value && !valid(starts)) { setDateError(claimStartsAt, 'Thời gian bắt đầu không hợp lệ.'); errors.push('Thời gian bắt đầu không hợp lệ.'); }
+           else if (!startAlreadyPassed && starts && starts <= now) { setDateError(claimStartsAt, 'Thời gian bắt đầu phải từ hiện tại trở đi.'); errors.push('Thời gian bắt đầu phải từ hiện tại trở đi.'); }
+           if (claimEndsAt?.value && !valid(ends)) { setDateError(claimEndsAt, 'Thời gian kết thúc nhận không hợp lệ.'); errors.push('Thời gian kết thúc nhận không hợp lệ.'); }
+           else if (ends && ends <= now) { setDateError(claimEndsAt, 'Thời gian kết thúc nhận phải ở tương lai.'); errors.push('Thời gian kết thúc nhận phải ở tương lai.'); }
+           if (useExpiryDate?.value && !valid(expires)) { setDateError(useExpiryDate, 'Hạn dùng voucher không hợp lệ.'); errors.push('Hạn dùng voucher không hợp lệ.'); }
+           else if (expires && expires <= now) { setDateError(useExpiryDate, 'Hạn dùng voucher phải ở tương lai.'); errors.push('Hạn dùng voucher phải ở tương lai.'); }
+           if (starts && ends && ends <= starts) {
+             setDateError(claimEndsAt, 'Thời gian kết thúc nhận phải sau thời gian bắt đầu.');
+             errors.push('Kết thúc nhận phải sau bắt đầu nhận.');
+           }
+           if (starts && expires && expires <= starts) {
+             setDateError(useExpiryDate, 'Hạn dùng voucher phải sau thời gian bắt đầu nhận.');
+             errors.push('Hạn dùng voucher phải sau bắt đầu nhận.');
+           }
+           if (ends && expires && expires <= ends) {
+             setDateError(useExpiryDate, 'Hạn dùng voucher phải sau thời gian kết thúc nhận.');
+             errors.push('Hạn dùng voucher phải sau kết thúc nhận.');
+           }
+           if (templateExpiryValue) {
+             const templateExpiry = new Date(templateExpiryValue);
+             if (starts && starts >= templateExpiry) {
+               setDateError(claimStartsAt, 'Thời gian bắt đầu phải trước hạn của mẫu voucher.');
+               errors.push('Các mốc thời gian phải nằm trước hạn của mẫu voucher.');
+             }
+             if (ends && ends > templateExpiry) {
+               setDateError(claimEndsAt, 'Thời gian kết thúc không được sau hạn của mẫu voucher.');
+               errors.push('Các mốc thời gian phải nằm trước hạn của mẫu voucher.');
+             }
+             if (expires && expires > templateExpiry) {
+               setDateError(useExpiryDate, 'Hạn dùng không được sau hạn của mẫu voucher.');
+               errors.push('Các mốc thời gian phải nằm trước hạn của mẫu voucher.');
+             }
+           }
+           dateFields.forEach(field => {
+             const invalid = !field.disabled && !field.validity.valid;
+             field.classList.toggle('is-invalid', invalid);
+             field.setAttribute('aria-invalid', String(invalid));
+           });
+           const dateLabels = new Map([[claimStartsAt, 'Bắt đầu nhận'], [claimEndsAt, 'Kết thúc nhận'], [useExpiryDate, 'Hạn dùng voucher']]);
+           dateFields.forEach(field => {
+             if (!field.disabled && !field.validity.valid && !errors.some(message => message.includes(dateLabels.get(field)))) {
+               errors.push(`${dateLabels.get(field)} không nằm trong khoảng thời gian được phép.`);
+             }
+           });
+           if (dateHelp) {
+             dateHelp.textContent = [...new Set(errors)].join(' ');
+             dateHelp.hidden = errors.length === 0;
+           }
+           return errors.length > 0 || dateFields.some(field => !field.disabled && !field.validity.valid);
+         };
         const sync = () => {
           maxRecipients.required = true;
           maxRecipients.placeholder = 'Ví dụ: 100 khách';
@@ -481,7 +587,8 @@
           maxRecipients.setCustomValidity(overCapacity ? `Mẫu voucher chỉ còn ${remaining} voucher nhưng chiến dịch cần ${requested}.` : '');
           maxRecipients.classList.toggle('is-invalid', overCapacity);
           maxRecipients.setAttribute('aria-invalid', String(overCapacity));
-          if (submitButton) submitButton.disabled = overCapacity;
+           const hasDateError = syncDateConstraints();
+           if (submitButton) submitButton.disabled = overCapacity || hasDateError;
           if (!selected) capacityHelp.textContent = 'Chọn mẫu voucher để kiểm tra quota còn lại.';
           else if (remaining === null) capacityHelp.textContent = 'Mẫu này không giới hạn tổng số voucher.';
           else if (recipients > 0 && each > 0 && requested > remaining) capacityHelp.textContent = `Không đủ quota: mẫu chỉ còn ${remaining.toLocaleString('en-US')} voucher nhưng cấu hình cần ${requested.toLocaleString('en-US')}.`;
@@ -495,8 +602,8 @@
         maxRecipients.addEventListener('input', sync);
         perCustomer.addEventListener('input', sync);
         form.querySelectorAll('input, select, textarea').forEach(field => {
-          field.addEventListener('input', () => markInvalidField(field));
-          field.addEventListener('change', () => markInvalidField(field));
+           field.addEventListener('input', () => { markInvalidField(field); if (dateFields.includes(field)) sync(); });
+           field.addEventListener('change', () => { markInvalidField(field); if (dateFields.includes(field)) sync(); });
           field.addEventListener('blur', () => markInvalidField(field));
           field.addEventListener('invalid', () => markInvalidField(field), true);
         });

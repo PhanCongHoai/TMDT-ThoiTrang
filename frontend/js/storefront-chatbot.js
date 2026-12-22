@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const chatDiv = document.createElement('div');
     chatDiv.id = 'luxury-chat-widget';
-    chatDiv.style.cssText = 'position: fixed; bottom: 85px; right: 20px; z-index: 9999;';
+    chatDiv.style.cssText = 'position: fixed; bottom: 16px; right: 20px; z-index: 9999;';
     chatDiv.innerHTML = `
       <button id="chat-toggle-btn" title="Trợ lý AI AURALIÈ" style="background: var(--primary-dark); color: var(--accent-gold); border: 1px solid var(--accent-gold); width: 55px; height: 55px; border-radius: 50%; box-shadow: 0 4px 20px rgba(0,0,0,0.35); font-size: 1.4rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s ease; position: relative;">
         <i class="fa-solid fa-headset"></i>
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <!-- Messages Area -->
         <div id="chat-messages-container" style="padding: 1rem; height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.82rem; background: #faf8f5;">
           <div style="background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 88%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;">
-            ✨ Xin chào quý khách! Tôi là <strong>AURALIÈ AI Concierge</strong> - Trợ lý phong cách & tư vấn thời trang VIP.<br><br>Tôi có thể giúp quý khách chọn phom Size chuẩn, gợi ý túi xách phối đồ đi tiệc, hoặc cung cấp mã ưu đãi VIP hôm nay.
+            ✨ Xin chào quý khách! Tôi là <strong>AURALIÈ AI Concierge</strong> - Trợ lý phong cách & tư vấn thời trang VIP.<br><br>Tôi có thể giúp quý khách chọn phom Size chuẩn, gợi ý túi xách phối đồ đi tiệc hoặc kiểm tra đơn hàng.
           </div>
         </div>
 
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button class="chat-quick-pill" onclick="sendQuickReply('✨ Tối nay mặc gì đi tiệc?')" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--accent-gold); font-size: 0.72rem; background: #faf8f5; color: var(--primary-dark); font-weight: 500; cursor: pointer; transition: all 0.2s;">✨ Phối đồ đi tiệc</button>
           <button class="chat-quick-pill" onclick="sendQuickReply('🔥 Bán chạy nhất')" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--border-light); font-size: 0.72rem; background: #f5f5f5; color: #333; cursor: pointer;">🔥 Sản phẩm Hot</button>
           <button class="chat-quick-pill" onclick="sendQuickReply('Tư vấn chọn Size')" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--border-light); font-size: 0.72rem; background: #f5f5f5; color: #333; cursor: pointer;">📏 Chọn Size chuẩn</button>
-          <button class="chat-quick-pill" onclick="sendQuickReply('Mã giảm giá VIP')" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--border-light); font-size: 0.72rem; background: #f5f5f5; color: #333; cursor: pointer;">🎁 Mã VIP</button>
+          <button class="chat-quick-pill" onclick="sendQuickReply('Chính sách đổi trả')" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--border-light); font-size: 0.72rem; background: #f5f5f5; color: #333; cursor: pointer;">Chính sách đổi trả</button>
           <button class="chat-quick-pill" onclick="openOrderTrackerModal()" style="padding: 0.35rem 0.75rem; border-radius: 20px; border: 1px solid var(--border-light); font-size: 0.72rem; background: #f5f5f5; color: #333; cursor: pointer;">📦 Tra cứu đơn hàng</button>
         </div>
 
@@ -119,6 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let historyLoaded = false;
     let historyLoadPromise = null;
     let hasUserSentMessage = false;
+    const CHAT_REQUEST_TIMEOUT_MS = 18000;
 
     const getSavedCodes = () => {
       try {
@@ -145,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const defaultGreetingHtml = `
       <div style="background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 88%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;">
-        ✨ Xin chào quý khách! Tôi là <strong>AURALIÈ AI Concierge</strong> - Trợ lý phong cách & tư vấn thời trang VIP.<br><br>Tôi có thể giúp quý khách chọn phom Size chuẩn, gợi ý thiết kế đang có sẵn, kiểm tra đơn hàng, hoặc cung cấp mã ưu đãi VIP hôm nay.
+        ✨ Xin chào quý khách! Tôi là <strong>AURALIÈ AI Concierge</strong> - Trợ lý phong cách & tư vấn thời trang VIP.<br><br>Tôi có thể giúp quý khách chọn phom Size chuẩn, gợi ý thiết kế đang có sẵn, hoặc kiểm tra đơn hàng.
       </div>
     `;
 
@@ -163,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
       msgContainer.appendChild(userMsg);
     };
 
-    const appendBotBubble = ({ reply, recommendedProducts = [], coupon = null, messageId = null, feedbackStatus = null, sessionCode = null }) => {
+    const appendBotBubble = ({ reply, recommendedProducts = [], messageId = null, feedbackStatus = null, sessionCode = null }) => {
       const botMsg = document.createElement('div');
       botMsg.style.cssText = 'background: #fff; padding: 0.8rem 0.95rem; border-radius: 14px 14px 14px 2px; max-width: 90%; border: 1px solid var(--border-light); box-shadow: 0 2px 6px rgba(0,0,0,0.04); line-height: 1.45;';
 
@@ -189,20 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           `;
         }).join('');
-      }
-
-      if (coupon && coupon.code) {
-        html += `
-          <div style="margin-top: 0.55rem; background: linear-gradient(135deg, #121212, #2a2a2a); color: #fff; border: 1px dashed var(--accent-gold); border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; align-items: center; justify-content: space-between; gap:0.5rem;">
-            <div>
-              <strong style="color: var(--accent-gold); font-size: 0.82rem;">Mã: ${escape(coupon.code)}</strong>
-              <div style="font-size: 0.7rem; opacity: 0.85;">${escape(coupon.description)}</div>
-            </div>
-            <button type="button" class="chat-copy-coupon-btn" data-code="${escape(coupon.code)}" style="background: var(--accent-gold); color: #121212; border: none; font-weight: bold; padding: 0.35rem 0.6rem; border-radius: 4px; font-size: 0.7rem; cursor: pointer; flex-shrink:0;">
-              Sao chép
-            </button>
-          </div>
-        `;
       }
 
       const feedbackMessageId = Number(messageId);
@@ -282,16 +269,6 @@ document.addEventListener('DOMContentLoaded', () => {
           window.addToCart?.({ id: Number(btn.dataset.id), name: btn.dataset.name });
         });
       });
-      botMsg.querySelectorAll('.chat-copy-coupon-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(btn.dataset.code);
-            await window.Commerce?.notify?.(`Đã sao chép mã ${btn.dataset.code}! Dùng ngay tại Giỏ Hàng.`);
-          } catch {
-            await window.Commerce?.notify?.(`Mã ưu đãi của bạn: ${btn.dataset.code}`);
-          }
-        });
-      });
       msgContainer.appendChild(botMsg);
     };
 
@@ -314,12 +291,16 @@ document.addEventListener('DOMContentLoaded', () => {
           if (targetCode) params.set('sessionCode', targetCode);
           if (includeClosed) params.set('includeClosed', '1');
           const qs = params.toString();
-          let res = await window.Commerce.request(`/api/v1/ai/chat/history${qs ? '?' + qs : ''}`);
+          let res = await window.Commerce.request(`/api/v1/ai/chat/history${qs ? '?' + qs : ''}`, {
+            timeoutMs: CHAT_REQUEST_TIMEOUT_MS
+          });
 
           if (!explicitCode && targetCode && !res?.session) {
             localStorage.removeItem(CHAT_SESSION_KEY);
             if (isLoggedIn) {
-              res = await window.Commerce.request('/api/v1/ai/chat/history');
+              res = await window.Commerce.request('/api/v1/ai/chat/history', {
+                timeoutMs: CHAT_REQUEST_TIMEOUT_MS
+              });
             }
           }
 
@@ -340,7 +321,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 appendBotBubble({
                   reply: m.message_text,
                   recommendedProducts: m.metadata?.recommendedProducts || [],
-                  coupon: m.metadata?.coupon || null,
                   messageId: m.id,
                   feedbackStatus: m.feedback_status,
                   sessionCode: res?.session?.session_code || targetCode
@@ -393,18 +373,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           `;
         }).join('');
-        historyList.innerHTML = `${itemsHtml}<div class="chat-history-pagination" style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0.25rem;font-size:0.75rem;"></div>`;
-        if (pg && pg.totalPages > 1) {
-          const pagWrap = historyList.querySelector('.chat-history-pagination');
-          pagWrap.innerHTML = `
-            <button type="button" data-hist-page="${pg.page - 1}" ${pg.page <= 1 ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">← Trước</button>
-            <span>Trang ${pg.page}/${pg.totalPages}</span>
-            <button type="button" data-hist-page="${pg.page + 1}" ${pg.page >= pg.totalPages ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">Sau →</button>
-          `;
-          pagWrap.querySelectorAll('button[data-hist-page]').forEach(btn => {
-            btn.addEventListener('click', () => void renderSessionHistoryPanel(Number(btn.dataset.histPage)));
-          });
-        }
+        historyList.innerHTML = `${itemsHtml}<div class="chat-history-pagination store-pagination-bar" hidden></div>`;
+        const pagWrap = historyList.querySelector('.chat-history-pagination');
+        if (pg) window.Commerce.renderPagination(pagWrap, pg, nextPage => void renderSessionHistoryPanel(nextPage), 'cuộc trò chuyện');
 
         historyList.querySelectorAll('button[data-open-session]').forEach(btn => {
           btn.addEventListener('click', async () => {
@@ -558,7 +529,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (sendBtn) sendBtn.disabled = true;
       showMessagesView();
       if (historyLoadPromise) {
-        await historyLoadPromise;
+        try {
+          await historyLoadPromise;
+        } catch (error) {
+          appendBotBubble({
+            reply: `Không thể tải lịch sử trò chuyện (${error.message}). Quý khách vui lòng thử lại.`
+          });
+          isSending = false;
+          if (sendBtn) sendBtn.disabled = false;
+          return;
+        }
       }
       hasUserSentMessage = true;
 
@@ -591,6 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const result = await window.Commerce.request('/api/v1/ai/chat', {
           method: 'POST',
+          timeoutMs: CHAT_REQUEST_TIMEOUT_MS,
           body: JSON.stringify({
             sessionCode: localStorage.getItem(CHAT_SESSION_KEY) || undefined,
             message: msg,
@@ -604,13 +585,15 @@ document.addEventListener('DOMContentLoaded', () => {
         appendBotBubble({
           reply: result?.reply || 'AURALIÈ AI Concierge đã tiếp nhận yêu cầu của Quý khách.',
           recommendedProducts: result?.recommendedProducts || (result?.recommendedProduct ? [result.recommendedProduct] : []),
-          coupon: result?.coupon || null,
           messageId: result?.aiMessageId,
           sessionCode: result?.sessionCode
         });
       } catch (error) {
+        const message = error?.code === 'REQUEST_TIMEOUT'
+          ? 'ChatBox phản hồi quá lâu. Quý khách vui lòng thử lại sau ít giây.'
+          : `Xin lỗi Quý khách, kết nối trợ lý AI tạm gián đoạn (${error.message}). Quý khách vui lòng thử lại sau ít giây.`;
         appendBotBubble({
-          reply: `Xin lỗi Quý khách, kết nối trợ lý AI tạm gián đoạn (${error.message}). Quý khách vui lòng thử lại sau ít giây.`
+          reply: message
         });
       } finally {
         document.getElementById('chat-typing-indicator')?.remove();
@@ -668,9 +651,21 @@ document.addEventListener('DOMContentLoaded', () => {
         <input type="file" id="ai-file-input" accept="image/jpeg,image/png,image/webp" hidden>
         <p class="image-search-error" role="status"></p>
 
-        <div id="ai-processing-box" style="display: none; padding: 1.5rem; background: #faf7f2; border-radius: 12px; margin-bottom: 1rem;">
-          <i class="fa-solid fa-spinner fa-spin" style="font-size: 2rem; color: var(--accent-gold); margin-bottom: 0.5rem;"></i>
-          <p style="font-size: 0.85rem; font-weight: bold; color: var(--primary-dark);">Đang phân tích đặc trưng hình ảnh bằng AI (Image Embedding)...</p>
+        <div id="ai-image-preview-box" class="image-search-preview" hidden>
+          <img id="ai-image-preview" alt="Ảnh người dùng tải lên">
+          <div class="image-search-preview-info">
+            <strong id="ai-image-preview-name">Ảnh đã chọn</strong>
+            <span id="ai-image-preview-status">Đang nhận diện ảnh</span>
+          </div>
+        </div>
+
+        <div id="ai-processing-box" class="image-search-progress" style="display: none;">
+          <div class="image-search-progress-steps" aria-live="polite">
+            <span class="image-search-step active" data-search-step="1"><b>1</b> Nhận diện ảnh</span>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <span class="image-search-step" data-search-step="2"><b>2</b> Tìm sản phẩm</span>
+          </div>
+          <p id="ai-processing-status">Đang nhận diện ảnh...</p>
         </div>
 
         <div id="ai-result-box" style="display: none; text-align: left; background: #fff; border: 1px solid var(--border-light); border-radius: 8px; padding: 1rem;"></div>
@@ -678,7 +673,12 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
     const upload = modal.querySelector('#ai-upload-area');
     const input = modal.querySelector('#ai-file-input');
+    const previewBox = modal.querySelector('#ai-image-preview-box');
+    const preview = modal.querySelector('#ai-image-preview');
+    const previewName = modal.querySelector('#ai-image-preview-name');
+    const previewStatus = modal.querySelector('#ai-image-preview-status');
     const processing = modal.querySelector('#ai-processing-box');
+    const processingStatus = modal.querySelector('#ai-processing-status');
     const resultBox = modal.querySelector('#ai-result-box');
     const error = modal.querySelector('.image-search-error');
     const esc = (v) => (window.Commerce && typeof window.Commerce.escape === 'function')
@@ -692,6 +692,17 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.readAsDataURL(file);
     });
 
+    const setSearchProgress = step => {
+      const isFindingProducts = step === 2;
+      modal.querySelectorAll('.image-search-step').forEach(item => {
+        item.classList.toggle('active', Number(item.dataset.searchStep) === step);
+        item.classList.toggle('done', Number(item.dataset.searchStep) < step);
+      });
+      const message = isFindingProducts ? 'Đang tìm sản phẩm tương tự...' : 'Đang nhận diện ảnh...';
+      if (processingStatus) processingStatus.textContent = message;
+      if (previewStatus) previewStatus.textContent = message;
+    };
+
     const processImage = async (file) => {
       if (!file || upload.hidden) return;
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
@@ -701,9 +712,25 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       error.textContent = '';
       upload.hidden = true;
+      const previewUrl = URL.createObjectURL(file);
+      if (preview) {
+        preview.src = previewUrl;
+        preview.alt = `Ảnh tìm kiếm: ${file.name}`;
+      }
+      if (previewName) previewName.textContent = file.name;
+      if (previewBox) previewBox.hidden = false;
       processing.style.display = 'block';
+      setSearchProgress(1);
+      const recognitionStartedAt = Date.now();
       try {
         const imageData = await readAsDataUrl(file);
+        if (preview) {
+          preview.src = imageData;
+          preview.alt = `Ảnh tìm kiếm: ${file.name}`;
+        }
+        const minimumRecognitionDelay = Math.max(0, 450 - (Date.now() - recognitionStartedAt));
+        if (minimumRecognitionDelay) await new Promise(resolve => setTimeout(resolve, minimumRecognitionDelay));
+        setSearchProgress(2);
         const context = typeof window.getCatalogSearchContext === 'function'
           ? window.getCatalogSearchContext()
           : {};
@@ -724,7 +751,10 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         const items = Array.isArray(data) ? data : [];
+        const detectedCategoryName = meta.detectedCategoryName
+          || ({ 'giay-phu-kien': 'Giày', 'vest-blazer': 'Áo vest & blazer', 'vay-dam': 'Váy đầm', 'tui-xach': 'Túi xách' }[meta.detectedCategory] || 'Thời trang');
         resultBox.innerHTML = `
+          <div class="image-search-detected-chip"><i class="fa-solid fa-circle-check"></i> Đã nhận diện: ${esc(detectedCategoryName)}</div>
           <div style="font-size: 0.8rem; color: #2e7d32; font-weight: bold; margin-bottom: 0.5rem;">
             ✓ Phân tích AI (${data?.aiProvider === 'gemini' ? 'Gemini Vision' : 'Smart DB'}):
           </div>
@@ -757,14 +787,17 @@ document.addEventListener('DOMContentLoaded', () => {
           resultBox.style.display = 'none';
           resultBox.innerHTML = '';
           upload.hidden = false;
+          if (previewBox) previewBox.hidden = true;
           input.value = '';
         });
         resultBox.style.display = 'block';
       } catch (err) {
         upload.hidden = false;
+        if (previewBox) previewBox.hidden = true;
         input.value = '';
         error.textContent = err.message || 'Không thể phân tích hình ảnh lúc này.';
       } finally {
+        URL.revokeObjectURL(previewUrl);
         processing.style.display = 'none';
       }
     };

@@ -14,6 +14,8 @@ let behPollTimer = null;
 let behRecentEvents = [];
 let behFeedSearchTimer = null;
 let behAbandonedSearchTimer = null;
+const BEHAVIOR_AUTO_REFRESH_MS = 60_000;
+let behaviorMetricsRequestVersion = 0;
 
 const BEH_EVENT_LABELS = {
   login: 'Đăng nhập',
@@ -42,9 +44,10 @@ const BEH_EVENT_LABELS = {
   banner_click: 'Nhấp banner'
 };
 
-function getBehaviorRangeQuery() {
+function getBehaviorRangeQuery({ forceRefresh = false } = {}) {
   const range = document.getElementById('beh-range-select')?.value || '30d';
   const params = new URLSearchParams({ range });
+  if (forceRefresh) params.set('_refresh', `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   if (range === 'custom') {
     const from = document.getElementById('beh-from-date')?.value;
     const to = document.getElementById('beh-to-date')?.value;
@@ -61,7 +64,7 @@ window.onBehaviorRangeChange = () => {
     customBox.style.display = range === 'custom' ? 'flex' : 'none';
   }
   if (range !== 'custom') {
-    void window.loadBehaviorAnalytics(1);
+    void window.loadBehaviorAnalytics(1, true);
   }
 };
 
@@ -227,8 +230,8 @@ function updateLiveStatusUI(connected) {
   const btn = document.getElementById('beh-live-toggle-btn');
   if (btn) {
     btn.innerHTML = behLiveEnabled
-      ? '<i class="fa-solid fa-pause"></i> Tạm dừng Live'
-      : '<i class="fa-solid fa-play"></i> Bật Live';
+      ? '<i class="fa-solid fa-pause"></i> Tạm dừng cập nhật 60s'
+      : '<i class="fa-solid fa-play"></i> Bật cập nhật 60s';
   }
   if (!box || !dot || !txt) return;
   if (!behLiveEnabled) {
@@ -242,7 +245,7 @@ function updateLiveStatusUI(connected) {
     box.style.color = '#047857';
     box.style.borderColor = '#a7f3d0';
     dot.style.background = '#10b981';
-    txt.textContent = 'LIVE Real-time';
+    txt.textContent = 'Tự động cập nhật mỗi 60 giây';
   } else {
     box.style.background = '#fffbeb';
     box.style.color = '#92400e';
@@ -318,16 +321,11 @@ async function connectBehaviorStream() {
 
 window.toggleBehaviorLive = () => {
   behLiveEnabled = !behLiveEnabled;
-  if (behLiveEnabled) {
-    void window.refreshRealtimeSnapshot();
-    void connectBehaviorStream();
-  } else {
-    if (behSseController) {
-      behSseController.abort();
-      behSseController = null;
-    }
-    updateLiveStatusUI(false);
+  if (!behLiveEnabled && behSseController) {
+    behSseController.abort();
+    behSseController = null;
   }
+  updateLiveStatusUI(behLiveEnabled);
 };
 
 window.refreshRealtimeSnapshot = async (page = behFeedPage) => {
@@ -370,11 +368,12 @@ window.refreshRealtimeSnapshot = async (page = behFeedPage) => {
   } catch {}
 };
 
-window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, searchPage = behSearchPage, pagesPage = behPagesPage) {
+window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, searchPage = behSearchPage, pagesPage = behPagesPage, forceRefresh = false) {
+  const requestVersion = ++behaviorMetricsRequestVersion;
   behTopProductsPage = Math.max(1, Number(page) || 1);
   behSearchPage = Math.max(1, Number(searchPage) || 1);
   behPagesPage = Math.max(1, Number(pagesPage) || 1);
-  const baseParams = getBehaviorRangeQuery();
+  const baseParams = getBehaviorRangeQuery({ forceRefresh });
   const baseQs = baseParams.toString();
   try {
     const [ovRes, funnelRes, timelineRes, audRes, searchRes, topRes] = await Promise.all([
@@ -385,6 +384,7 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
       ApiClient.get(`/api/admin/analytics/search?${baseQs}&page=${behSearchPage}&limit=10`),
       ApiClient.get(`/api/admin/analytics/top-products?${baseQs}&page=${behTopProductsPage}&limit=10`)
     ]);
+    if (requestVersion !== behaviorMetricsRequestVersion) return;
 
     if (ovRes.status === 'success' && ovRes.data) {
       const d = ovRes.data;
@@ -615,37 +615,121 @@ window.refreshBehaviorMetricsOnly = async function (page = behTopProductsPage, s
   }
 };
 
-window.loadBehaviorAnalytics = async function (page = behTopProductsPage) {
+window.loadBehaviorAnalytics = async function (page = behTopProductsPage, forceRefresh = false) {
   await Promise.all([
-    window.refreshBehaviorMetricsOnly(page, behSearchPage, behPagesPage),
+    window.refreshBehaviorMetricsOnly(page, behSearchPage, behPagesPage, forceRefresh),
     window.refreshRealtimeSnapshot(behFeedPage),
     window.loadAbandonedCarts(behAbandonedPage)
   ]);
-  if (behLiveEnabled && !behSseController) {
-    void connectBehaviorStream();
-  }
+  updateLiveStatusUI(behLiveEnabled);
   if (!behPollTimer) {
     behPollTimer = setInterval(() => {
-      if (behLiveEnabled && document.visibilityState === 'visible') {
+      const behaviorSection = document.getElementById('tab-sec-behavior');
+      if (behLiveEnabled && document.visibilityState === 'visible' && behaviorSection && !behaviorSection.hidden) {
         void window.refreshBehaviorMetricsOnly();
         void window.refreshRealtimeSnapshot(behFeedPage);
         void window.loadAbandonedCarts(behAbandonedPage);
       }
-    }, 15000);
+    }, BEHAVIOR_AUTO_REFRESH_MS);
   }
 };
 
 let currentAiForecastPage = 1;
+let aiForecastFiltersBound = false;
+let aiForecastSearchTimer = null;
+
+function getAIForecastFilters() {
+  return {
+    search: (document.getElementById('ai-forecast-search')?.value || '').trim(),
+    trend: document.getElementById('ai-forecast-trend-filter')?.value || '',
+    lowStockOnly: document.getElementById('ai-forecast-stock-filter')?.value || '',
+    highDemandOnly: document.getElementById('ai-forecast-demand-filter')?.value || ''
+  };
+}
+
+function updateAIForecastFilterCount() {
+  const filters = getAIForecastFilters();
+  const active = Object.values(filters).filter(Boolean).length;
+  const countEl = document.getElementById('ai-forecast-filter-count');
+  if (countEl) countEl.textContent = active ? `${active} bộ lọc đang áp dụng` : 'Không lọc';
+}
+
+function bindAIForecastFilters() {
+  if (aiForecastFiltersBound) return;
+  const search = document.getElementById('ai-forecast-search');
+  const trend = document.getElementById('ai-forecast-trend-filter');
+  const stock = document.getElementById('ai-forecast-stock-filter');
+  const demand = document.getElementById('ai-forecast-demand-filter');
+  const clear = document.getElementById('ai-forecast-clear-filters');
+  if (!search || !trend || !stock || !demand || !clear) return;
+
+  const reload = () => {
+    updateAIForecastFilterCount();
+    void window.loadAIForecasting(document.getElementById('ai-horizon-select')?.value || 7, 1);
+  };
+  search.addEventListener('input', () => {
+    clearTimeout(aiForecastSearchTimer);
+    aiForecastSearchTimer = setTimeout(reload, 350);
+  });
+  [trend, stock, demand].forEach(control => control.addEventListener('change', reload));
+  clear.addEventListener('click', () => {
+    search.value = '';
+    trend.value = '';
+    stock.value = '';
+    demand.value = '';
+    reload();
+  });
+  aiForecastFiltersBound = true;
+  updateAIForecastFilterCount();
+}
+
+function updateAIForecastStatus(forecastData, performanceData) {
+  const status = document.getElementById('ai-forecast-status');
+  const title = document.getElementById('ai-forecast-status-title');
+  const detail = document.getElementById('ai-forecast-status-detail');
+  const meta = document.getElementById('ai-forecast-status-meta');
+  if (!status || !title || !detail || !meta) return;
+
+  const active = (performanceData?.versions || []).find(version => version.is_production);
+  const modelLabel = active ? `${active.model_version} · ${active.model_type}` : 'Chưa có model production';
+  const baseDate = forecastData?.forecastBaseDate ? new Date(forecastData.forecastBaseDate) : null;
+  const validDate = baseDate && !Number.isNaN(baseDate.getTime());
+  const ageDays = validDate ? Math.max(0, Math.floor((Date.now() - baseDate.getTime()) / 86400000)) : null;
+  const stale = ageDays === null || ageDays > 3;
+
+  status.className = `ai-forecast-status ${stale ? 'is-warning' : 'is-ready'}`;
+  title.textContent = stale ? 'Dữ liệu dự báo cần được cập nhật' : 'Dự báo đang sẵn sàng';
+  detail.textContent = validDate
+    ? `${modelLabel} · dữ liệu gốc ${baseDate.toLocaleDateString('vi-VN')} · dự báo ${forecastData.horizonDays || 7} ngày`
+    : `${modelLabel} · chưa có phiên dự báo`;
+  meta.textContent = validDate
+    ? (ageDays === 0 ? 'Dữ liệu hôm nay' : `Cập nhật ${ageDays} ngày trước`)
+    : 'Chưa có dữ liệu';
+}
+
 window.loadAIForecasting = async function (days, page = 1) {
   const horizon = Number(days || document.getElementById('ai-horizon-select')?.value || 7);
   currentAiForecastPage = Math.max(1, Number(page) || 1);
+  bindAIForecastFilters();
   const paginationEl = document.getElementById('ai-forecast-pagination');
   if (paginationEl) paginationEl.hidden = true;
   try {
+    const filters = getAIForecastFilters();
+    const forecastParams = new URLSearchParams({
+      days: String(horizon),
+      page: String(currentAiForecastPage),
+      limit: '10'
+    });
+    if (filters.search) forecastParams.set('search', filters.search);
+    if (filters.trend) forecastParams.set('trend', filters.trend);
+    if (filters.lowStockOnly) forecastParams.set('lowStockOnly', filters.lowStockOnly);
+    if (filters.highDemandOnly) forecastParams.set('highDemandOnly', filters.highDemandOnly);
     const [fcRes, perfRes] = await Promise.all([
-      ApiClient.get(`/api/admin/ai/forecast?days=${horizon}&page=${currentAiForecastPage}&limit=10`),
+      ApiClient.get(`/api/admin/ai/forecast?${forecastParams.toString()}`),
       ApiClient.get('/api/admin/ai/model-performance')
     ]);
+
+    updateAIForecastStatus(fcRes.data, perfRes.data);
 
     if (fcRes.status === 'success' && fcRes.data) {
       const items = fcRes.data.items || [];

@@ -291,7 +291,7 @@
           </table>
         </div>
 
-        <div class="admin-pagination-bar">
+        <div class="admin-pagination-bar pagination-shell">
           <div id="admin-product-page-info" role="status"></div>
           <div class="pagination-controls">
             <button type="button" class="pagination-btn" id="admin-product-prev" disabled>Trước</button>
@@ -302,6 +302,7 @@
               </select>
             </label>
           </div>
+          <div id="admin-products-pagination" class="store-pagination-bar" hidden></div>
         </div>
       </div>
 
@@ -453,7 +454,7 @@
           </table>
         </div>
 
-        <div class="admin-pagination-bar">
+        <div class="admin-pagination-bar pagination-shell">
           <div id="admin-order-page-info" role="status"></div>
           <div class="pagination-controls">
             <button type="button" class="pagination-btn" id="admin-order-prev">Trước</button>
@@ -467,6 +468,7 @@
               </select>
             </label>
           </div>
+          <div id="admin-orders-pagination" class="store-pagination-bar" hidden></div>
         </div>
       </div>
 
@@ -508,7 +510,7 @@
           </table>
         </div>
 
-        <div class="admin-pagination-bar">
+        <div class="admin-pagination-bar pagination-shell">
           <div id="warehouse-order-page-info" role="status"></div>
           <div class="pagination-controls">
             <button type="button" class="pagination-btn" id="warehouse-order-prev">Trước</button>
@@ -521,6 +523,7 @@
               </select>
             </label>
           </div>
+          <div id="warehouse-orders-pagination" class="store-pagination-bar" hidden></div>
         </div>
       </div>
 
@@ -627,7 +630,7 @@
             <tbody id="admin-customers-tbody"></tbody>
           </table>
         </div>
-        <div id="admin-customers-pagination" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-top:1rem; font-size:0.84rem;"></div>
+        <div id="admin-customers-pagination" class="store-pagination-bar" hidden></div>
       </div>
 
       <!-- CUSTOMER JOURNEY MODAL -->
@@ -711,9 +714,7 @@
             </table>
           </div>
 
-          <div id="cj-pagination"
-            style="display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem; font-size:0.82rem;">
-          </div>
+          <div id="cj-pagination" class="store-pagination-bar" hidden></div>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1.1rem;"
             class="responsive-grid">
@@ -750,7 +751,7 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <span id="beh-live-status" style="display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">
               <span id="beh-live-dot" style="width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-              <span id="beh-live-text">LIVE Real-time</span>
+              <span id="beh-live-text">Tự động cập nhật mỗi 60 giây</span>
             </span>
             <select id="beh-range-select" onchange="window.onBehaviorRangeChange()"
               style="padding:7px 10px; border:1px solid #d4cbb8; border-radius:6px; font-size:0.82rem; font-weight:600; background:#fff;">
@@ -770,7 +771,7 @@
             </div>
             <button type="button" id="beh-live-toggle-btn" onclick="window.toggleBehaviorLive()" class="admin-action-btn"
               style="padding:7px 12px; border-radius:6px; border:1px solid #d4cbb8; background:#fff;">
-              <i class="fa-solid fa-pause"></i> Tạm dừng Live
+               <i class="fa-solid fa-pause"></i> Tạm dừng cập nhật 60s
             </button>
             <button type="button" id="beh-aggregate-btn" onclick="window.triggerBehaviorAggregation()" class="admin-action-btn"
               style="padding:7px 12px; border-radius:6px; border:1px solid #d4cbb8; background:#faf8f5;" title="Tổng hợp snapshot & anomaly hôm nay vào SQL Server">
@@ -780,7 +781,7 @@
               style="background:#166534; color:#fff; padding:7px 12px; border-radius:6px; border:none;">
               <i class="fa-solid fa-file-csv"></i> Xuất CSV
             </button>
-            <button type="button" onclick="window.loadBehaviorAnalytics()" class="admin-action-btn"
+            <button type="button" onclick="window.loadBehaviorAnalytics(undefined, true)" class="admin-action-btn"
               style="background:var(--primary-dark); color:#d4af37; padding:8px 14px; border-radius:6px; border:1px solid #d4af37;">
               <i class="fa-solid fa-rotate"></i> Làm Mới
             </button>
@@ -833,13 +834,6 @@
             <div style="position:relative; height:235px;">
               <canvas id="behavior-timeline-chart"></canvas>
             </div>
-          </div>
-          <div style="padding:16px; border:1px solid #eee; border-radius:8px; background:#fff;">
-            <h4 style="margin:0 0 10px;">Phễu Chuyển Đổi &amp; Rơi Rụng Theo Phiên</h4>
-            <div style="position:relative; height:210px;">
-              <canvas id="behavior-funnel-chart"></canvas>
-            </div>
-            <div id="beh-funnel-rates" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:11.5px;"></div>
           </div>
         </div>
 
@@ -1069,6 +1063,15 @@
           </div>
         </div>
 
+        <div id="ai-forecast-status" class="ai-forecast-status" role="status" aria-live="polite">
+          <span class="ai-forecast-status-icon"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
+          <div class="ai-forecast-status-copy">
+            <strong id="ai-forecast-status-title">Đang kiểm tra trạng thái dự báo...</strong>
+            <span id="ai-forecast-status-detail">Đang đọc phiên dự báo gần nhất.</span>
+          </div>
+          <span id="ai-forecast-status-meta" class="ai-forecast-status-meta">Chưa có dữ liệu</span>
+        </div>
+
         <div id="ai-kpi-grid"
           style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:1.5rem;">
           <div style="padding:14px; background:#faf8f5; border:1px solid #e5dfd5; border-radius:8px;">
@@ -1103,6 +1106,29 @@
             </div>
             <canvas id="ai-forecast-chart" height="90"></canvas>
           </div>
+        </div>
+
+        <div class="ai-forecast-filter-bar" aria-label="Bộ lọc dự báo nhu cầu">
+          <label class="ai-forecast-search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="ai-forecast-search" type="search" placeholder="Tìm sản phẩm..." autocomplete="off">
+          </label>
+          <select id="ai-forecast-trend-filter" aria-label="Lọc xu hướng">
+            <option value="">Tất cả xu hướng</option>
+            <option value="UP">Đang tăng</option>
+            <option value="STABLE">Ổn định</option>
+            <option value="DOWN">Đang giảm</option>
+          </select>
+          <select id="ai-forecast-stock-filter" aria-label="Lọc tồn kho">
+            <option value="">Tất cả tồn kho</option>
+            <option value="1">Có nguy cơ thiếu</option>
+          </select>
+          <select id="ai-forecast-demand-filter" aria-label="Lọc nhu cầu">
+            <option value="">Mọi mức nhu cầu</option>
+            <option value="1">Nhu cầu cao</option>
+          </select>
+          <button type="button" id="ai-forecast-clear-filters" class="admin-action-btn">Xóa lọc</button>
+          <span id="ai-forecast-filter-count" class="ai-forecast-filter-count"></span>
         </div>
 
         <h4 style="margin:0 0 10px;">Xếp hạng sản phẩm theo hành vi + nhu cầu dự báo</h4>
@@ -1305,14 +1331,14 @@
     </div>
   </div>
 
-  <!-- MODAL CHỈNH SỬA THÔNG TIN KHÁCH HÀNG (EDIT CUSTOMER) -->
+  <!-- MODAL NÂNG HẠNG THÀNH VIÊN; THÔNG TIN KHÁCH HÀNG CHỈ ĐỌC -->
   <div id="admin-edit-customer-modal" class="modal-overlay" aria-hidden="true">
     <div class="modal-container" style="max-width: 580px; padding: 2rem;">
       <button class="modal-close-btn" onclick="window.closeEditCustomerModal()">&times;</button>
 
       <div
         style="background: var(--primary-dark); color: var(--accent-gold); padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.25rem;">
-        <i class="fa-solid fa-user-pen"></i> CHỈNH SỬA HỒ SƠ KHÁCH HÀNG (ID: #<span id="edit-cust-id-display">--</span>)
+        <i class="fa-solid fa-arrow-up"></i> NÂNG HẠNG THÀNH VIÊN (ID: #<span id="edit-cust-id-display">--</span>)
       </div>
 
       <form id="admin-edit-customer-form"
@@ -1367,7 +1393,7 @@
 
         <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
           <button type="submit" class="btn-primary-luxury" style="flex: 1; justify-content: center; padding: 0.75rem;">
-            <i class="fa-solid fa-save"></i> Cập Nhật Thông Tin
+            <i class="fa-solid fa-arrow-up"></i> Lưu Hạng Thành Viên
           </button>
           <button type="button" class="btn-primary-luxury" style="background: #555; padding: 0.75rem 1rem;"
             onclick="window.closeEditCustomerModal()">

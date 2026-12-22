@@ -84,6 +84,9 @@
 .cart-item-card.is-out-of-stock { border-color:#c8c8c8 !important; }
 .cart-item-card.is-out-of-stock .cart-locked-notice { color:#9a3030; }
 .cart-item-card.is-out-of-stock .cart-locked-notice i { color:#b32727; }
+.cart-item-card.is-over-stock { border-color:#d6a53a !important; background:#fffaf0 !important; }
+.cart-item-card.is-over-stock .cart-locked-notice { color:#8a6a2b; }
+.cart-item-card.is-over-stock .cart-locked-notice i { color:#ad8635; }
 .cart-item-card.is-locked button:disabled { cursor:not-allowed !important; }
 .cart-locked-notice {
   display:flex;

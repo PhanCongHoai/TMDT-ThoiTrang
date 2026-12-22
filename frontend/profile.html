@@ -353,8 +353,13 @@
       const personalizationStatus = document.getElementById('profile-personalization-status');
       const savePersonalization = document.getElementById('profile-save-personalization');
       const renderPersonalizationState = () => {
+        const demoAlwaysOn = window.AuralieConsent?.isDemoTrackingAlwaysOn?.() === true;
         const granted = window.AuralieConsent?.getConsent?.().analytics === 'GRANTED';
-        if (personalizationToggle) personalizationToggle.checked = granted;
+        if (personalizationToggle) {
+          personalizationToggle.checked = demoAlwaysOn || granted;
+          personalizationToggle.disabled = demoAlwaysOn;
+        }
+        if (savePersonalization) savePersonalization.hidden = demoAlwaysOn;
         if (personalizationDescription) personalizationDescription.textContent = granted
           ? 'Đang bật: các tương tác mua sắm có thể được dùng để cá nhân hóa gợi ý.'
           : 'Đang tắt: hệ thống không ghi nhận tracking hành vi; gợi ý vẫn dùng dữ liệu tài khoản.';
@@ -748,7 +753,6 @@
           const isUser = m.sender_type === 'USER';
           const when = m.created_at ? new Date(m.created_at).toLocaleString('vi-VN') : '';
           const prods = Array.isArray(m.metadata?.recommendedProducts) ? m.metadata.recommendedProducts : [];
-          const coupon = m.metadata?.coupon;
           return `
             <div style="display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};gap:0.25rem;">
               <div style="max-width:85%;padding:0.65rem 0.85rem;border-radius:10px;font-size:0.85rem;line-height:1.45;${isUser ? 'background:var(--primary-dark);color:#fff;' : 'background:#faf8f5;border:1px solid var(--border-light);color:#222;'}">
@@ -763,7 +767,6 @@
                     </div>
                   </div>
                 `).join('') : ''}
-                ${coupon?.code ? `<div style="margin-top:0.45rem;font-size:0.78rem;padding:0.35rem 0.55rem;background:#121212;color:#fff;border-radius:6px;"><strong style="color:var(--accent-gold);">${Commerce.escape(coupon.code)}</strong> — ${Commerce.escape(coupon.description)}</div>` : ''}
               </div>
               <span style="font-size:0.7rem;color:var(--text-muted);">${isUser ? 'Quý khách' : 'AURALIÈ AI'} · ${Commerce.escape(when)}</span>
             </div>

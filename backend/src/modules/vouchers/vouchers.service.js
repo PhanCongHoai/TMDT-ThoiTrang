@@ -111,6 +111,7 @@ function prepareCampaignInput(input, template) {
   const now = new Date();
   if (claimStartsAt && claimEndsAt && claimEndsAt <= claimStartsAt) throw error('Thời gian kết thúc nhận phải sau thời gian bắt đầu.');
   if (useExpiryDate && claimStartsAt && useExpiryDate <= claimStartsAt) throw error('Hạn dùng voucher phải sau thời gian bắt đầu nhận.');
+  if (useExpiryDate && claimEndsAt && useExpiryDate <= claimEndsAt) throw error('Hạn dùng voucher phải sau thời gian kết thúc nhận.');
   if (claimEndsAt && claimEndsAt <= now) throw error('Thời gian kết thúc nhận phải ở tương lai.');
   if (useExpiryDate && useExpiryDate <= now) throw error('Hạn dùng voucher phải ở tương lai.');
   if (template.expiry_date) {

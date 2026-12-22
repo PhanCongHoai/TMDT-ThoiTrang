@@ -2,6 +2,8 @@ require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env'
 
 const appTimeZone = process.env.APP_TIME_ZONE || 'Asia/Ho_Chi_Minh';
 process.env.TZ = appTimeZone;
+const isProduction = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
+const demoTrackingAlwaysOn = String(process.env.DEMO_TRACKING_ALWAYS_ON ?? (!isProduction)).toLowerCase() === 'true';
 const sepayVaEnabled = String(process.env.SEPAY_VA_ENABLED || '').toLowerCase() === 'true';
 const sepayBankCode = process.env.SEPAY_BANK_CODE || 'MBBank';
 const ghnToken = process.env.GHN_TOKEN || process.env.GHN_API_TOKEN || '';
@@ -12,6 +14,7 @@ const ghnRequired = String(process.env.GHN_REQUIRED || '').toLowerCase() === 'tr
 module.exports = {
   PORT: process.env.PORT || 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
+  DEMO_TRACKING_ALWAYS_ON: demoTrackingAlwaysOn,
   TIME_ZONE: appTimeZone,
   JWT_SECRET: process.env.JWT_SECRET || 'auralie_super_secret_jwt_key_enterprise_2026',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',

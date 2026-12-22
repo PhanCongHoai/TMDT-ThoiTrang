@@ -1,4 +1,6 @@
 const CONSENT_KEY = 'auralie_tracking_consent_v1';
+// Demo mode: always collect behavior events. Set to false before production.
+const DEMO_TRACKING_ALWAYS_ON = true;
 
 function getCurrentScope() {
   try {
@@ -11,17 +13,23 @@ function getCurrentScope() {
 }
 
 export const ConsentManager = {
+  isDemoTrackingAlwaysOn() {
+    return DEMO_TRACKING_ALWAYS_ON;
+  },
+
   getConsent() {
     try {
       const scope = getCurrentScope();
       const raw = localStorage.getItem(`${CONSENT_KEY}:${scope}`) || (scope === 'anon' ? localStorage.getItem(CONSENT_KEY) : null);
-      return raw ? JSON.parse(raw) : { analytics: 'UNSET', marketing: 'UNSET', version: '1.0' };
+      const consent = raw ? JSON.parse(raw) : { analytics: 'GRANTED', marketing: 'GRANTED', version: '1.0' };
+      return DEMO_TRACKING_ALWAYS_ON ? { ...consent, analytics: 'GRANTED', marketing: 'GRANTED' } : consent;
     } catch {
-      return { analytics: 'UNSET', marketing: 'UNSET', version: '1.0' };
+      return { analytics: 'GRANTED', marketing: 'GRANTED', version: '1.0' };
     }
   },
 
   isAnalyticsAllowed() {
+    if (DEMO_TRACKING_ALWAYS_ON) return true;
     const c = this.getConsent();
     // Chỉ ghi nhận hành vi sau khi khách hàng chủ động bật cá nhân hóa.
     // Dữ liệu tài khoản cần cho đơn hàng/gợi ý cơ bản không đi qua cơ chế này.
@@ -35,7 +43,12 @@ export const ConsentManager = {
 
   async setConsent({ analytics = 'GRANTED', marketing = 'GRANTED' }, anonymousId) {
     const scope = getCurrentScope();
-    const payload = { analytics, marketing, version: '1.0', updatedAt: new Date().toISOString() };
+    const payload = {
+      analytics: DEMO_TRACKING_ALWAYS_ON ? 'GRANTED' : analytics,
+      marketing: DEMO_TRACKING_ALWAYS_ON ? 'GRANTED' : marketing,
+      version: '1.0',
+      updatedAt: new Date().toISOString()
+    };
     localStorage.setItem(`${CONSENT_KEY}:${scope}`, JSON.stringify(payload));
     if (scope === 'anon') localStorage.setItem(CONSENT_KEY, JSON.stringify(payload));
     const token = sessionStorage.getItem('auralie_token');
@@ -49,7 +62,7 @@ export const ConsentManager = {
         body: JSON.stringify({
           anonymous_id: anonymousId,
           consent_type: 'ANALYTICS',
-          consent_status: analytics,
+          consent_status: payload.analytics,
           policy_version: '1.0'
         })
       });

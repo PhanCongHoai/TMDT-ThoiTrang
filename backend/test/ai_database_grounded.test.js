@@ -88,10 +88,13 @@ async function main() {
       assert.ok(Object.prototype.hasOwnProperty.call(details.data[0], 'available_sizes'));
     });
 
-    await runCase('AI-005', 'Khuyến mãi chỉ lấy mã còn hiệu lực', async () => {
-      const promotions = await AiQueryService.execute('getActivePromotions', { limit: 20 });
-      assert.ok([QUERY_STATUS.SUCCESS_WITH_DATA, QUERY_STATUS.SUCCESS_EMPTY].includes(promotions.status));
-      for (const item of promotions.data) assert.ok(item.code && item.expiry_date !== undefined);
+    await runCase('AI-005', 'AI không có quyền truy vấn mã giảm giá', async () => {
+      assert.ok(!AiQueryService.tools().includes('getActivePromotions'));
+      for (const userId of [null, customer?.id || 1]) {
+        const promotions = await AiQueryService.execute('getActivePromotions', { userId });
+        assert.equal(promotions.status, QUERY_STATUS.ACCESS_DENIED);
+        assert.equal(promotions.data, null);
+      }
     });
 
     await runCase('AI-006', 'Chính sách dùng nguồn backend được phê duyệt', async () => {

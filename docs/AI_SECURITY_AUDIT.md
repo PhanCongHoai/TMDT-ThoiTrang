@@ -3,7 +3,7 @@
 ## Phạm vi đã kiểm tra
 
 - Gemini chỉ được gọi từ Backend; frontend không chứa API key.
-- Không có route cho Gemini thực thi SQL hoặc tự chọn table/column.
+- Gemini chỉ sinh SQL SELECT trong schema rút gọn. Backend kiểm tra lại table, column, câu lệnh và tham số trước khi thực thi.
 - Tool customer kiểm tra 'req.user.id'; không tin 'customer_id' trong message.
 - Query dùng parameter binding ở repository; các danh sách động của Recommendation Service được lọc/chuẩn hóa trước khi dựng SQL.
 - 'helmet', CORS allow-list, global rate limit và error middleware đang hoạt động trong Express.

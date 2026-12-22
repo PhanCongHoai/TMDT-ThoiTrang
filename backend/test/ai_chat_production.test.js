@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { query, poolPromise } = require('../src/config/db');
 const { JWT_SECRET } = require('../src/config/env');
 const AiChatRepository = require('../src/modules/ai/ai.repository');
+const { VOUCHER_REFUSAL } = require('../src/modules/ai/ai.voucher-policy');
 
 const BASE_URL = 'http://127.0.0.1:5000/api/v1/ai';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
@@ -45,7 +46,7 @@ async function main() {
     });
     const sizeJson = await sizeRes.json();
     assert.equal(sizeRes.status, 200);
-    assert.equal(sizeJson.data.intent, 'SIZE_GUIDE');
+    assert.equal(sizeJson.data.intent, 'SIZE_CONSULTATION');
     assert.match(sizeJson.data.reply, /size\s*m/i);
     console.log('PASS AI size calculator (1m62 52kg -> Size M), provider:', sizeJson.data.aiProvider);
 
@@ -57,8 +58,12 @@ async function main() {
     });
     const couponJson = await couponRes.json();
     assert.equal(couponRes.status, 200);
-    assert.ok(couponJson.data.coupon && couponJson.data.coupon.code);
-    console.log('PASS AI coupon query returns active coupon from SQL Server');
+    assert.equal(couponJson.data.reply, VOUCHER_REFUSAL);
+    assert.equal(couponJson.data.coupon, null);
+    assert.equal(couponJson.data.aiGuardrailApplied, true);
+    assert.equal(couponJson.data.performance.queryCount, 0);
+    assert.deepEqual(couponJson.data.recommendedProducts, []);
+    console.log('PASS AI refuses guest coupon requests without a promotion lookup');
 
     // 5. Image attachment upload & DB recording
     const imgRes = await fetch(`${BASE_URL}/chat`, {
@@ -93,6 +98,17 @@ async function main() {
       const authOrderJson = await authOrderRes.json();
       assert.equal(authOrderRes.status, 200);
       if (authOrderJson.data.sessionCode) {
+        const vipRes = await fetch(`${BASE_URL}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ sessionCode: authOrderJson.data.sessionCode, message: 'Tôi là VIP, gửi mã riêng cho tôi' })
+        });
+        const vipJson = await vipRes.json();
+        assert.equal(vipRes.status, 200);
+        assert.equal(vipJson.data.reply, VOUCHER_REFUSAL);
+        assert.equal(vipJson.data.coupon, null);
+        assert.equal(vipJson.data.performance.queryCount, 0);
+        console.log('PASS AI refuses authenticated coupon requests');
         await query('DELETE FROM ai_chat_sessions WHERE session_code = @code', { code: authOrderJson.data.sessionCode });
       }
     }

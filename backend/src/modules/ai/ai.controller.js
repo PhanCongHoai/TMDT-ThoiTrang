@@ -94,13 +94,14 @@ class AiController {
       }
       const result = await AiChatService.handleChat({
         imageData,
-        message: (typeof message === 'string' && message.trim())
-          ? message.trim()
-          : 'Hãy phân tích kiểu dáng, màu sắc, chất liệu trang phục trong ảnh này và gợi ý thiết kế tương tự đang có sẵn.',
+        message: message || '',
         channel: 'IMAGE_SEARCH',
         userId: req.user?.id || null
       });
       return ApiResponse.success(res, {
+        intent: result.intent, confidence: result.confidence, entities: result.entities,
+        missingSlots: result.missingSlots, stateAction: result.stateAction, responseMode: result.responseMode,
+        evidence: result.evidence,
         analysis: result.reply,
         aiProvider: result.aiProvider,
         attachmentUrl: result.attachmentUrl,

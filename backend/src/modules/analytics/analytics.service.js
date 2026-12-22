@@ -528,11 +528,11 @@ class AnalyticsService {
     const evFilter = REAL_EVENT_FILTER('ue');
     const minuteStep = win.granularity === 'minute5' ? 5 : (win.granularity === 'minute10' ? 10 : null);
     const bucketExpr = minuteStep
-      ? `FORMAT(DATEADD(MINUTE,
+      ? `CONVERT(char(16), DATEADD(MINUTE,
           (DATEDIFF(MINUTE, CONVERT(datetime2, '2000-01-01T00:00:00'), DATEADD(HOUR, 7, ue.event_timestamp)) / ${minuteStep}) * ${minuteStep},
-          CONVERT(datetime2, '2000-01-01T00:00:00')), 'yyyy-MM-dd HH:mm')`
+          CONVERT(datetime2, '2000-01-01T00:00:00')), 120)`
       : win.granularity === 'hour'
-      ? `FORMAT(DATEADD(HOUR, 7, ue.event_timestamp), 'yyyy-MM-dd HH:00')`
+      ? `CONVERT(char(13), DATEADD(HOUR, 7, ue.event_timestamp), 120) + ':00'`
       : `CONVERT(char(10), DATEADD(HOUR, 7, ue.event_timestamp), 23)`;
 
     const res = await query(`
@@ -1266,7 +1266,14 @@ class AnalyticsService {
   // ====================================================================
   // AI DEMAND FORECASTING & LIFECYCLE ENDPOINTS
   // ====================================================================
-  static async getCachedForecasts(days = 7, { page, limit, lowStockOnly = false } = {}) {
+  static async getCachedForecasts(days = 7, {
+    page,
+    limit,
+    search = '',
+    trend = '',
+    lowStockOnly = false,
+    highDemandOnly = false
+  } = {}) {
     const horizon = [7, 14, 30].includes(Number(days)) ? Number(days) : 7;
     const pg = parsePagination({ page, limit }, 10, 100);
     const latestRes = await query(`SELECT TOP 1 forecast_base_date FROM ProductForecasts ORDER BY forecast_base_date DESC`);
@@ -1280,7 +1287,18 @@ class AnalyticsService {
       };
     }
     const baseDate = latestRes.recordset[0].forecast_base_date;
-    const extraWhere = lowStockOnly ? ' AND pf.low_stock_risk = 1' : '';
+    const normalizedTrend = String(trend || '').trim().toUpperCase();
+    const normalizedSearch = String(search || '').trim().slice(0, 100);
+    const filters = [];
+    if (lowStockOnly) filters.push('pf.low_stock_risk = 1');
+    if (highDemandOnly) filters.push('pf.demand_score >= 70');
+    if (['UP', 'DOWN', 'STABLE'].includes(normalizedTrend)) filters.push('pf.trend_direction = @trend');
+    if (normalizedSearch) filters.push('p.name LIKE @search');
+    const extraWhere = filters.length ? ` AND ${filters.join(' AND ')}` : '';
+    const filterParams = {
+      ...(normalizedTrend ? { trend: normalizedTrend } : {}),
+      ...(normalizedSearch ? { search: `%${normalizedSearch}%` } : {})
+    };
 
     const summaryRes = await query(`
       SELECT
@@ -1291,8 +1309,9 @@ class AnalyticsService {
         SUM(CASE WHEN pf.demand_score >= 70 THEN 1 ELSE 0 END) AS high_demand_count,
         SUM(CASE WHEN pf.low_stock_risk = 1 AND pf.stock_pressure_score >= 80 THEN 1 ELSE 0 END) AS critical_stock_count
       FROM ProductForecasts pf
+      JOIN products p ON p.id = pf.product_id
       WHERE pf.forecast_base_date = @baseDate AND pf.horizon_days = @horizon${extraWhere}
-    `, { baseDate, horizon });
+    `, { baseDate, horizon, ...filterParams });
     const sumRow = summaryRes.recordset[0] || {};
     const total = Number(sumRow.total_products || 0);
 
@@ -1334,7 +1353,7 @@ class AnalyticsService {
       WHERE pf.forecast_base_date = @baseDate AND pf.horizon_days = @horizon${extraWhere}
       ORDER BY pf.demand_score DESC, pf.predicted_quantity DESC, pf.product_id ASC
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
-    `, { baseDate, horizon, offset: pg.offset, limit: pg.limit });
+    `, { baseDate, horizon, offset: pg.offset, limit: pg.limit, ...filterParams });
 
     return {
       forecastBaseDate: baseDate,

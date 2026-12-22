@@ -160,6 +160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     productTotalPages = Math.max(1, Number(pg.totalPages) || 1);
     const total = Number(pg.total || 0);
     const offset = (productPage - 1) * (Number(pg.limit) || size);
+    Commerce.renderPagination(document.getElementById('admin-products-pagination'), pg, nextPage => void window.loadAdminProducts(nextPage));
     document.getElementById('admin-product-page-info').textContent = total
       ? `Sản phẩm ${offset + 1}–${Math.min(offset + visibleProducts.length, total)} / ${total} · Trang ${productPage}/${productTotalPages}`
       : '0 sản phẩm';
@@ -470,6 +471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     orderTotalPages = Math.max(1, Number(pagination?.totalPages) || 1);
     const total = Number(pagination?.total ?? filtered.length);
     const offset = (orderPage - 1) * limit;
+    Commerce.renderPagination(document.getElementById('admin-orders-pagination'), pagination || { page: orderPage, limit, total, totalPages: orderTotalPages }, nextPage => void window.loadAdminOrders(nextPage));
     window.filteredAdminOrders = filtered;
     previous.disabled = orderPage <= 1;
     next.disabled = orderPage >= orderTotalPages;
@@ -632,6 +634,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const total = Number(pagination?.total || orders.length);
     const limit = Number(pagination?.limit || warehouseOrderPageSize?.value || 10);
     const offset = (warehouseOrderPage - 1) * limit;
+    Commerce.renderPagination(document.getElementById('warehouse-orders-pagination'), pagination || { page: warehouseOrderPage, limit, total, totalPages: warehouseOrderTotalPages }, nextPage => void window.loadWarehouseOrders(nextPage));
     if (warehouseOrderPageInfo) {
       warehouseOrderPageInfo.textContent = total
         ? `Đơn ${offset + 1}–${Math.min(offset + orders.length, total)} / ${total} · Trang ${warehouseOrderPage}/${warehouseOrderTotalPages}`
@@ -863,8 +866,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <td>${statusBadge}</td>
             <td style="text-align: center;">
               <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
-                <button type="button" class="admin-action-btn btn-edit" title="Chỉnh sửa hạng thành viên" data-action="edit" data-user="${safeUserJson}">
-                  <i class="fa-solid fa-pen-to-square"></i> Sửa
+                <button type="button" class="admin-action-btn btn-edit" title="Nâng hạng thành viên" data-action="upgrade" data-user="${safeUserJson}">
+                  <i class="fa-solid fa-arrow-up"></i> Nâng hạng
                 </button>
                 <button type="button" class="admin-action-btn btn-edit" title="Xem chi tiết hồ sơ & đơn hàng" data-action="details" data-id="${Number(u.id)}">
                   <i class="fa-solid fa-circle-info"></i> Chi Tiết
@@ -883,16 +886,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const pagEl = document.getElementById('admin-customers-pagination');
     if (pagEl && pagination) {
-      pagEl.innerHTML = `
-        <span style="color:var(--text-muted);">Trang <strong>${pagination.page}</strong> / ${pagination.totalPages} (${pagination.total} tài khoản)</span>
-        <div style="display:flex; gap:0.45rem;">
-          <button type="button" class="admin-action-btn" ${pagination.page <= 1 ? 'disabled' : ''} data-page="${pagination.page - 1}">← Trước</button>
-          <button type="button" class="admin-action-btn" ${pagination.page >= pagination.totalPages ? 'disabled' : ''} data-page="${pagination.page + 1}">Sau →</button>
-        </div>
-      `;
-      pagEl.querySelectorAll('button[data-page]').forEach(btn => {
-        btn.addEventListener('click', () => window.loadAdminCustomers(Number(btn.dataset.page)));
-      });
+      Commerce.renderPagination(pagEl, pagination, nextPage => void window.loadAdminCustomers(nextPage));
     }
   };
 
@@ -938,7 +932,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
   };
 
-  // Modal Sửa Khách Hàng
+  // Modal Nâng Hạng Thành Viên (thông tin khách hàng chỉ đọc)
   window.openEditCustomerModal = (userJsonEncoded) => {
     try {
       const user = JSON.parse(decodeURIComponent(userJsonEncoded));
@@ -1222,13 +1216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       const pg = data.pagination || { page: 1, totalPages: 1, total: events.length };
-      document.getElementById('cj-pagination').innerHTML = `
-        <span>Trang ${Number(pg.page)} / ${Number(pg.totalPages)} (${Number(pg.total)} sự kiện)</span>
-        <div style="display:flex; gap:0.5rem;">
-          <button class="admin-action-btn" ${pg.page <= 1 ? 'disabled' : ''} onclick="window.loadCustomerJourneyPage(${Number(pg.page) - 1})">Trước</button>
-          <button class="admin-action-btn" ${pg.page >= pg.totalPages ? 'disabled' : ''} onclick="window.loadCustomerJourneyPage(${Number(pg.page) + 1})">Sau</button>
-        </div>
-      `;
+      Commerce.renderPagination(document.getElementById('cj-pagination'), pg, nextPage => window.loadCustomerJourneyPage(nextPage));
 
       const orders = data.recentOrders || [];
       document.getElementById('cj-orders-list').innerHTML = orders.length
@@ -1355,7 +1343,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
       const action = btn.dataset.action;
-      if (action === 'edit') window.openEditCustomerModal(btn.dataset.user);
+       if (action === 'upgrade') window.openEditCustomerModal(btn.dataset.user);
       else if (action === 'details') AdminUI.customerDetails(Number(btn.dataset.id));
       else if (action === 'toggle-status') {
         window.toggleAdminCustomerStatus(

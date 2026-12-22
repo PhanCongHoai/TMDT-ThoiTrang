@@ -768,33 +768,16 @@
 
   function openRefundsModal() {
     renderReport('refunds', `
-      <div class="admin-report-filters">
+      <div class="admin-report-filters refund-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
         <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt - chờ chuyển</option><option value="CONFIRMED">Đã hoàn tiền</option><option value="REJECTED">Từ chối</option></select></label>
       </div>
       <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
-      <button type="button" class="review-pill" data-create-refund>Tạo yêu cầu hoàn tiền</button>
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
-      const createButton = form.querySelector('[data-create-refund]');
       let refundsPage = 1;
-      createButton.onclick = async () => {
-        const values = await Commerce.dialog('Tạo yêu cầu hoàn tiền', `
-          <p>Chỉ tạo yêu cầu cho đơn đã thanh toán và đã chuyển sang trạng thái <strong>Đã hủy</strong>. Yêu cầu mới ở trạng thái <strong>Chờ duyệt</strong>.</p>
-          <label>Mã đơn hàng<input name="orderId" type="number" min="1" required></label>
-          <label>Số tiền hoàn<input name="amount" type="text" inputmode="numeric" data-format-number="thousands" min="1" step="1" required placeholder="Ví dụ: 7,900,000"></label>
-          <label>Lý do<textarea name="reason" maxlength="500" required placeholder="Ví dụ: Khách trả hàng, hoàn phần chuyển dư..."></textarea></label>`, 'Tạo yêu cầu');
-        if (!values) return;
-        try {
-          await request('/api/v1/admin/reports/refunds', { method: 'POST', body: JSON.stringify({
-            orderId: Number(values.orderId), amount: Number(values.amount), reason: values.reason, status: 'PENDING'
-          }) });
-          await refresh(refundsPage);
-          await Commerce.notify('Đã tạo yêu cầu hoàn tiền ở trạng thái chờ duyệt.');
-        } catch (error) { await Commerce.notify(error.message); }
-      };
       async function refresh(page = 1) {
         refundsPage = Math.max(1, Number(page) || 1);
         const params = {

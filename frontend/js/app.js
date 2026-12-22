@@ -200,8 +200,8 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.addToCart = async function(product) {
-    if (!product) return;
-    if (!await window.Commerce.requireUser('cart.html')) return;
+    if (!product) return false;
+    if (!await window.Commerce.requireUser('cart.html')) return false;
     if (!product.variantId) {
       try {
         let productId = Number(product.id);
@@ -220,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
           price: variant.variant_price ?? item.price, img: item.images[0]?.image_url };
       } catch (error) {
         await Commerce.notify(error.message);
-        return;
+        return false;
       }
     }
     const cart = window.getCart();
@@ -237,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const nextQty = Number(existing.qty || 1) + qty;
       if (nextQty > stockQuantity) {
         await Commerce.notify(`Sản phẩm này chỉ còn ${stockQuantity} sản phẩm cho biến thể đã chọn.`);
-        return;
+        return false;
       }
       Object.assign(existing, { id, variantId, name, size, color, price, img, category });
       existing.stockQuantity = stockQuantity;
@@ -270,6 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
       type: 'success',
       btnText: 'Đã Hiểu'
     });
+    return true;
   };
 
   document.addEventListener('click', async (e) => {
@@ -420,24 +421,30 @@ document.addEventListener('DOMContentLoaded', () => {
     container.innerHTML = `<label class="cart-select-all"><input type="checkbox" id="cart-select-all" ${selected.length === cart.length ? 'checked' : ''} onchange="window.selectAllCart(this.checked)"> Chọn tất cả <span>Đã chọn ${selected.length} / ${cart.length} sản phẩm</span></label>` + cart.map((item, idx) => {
       const stockQuantity = Commerce.cartStockQuantity(item);
       const isOutOfStock = stockQuantity !== null && stockQuantity <= 0;
-      const isLocked = Commerce.isCartItemUnavailable(item);
       const isInactive = item.isActive === false || Number(item.is_active) === 0;
+      const isOverStock = stockQuantity !== null
+        && stockQuantity > 0
+        && stockQuantity < Math.max(1, Number(item.qty || 1));
+      const isSelectionBlocked = Commerce.isCartItemUnavailable(item);
+      const isHardLocked = isInactive || isOutOfStock;
       const lockMessage = isInactive
         ? 'Sản phẩm đã ngừng kinh doanh, không thể thanh toán.'
         : isOutOfStock
           ? 'Sản phẩm đã hết hàng, vui lòng xóa khỏi giỏ hoặc quay lại sau.'
-          : `Chỉ còn ${stockQuantity} sản phẩm, vui lòng giảm số lượng để tiếp tục.`;
+          : isOverStock
+            ? `Chỉ còn ${stockQuantity} sản phẩm, vui lòng giảm số lượng còn ${stockQuantity} để tiếp tục.`
+            : 'Sản phẩm hiện không thể thanh toán.';
       return `
-      <div class="cart-item-card${isLocked ? ' is-locked' : ''}${isOutOfStock ? ' is-out-of-stock' : ''}" data-locked="${isLocked ? '1' : '0'}" aria-disabled="${isLocked ? 'true' : 'false'}" style="display: flex; gap: 1.5rem; background: #ffffff; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-light); align-items: center; justify-content: space-between; flex-wrap: wrap;">
+      <div class="cart-item-card${isHardLocked ? ' is-locked' : ''}${isOutOfStock ? ' is-out-of-stock' : ''}${isOverStock ? ' is-over-stock' : ''}" data-locked="${isSelectionBlocked ? '1' : '0'}" aria-disabled="${isHardLocked ? 'true' : 'false'}" style="display: flex; gap: 1.5rem; background: #ffffff; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-light); align-items: center; justify-content: space-between; flex-wrap: wrap;">
         <div style="display: flex; gap: 1.25rem; align-items: center;">
-          <input type="checkbox" class="cart-item-select" aria-label="Chọn ${window.Commerce.escape(item.name)}" ${isLocked ? 'disabled' : ''} ${item.selected && !isLocked ? 'checked' : ''} onchange="window.selectCartItem(${idx}, this.checked)">
+          <input type="checkbox" class="cart-item-select" aria-label="Chọn ${window.Commerce.escape(item.name)}" ${isSelectionBlocked ? 'disabled' : ''} ${item.selected && !isSelectionBlocked ? 'checked' : ''} onchange="window.selectCartItem(${idx}, this.checked)">
           ${item.img ? `<img src="${Commerce.escape(item.img)}" alt="${Commerce.escape(item.name)}" style="width:90px;height:110px;object-fit:cover;border-radius:8px;">` : '<span class="product-image-placeholder" aria-label="Chưa có ảnh sản phẩm"></span>'}
           <div>
             <span class="card-category">${item.category || 'Haute Couture'}</span>
             <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 0.2rem 0;">${item.name}</h3>
             <p style="font-size: 0.85rem; color: var(--text-muted);">Size: <strong>${item.size || 'M'}</strong> | Màu: <strong>${item.color || 'Đen Lux'}</strong></p>
             <p style="font-size: 1.1rem; font-weight: 700; color: var(--primary-dark); margin-top: 0.4rem;">${Number(item.price).toLocaleString('en-US')} ₫</p>
-            ${isLocked
+            ${isSelectionBlocked
               ? `<p class="cart-locked-notice"><i class="fa-solid ${isOutOfStock ? 'fa-box-open' : 'fa-lock'}"></i> ${lockMessage}</p>`
               : `<p class="cart-stock-hint">Tối đa ${stockQuantity ?? 10} sản phẩm cho biến thể này</p>`}
           </div>
@@ -447,7 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="quantity-control" style="display: inline-flex; align-items: center; border: 1px solid var(--border-light); border-radius: 20px; padding: 0.15rem 0.4rem; background: #faf8f5;">
             <button ${isOutOfStock || isInactive ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, -1)" style="background: none; border: none; cursor: ${isOutOfStock || isInactive ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">-</button>
             <span style="font-size: 0.9rem; font-weight: 600; min-width: 24px; text-align: center; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums lining-nums;">${item.qty || 1}</span>
-            <button ${isLocked ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, 1)" style="background: none; border: none; cursor: ${isLocked ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">+</button>
+            <button ${isSelectionBlocked ? 'disabled' : ''} onclick="window.changeCartQty(${idx}, 1)" style="background: none; border: none; cursor: ${isSelectionBlocked ? 'not-allowed' : 'pointer'}; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; line-height: 1; color: var(--primary-dark);">+</button>
           </div>
 
           <button type="button" class="cart-delete-btn" onclick="window.removeCartItem(${idx})" aria-label="Xóa khỏi giỏ hàng" title="Xóa khỏi giỏ hàng">
@@ -535,6 +542,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       cart[index].qty = newQty;
+      cart[index].isStockUnavailable = stockQuantity !== null && stockQuantity < newQty;
+      if (cart[index].isStockUnavailable) cart[index].selected = false;
       window.saveCart(cart);
       if (window.AuralieTracking && newQty !== prevQty) {
         const pid = parseInt(String(cart[index].id || '').replace(/\D/g, ''), 10) || null;
@@ -616,6 +625,19 @@ document.addEventListener('DOMContentLoaded', () => {
   let catalogPage = 1;
   const CATALOG_PAGE_SIZE = 15;
   let catalogRequest;
+  const countActiveCatalogFilters = () => [
+    catalogFilters.color,
+    catalogFilters.size,
+    catalogFilters.fit,
+    catalogFilters.material,
+    catalogFilters.minPrice || catalogFilters.maxPrice
+  ].filter(Boolean).length;
+  const updateMobileFilterToggle = () => {
+    if (!mobileFilterToggle) return;
+    const count = countActiveCatalogFilters();
+    mobileFilterToggle.innerHTML = `<i class="fa-solid fa-sliders"></i><span>${count ? `Đang áp dụng: ${count} bộ lọc` : 'Lọc sản phẩm'}</span>`;
+    mobileFilterToggle.setAttribute('aria-label', count ? `Đang áp dụng ${count} bộ lọc` : 'Mở bộ lọc sản phẩm');
+  };
   window.getCatalogSearchContext = () => ({
     category: catalogCategory,
     search: catalogSearch,
@@ -949,6 +971,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catalogFilters.minPrice || catalogFilters.maxPrice) {
       activeFiltersList.push({ key: 'price', label: 'Giá', val: `${money(priceMin)} – ${money(priceMax)}` });
     }
+    updateMobileFilterToggle();
 
     const buildHTML = (isMobile = false) => {
       let html = `
@@ -958,7 +981,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </h3>
           ${activeFiltersList.length > 0 ? `
             <button type="button" class="clear-all-filters-btn" title="Xóa tất cả bộ lọc">
-              <i class="fa-solid fa-rotate-left"></i> Xóa lọc
+              <i class="fa-solid fa-rotate-left"></i> Xóa tất cả
             </button>
           ` : ''}
         </div>
@@ -1131,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // HÀM RESET TẤT CẢ BỘ LỌC CỦA DANH MỤC HIỆN TẠI
   window.clearAllCatalogFilters = function() {
     catalogFilters = { ...defaultCatalogFilters };
+    updateMobileFilterToggle();
     window.renderCategoryFilters(catalogCategory);
     window.loadCatalogProducts();
   };
@@ -1357,7 +1381,81 @@ document.addEventListener('DOMContentLoaded', () => {
       </article>`;
   };
 
+  const applyVisualSearchCategory = meta => {
+    const detectedCategory = String(meta?.detectedCategory || '').trim().toLowerCase();
+    if (!detectedCategory || detectedCategory === 'all') return false;
+
+    const confidence = Number(meta?.categoryConfidence);
+    const threshold = Number(meta?.categoryThreshold);
+    if (Number.isFinite(confidence) && Number.isFinite(threshold) && confidence < threshold) return false;
+    if (catalogCategory === detectedCategory) return false;
+
+    // Hành vi giống khi người dùng tự chọn một danh mục: chỉ giữ bộ lọc
+    // thuộc danh mục ảnh vừa nhận diện, không để size/fit/material cũ làm
+    // kết quả giày bị rỗng.
+    catalogCategory = detectedCategory;
+    catalogSearch = '';
+    catalogFilters = { ...defaultCatalogFilters };
+    appliedCatalogFilters = { ...catalogFilters };
+
+    document.querySelectorAll('.category-list a[data-cat]').forEach(link => {
+      link.classList.toggle('active', link.dataset.cat === detectedCategory);
+    });
+    void window.renderCategoryFilters(detectedCategory);
+    return true;
+  };
+
+  const visualCategoryLabel = (meta = {}) => {
+    const labels = {
+      'giay-phu-kien': 'Giày',
+      'vest-blazer': 'Áo vest & blazer',
+      'vay-dam': 'Váy đầm',
+      'tui-xach': 'Túi xách'
+    };
+    const slug = String(meta.detectedCategory || '').trim().toLowerCase();
+    return labels[slug] || String(meta.detectedCategoryName || '').trim() || 'Thời trang';
+  };
+
+  const renderVisualSearchContext = meta => {
+    const titleWrapper = document.querySelector('.content-title-wrapper');
+    const state = window.__auralieVisualSearch;
+    if (!titleWrapper || !state?.imageData) return;
+    titleWrapper.querySelector('.visual-search-context')?.remove();
+    const escape = value => window.Commerce?.escape ? window.Commerce.escape(value) : String(value ?? '');
+    const categoryLabel = visualCategoryLabel(meta);
+    const categoryKnown = Boolean(meta?.detectedCategory || meta?.detectedCategoryName);
+    const context = document.createElement('div');
+    context.className = 'visual-search-context';
+    context.innerHTML = `
+      <img class="visual-search-preview" src="${escape(state.imageData)}" alt="Ảnh đang tìm kiếm">
+      <div class="visual-search-context-info">
+        <div class="visual-search-context-file">Ảnh tìm kiếm của bạn</div>
+        <span class="visual-search-category-chip ${categoryKnown ? '' : 'is-pending'}">
+          <i class="fa-solid ${categoryKnown ? 'fa-circle-check' : 'fa-spinner fa-spin'}"></i>
+          ${categoryKnown ? `Đã nhận diện: ${escape(categoryLabel)}` : 'Đang nhận diện ảnh'}
+        </span>
+      </div>
+      <button type="button" class="visual-search-change-btn" id="visual-search-change-btn">
+        <i class="fa-solid fa-camera-rotate"></i> Đổi ảnh
+      </button>
+    `;
+    titleWrapper.appendChild(context);
+    context.querySelector('#visual-search-change-btn')?.addEventListener('click', () => {
+      window.openAIImageSearchModal?.();
+    });
+  };
+
   window.renderVisualSearchResults = function(products = [], meta = {}) {
+    const hadPreviousSearchContext = catalogCategory !== 'all'
+      || Boolean(catalogSearch)
+      || Object.values(catalogFilters).some(Boolean);
+    const categoryChanged = applyVisualSearchCategory(meta);
+    if (categoryChanged && hadPreviousSearchContext && window.__auralieVisualSearch?.imageData) {
+      // Kết quả vừa nhận có thể đã bị lọc bởi danh mục/bộ lọc cũ. Gọi lại một
+      // lần với danh mục ảnh mới để không hiển thị danh sách rỗng do filter cũ.
+      void window.runVisualSearch();
+      return;
+    }
     const grid = document.getElementById('product-grid-container');
     const paginationEl = document.getElementById('catalog-pagination');
     if (!grid) return;
@@ -1370,6 +1468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtitle = document.getElementById('catalog-subtitle');
     const titleWrapper = document.querySelector('.content-title-wrapper');
     titleWrapper?.classList.add('visual-search-header');
+    renderVisualSearchContext(meta);
     if (title) title.textContent = 'Kết quả tìm bằng hình ảnh';
     if (subtitle) subtitle.innerHTML = list.length
       ? `Tìm thấy <strong>${list.length}</strong> sản phẩm tương tự · Đã kết hợp bộ lọc hiện tại <button type="button" class="visual-search-clear-btn" id="visual-search-clear-btn"><i class="fa-solid fa-xmark"></i> Xóa tìm ảnh</button>`
@@ -1386,6 +1485,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('visual-search-clear-btn')?.addEventListener('click', () => {
       window.clearVisualSearch();
+      catalogCategory = 'all';
+      catalogSearch = '';
+      catalogFilters = { ...defaultCatalogFilters };
+      appliedCatalogFilters = { ...catalogFilters };
+      document.querySelectorAll('.category-list a[data-cat]').forEach(link => {
+        link.classList.toggle('active', link.dataset.cat === 'all');
+      });
+      void window.renderCategoryFilters('all');
       window.loadCatalogProducts('all', '');
     });
   };
@@ -1393,6 +1500,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.clearVisualSearch = function() {
     window.__auralieVisualSearch = null;
     document.querySelector('.content-title-wrapper')?.classList.remove('visual-search-header');
+    document.querySelector('.visual-search-context')?.remove();
     const title = document.getElementById('catalog-title');
     if (title) title.textContent = 'Bộ Sưu Tập Nổi Bật';
     const subtitle = document.getElementById('catalog-subtitle');
@@ -1400,7 +1508,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.activateVisualSearch = function(imageData, envelope = {}) {
-    window.__auralieVisualSearch = { imageData };
+    window.__auralieVisualSearch = { imageData, meta: envelope.meta || {} };
     window.renderVisualSearchResults(envelope.data || [], envelope.meta || {});
   };
 
@@ -1420,12 +1528,14 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const envelope = await response.json();
       if (!response.ok || envelope.status !== 'success') throw new Error(envelope.message || 'Không thể tìm kiếm bằng hình ảnh.');
+      state.meta = envelope.meta || {};
       window.renderVisualSearchResults(envelope.data || [], envelope.meta || {});
     } catch (error) {
       grid.innerHTML = `<div class="visual-search-empty"><i class="fa-solid fa-triangle-exclamation"></i><h3>Không thể tìm kiếm bằng hình ảnh</h3><p>${window.Commerce?.escape(error.message || 'Vui lòng thử lại.')}</p></div>`;
     }
   };
 
+  const PRODUCT_VISIBILITY_POLL_MS = 60_000;
   let customerVisibilitySyncBusy = false;
   const syncCustomerProductVisibility = async () => {
     if (customerVisibilitySyncBusy) return;
@@ -1455,7 +1565,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   if (document.getElementById('product-grid-container')) {
-    window.setInterval(() => { void syncCustomerProductVisibility(); }, 5000);
+    window.setInterval(() => { void syncCustomerProductVisibility(); }, PRODUCT_VISIBILITY_POLL_MS);
   }
 
   const categoryLists = [...document.querySelectorAll('.category-list')].filter(list => list.querySelector('a[data-cat="all"]'));
@@ -1865,7 +1975,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (_) {
         // Không tự đóng modal chỉ vì một lần kiểm tra mạng thất bại.
       }
-    }, 5000);
+    }, PRODUCT_VISIBILITY_POLL_MS);
   };
 
   function renderProductSelection(product) {

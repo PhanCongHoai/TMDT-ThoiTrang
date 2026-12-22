@@ -107,8 +107,34 @@
   };
   document.addEventListener('submit', event => normalizeFormattedNumberInputs(event.target), true);
   const token = () => sessionStorage.getItem('auralie_token');
-  async function request(url, { responseEnvelope = false, _retried = false, ...options } = {}) {
-    const response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...(token() ? { Authorization: `Bearer ${token()}` } : {}), ...options.headers } });
+  async function request(url, { responseEnvelope = false, _retried = false, timeoutMs = 0, signal, ...options } = {}) {
+    const timeout = Number(timeoutMs);
+    const controller = !signal && Number.isFinite(timeout) && timeout > 0 && typeof AbortController !== 'undefined'
+      ? new AbortController()
+      : null;
+    let timedOut = false;
+    const timeoutId = controller ? setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeout) : null;
+    let response;
+    try {
+      response = await fetch(url, {
+        ...options,
+        ...(signal || controller ? { signal: signal || controller.signal } : {}),
+        headers: { 'Content-Type': 'application/json', ...(token() ? { Authorization: `Bearer ${token()}` } : {}), ...options.headers }
+      });
+    } catch (error) {
+      if (timedOut) {
+        const timeoutError = new Error('Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại sau ít giây.');
+        timeoutError.code = 'REQUEST_TIMEOUT';
+        timeoutError.status = 408;
+        throw timeoutError;
+      }
+      throw error;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     const rawText = await response.text();
     let result = null;
     if (rawText) {
@@ -120,7 +146,7 @@
     }
     if (!result && !_retried && [502, 503, 504].includes(response.status)) {
       await new Promise(resolve => setTimeout(resolve, 700));
-      return request(url, { responseEnvelope, _retried: true, ...options });
+      return request(url, { responseEnvelope, _retried: true, timeoutMs, ...options });
     }
     if (!response.ok || !result || result.status !== 'success') {
       const error = new Error(result?.message || (response.status >= 500 ? 'Máy chủ đang khởi động lại, vui lòng thử lại sau giây lát.' : 'Không thể thực hiện yêu cầu.'));
@@ -943,7 +969,7 @@
       form.querySelector('button[type="submit"]').disabled = false;
     } catch (error) { await notify(error.message); }
   }
-  function renderPagination(target, pagination, onPageChange, unitLabel = 'mục') {
+  function renderLegacyPagination(target, pagination, onPageChange, unitLabel = 'mục') {
     const el = typeof target === 'string' ? document.querySelector(target) : target;
     if (!el) return;
     if (!pagination || Number(pagination.total || 0) <= 0) {
@@ -972,6 +998,51 @@
         if (nextPage >= 1 && nextPage <= totalPages && nextPage !== page) {
           onPageChange(nextPage);
         }
+      });
+    });
+  }
+
+  function renderPagination(target, pagination, onPageChange, unitLabel = 'mục') {
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el) return;
+    if (!pagination || Number(pagination.total || 0) <= 0) {
+      el.innerHTML = '';
+      el.hidden = true;
+      return;
+    }
+
+    const page = Math.max(1, Number(pagination.page) || 1);
+    const limit = Math.max(1, Number(pagination.limit) || 10);
+    const total = Math.max(0, Number(pagination.total) || 0);
+    const totalPages = Math.max(1, Number(pagination.totalPages) || Math.ceil(total / limit));
+    const itemLabel = escape(unitLabel || 'mục');
+    const pageItems = totalPages <= 7
+      ? Array.from({ length: totalPages }, (_, index) => index + 1)
+      : page <= 2
+        ? [1, 2, 3, 'ellipsis', totalPages]
+        : page === 3
+          ? [1, 2, 3, 4, 'ellipsis', totalPages]
+          : page >= totalPages - 1
+            ? [1, 'ellipsis', totalPages - 2, totalPages - 1, totalPages]
+            : [1, 'ellipsis', page - 1, page, page + 1, 'ellipsis', totalPages];
+
+    el.hidden = false;
+    el.setAttribute('aria-label', `Phân trang ${itemLabel}`);
+    el.innerHTML = `
+      <div class="store-pagination-controls" role="navigation" aria-label="Điều hướng trang">
+        <button type="button" class="store-pagination-btn store-pagination-arrow" data-page="${page - 1}" aria-label="Trang trước" ${page <= 1 ? 'disabled' : ''}>&larr;</button>
+        <div class="store-pagination-pages">
+          ${pageItems.map(item => item === 'ellipsis'
+            ? '<span class="store-pagination-ellipsis" aria-hidden="true">&hellip;</span>'
+            : `<button type="button" class="store-pagination-btn store-pagination-page${item === page ? ' active' : ''}" data-page="${item}" aria-label="Trang ${item}"${item === page ? ' aria-current="page"' : ''}>${item}</button>`).join('')}
+        </div>
+        <button type="button" class="store-pagination-btn store-pagination-arrow" data-page="${page + 1}" aria-label="Trang sau" ${page >= totalPages ? 'disabled' : ''}>&rarr;</button>
+      </div>
+    `;
+    el.querySelectorAll('button[data-page]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.page);
+        if (nextPage >= 1 && nextPage <= totalPages && nextPage !== page) onPageChange(nextPage);
       });
     });
   }

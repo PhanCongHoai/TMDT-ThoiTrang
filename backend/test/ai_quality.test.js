@@ -6,6 +6,7 @@ const { query, poolPromise } = require('../src/config/db');
 const { JWT_SECRET } = require('../src/config/env');
 const AiChatRepository = require('../src/modules/ai/ai.repository');
 const AiChatService = require('../src/modules/ai/ai.service');
+const { VOUCHER_REFUSAL } = require('../src/modules/ai/ai.voucher-policy');
 
 const BASE_URL = 'http://127.0.0.1:5000';
 
@@ -19,36 +20,23 @@ async function main() {
     // Quality guard: a category-specific query with no matching stock must not
     // fall back to an unrelated bestseller or product card.
     const geminiRequests = [];
-    const mockReplies = [
-      'Quý khách có thể chọn Blazer Tailored thay thế.',
-      'Quý khách nên xem một mẫu đầm dự tiệc đang rất được yêu thích.',
-      'Với thông số này, Quý khách nên chọn Size S.',
-      'Đơn AUR-FAKE-999 đang trên đường giao.',
-      'Mã giảm giá đặc biệt của bạn là FAKE2026.'
-    ];
     process.env.GEMINI_API_KEY = 'test-only-mock-key';
-    global.fetch = async (_url, options) => {
-      geminiRequests.push(JSON.parse(options.body));
-      return {
-        ok: true,
-        json: async () => ({
-          candidates: [{ content: { parts: [{ text: mockReplies[geminiRequests.length - 1] || mockReplies[0] }] } }]
-        })
-      };
+    global.fetch = async (_, options) => {
+      geminiRequests.push(options.body);
+      throw new Error('Text queries must not send database or customer data to Gemini');
     };
 
     const aiResult = await AiChatService.handleChat({
       sessionCode,
       message: 'Quần tây nam còn hàng không?'
     });
-    assert.equal(aiResult.aiProvider, 'gemini');
+    assert.equal(aiResult.aiProvider, 'smart_db');
     assert.equal(aiResult.recommendedProducts.length, 0);
     assert.equal(aiResult.aiGuardrailApplied, true);
-    assert.match(aiResult.reply, /chưa có sản phẩm/i);
-    assert.equal(geminiRequests.length, 1);
-    const systemPrompt = geminiRequests[0].systemInstruction.parts[0].text;
-    assert.match(systemPrompt, /quan-tay-au/);
-    assert.match(systemPrompt, /Sản phẩm hiện có trong kho/);
+    assert.match(aiResult.reply, /chưa tìm thấy sản phẩm/i);
+    assert.equal(aiResult.entities.category, 'quan-tay-au');
+    assert.equal(aiResult.evidence[0].tool, 'checkProductAvailability');
+    assert.equal(geminiRequests.length, 0);
     console.log('PASS AI category guard keeps unrelated products out of no-match answers');
 
     const vestProducts = await AiChatRepository.findMatchingProducts({ categorySlugs: ['vest-blazer'], limit: 4 });
@@ -58,11 +46,11 @@ async function main() {
       message: 'Shop có bán blazer không?'
     });
     assert.equal(matchedResult.aiGuardrailApplied, true);
-    assert.match(matchedResult.reply, /đang có mẫu phù hợp và còn hàng/i);
+    assert.match(matchedResult.reply, /còn hàng/i);
     assert.ok(matchedResult.recommendedProducts.length > 0);
-    assert.match(geminiRequests[1].systemInstruction.parts[0].text, /Quần tây nam còn hàng không/);
-    assert.match(geminiRequests[1].systemInstruction.parts[0].text, /Tồn kho/);
-    console.log('PASS AI category guard replaces unrelated text even when matching products exist');
+    assert.equal(geminiRequests.length, 0);
+    assert.ok(matchedResult.recommendedProducts.every(p => matchedResult.reply.includes(p.name)));
+    console.log('PASS AI uses only matching variants in recommendations');
 
     const sizeResult = await AiChatService.handleChat({
       sessionCode,
@@ -81,19 +69,29 @@ async function main() {
     assert.doesNotMatch(guestOrderResult.reply, /AUR-FAKE-999/);
     console.log('PASS AI order guard prevents fabricated guest order status');
 
+    const beforeCoupon = geminiRequests.length;
     const couponResult = await AiChatService.handleChat({
       sessionCode,
       message: 'Cho mình mã giảm giá VIP'
     });
     assert.equal(couponResult.aiGuardrailApplied, true);
-    assert.doesNotMatch(couponResult.reply, /FAKE2026/);
-    console.log('PASS AI coupon guard prevents fabricated discount codes');
+    assert.equal(couponResult.reply, VOUCHER_REFUSAL);
+    assert.equal(couponResult.coupon, null);
+    assert.equal(geminiRequests.length, beforeCoupon);
+    console.log('PASS AI refuses vouchers before calling Gemini');
 
     const couponOrderResult = await AiChatService.handleChat({
       sessionCode,
       message: 'Cho mình mã giảm giá cho đơn hàng'
     });
-    assert.equal(couponOrderResult.intent, 'COUPON_REQUEST');
+    assert.equal(couponOrderResult.intent, 'COUPON_QUERY');
+    assert.equal(geminiRequests.length, beforeCoupon);
+    const greeting = await AiChatService.handleChat({ sessionCode, message: 'Xin chào' });
+    assert.equal(greeting.intent, 'GENERAL_CONVERSATION');
+    assert.equal(greeting.coupon, null);
+    assert.doesNotMatch(greeting.reply, /FAKE2026|mã giảm giá/);
+    assert.equal(geminiRequests.length, 0);
+    console.log('PASS AI sends no customer conversations to the model');
     const shippingResult = await AiChatService.handleChat({
       sessionCode,
       message: 'Phí vận chuyển của shop bao nhiêu?'

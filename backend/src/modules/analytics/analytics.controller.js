@@ -10,7 +10,9 @@ function rangeParams(query) {
     range: query.range,
     days: query.days,
     from: query.from,
-    to: query.to
+    to: query.to,
+    // Manual refreshes use a unique token so they bypass the short-lived analytics cache.
+    refreshToken: query._refresh || undefined
   };
 }
 
@@ -62,11 +64,16 @@ class AnalyticsController {
 
   static async getAudience(req, res, next) {
     try {
-      const data = await AnalyticsService.getAudienceBreakdown({
+      const q = {
         ...rangeParams(req.query),
         page: req.query.page,
         limit: req.query.limit
-      });
+      };
+      const data = await cache.getOrSet(
+        `analytics:audience:${JSON.stringify(q)}`,
+        cacheTtl.analytics,
+        () => AnalyticsService.getAudienceBreakdown(q)
+      );
       return ApiResponse.success(res, data, 'Lấy phân tích thiết bị, nguồn truy cập và trang thành công');
     } catch (err) {
       next(err);
@@ -75,12 +82,17 @@ class AnalyticsController {
 
   static async getSearch(req, res, next) {
     try {
-      const data = await AnalyticsService.getSearchAnalytics({
+      const q = {
         ...rangeParams(req.query),
         page: req.query.page,
         zeroPage: req.query.zeroPage,
         limit: req.query.limit
-      });
+      };
+      const data = await cache.getOrSet(
+        `analytics:search:${JSON.stringify(q)}`,
+        cacheTtl.analytics,
+        () => AnalyticsService.getSearchAnalytics(q)
+      );
       return ApiResponse.success(res, data, 'Lấy thống kê tìm kiếm thành công');
     } catch (err) {
       next(err);
@@ -218,7 +230,11 @@ class AnalyticsController {
       const days = Number(req.query.days) || 7;
       const data = await AnalyticsService.getCachedForecasts(days, {
         page: req.query.page,
-        limit: req.query.limit
+        limit: req.query.limit,
+        search: req.query.search,
+        trend: req.query.trend,
+        lowStockOnly: req.query.lowStockOnly === '1',
+        highDemandOnly: req.query.highDemandOnly === '1'
       });
       return ApiResponse.success(res, data, 'Lấy dữ liệu dự báo nhu cầu thành công');
     } catch (err) {

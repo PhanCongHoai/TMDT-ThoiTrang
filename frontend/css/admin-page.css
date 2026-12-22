@@ -346,6 +346,27 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
 }
 .stock-report-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; }
 .stock-report-filters button { height: 2.3rem; padding: 0 .9rem; }
+#tab-sec-refunds .refund-report-filters { display: contents; }
+#tab-sec-refunds .admin-page-report {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(155px, 1fr)) auto;
+  gap: .75rem;
+  align-items: end;
+}
+#tab-sec-refunds .admin-page-report > [data-report-filter] {
+  height: 2.3rem;
+  padding: 0 .9rem;
+  white-space: nowrap;
+}
+#tab-sec-refunds .admin-page-report > [data-report-output] { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  #tab-sec-refunds .admin-page-report { grid-template-columns: repeat(2, minmax(155px, 1fr)); }
+  #tab-sec-refunds .admin-page-report > [data-report-filter] { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 560px) {
+  #tab-sec-refunds .admin-page-report { grid-template-columns: 1fr; }
+  #tab-sec-refunds .admin-page-report > [data-report-filter] { width: 100%; }
+}
 .stock-report-summary { margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; }
 .commerce-dialog .refund-confirm-check { display: flex; align-items: center; gap: .6rem; }
 .commerce-dialog .refund-confirm-check input { width: auto; margin: 0; padding: 0; }
@@ -670,6 +691,15 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
   cursor: pointer;
 }
 
+.pagination-shell {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.pagination-shell > :not(.store-pagination-bar) { display: none; }
+.pagination-shell > .store-pagination-bar { width: min(100%, 460px); margin-top: 0; }
+
 .table-actions-cell {
   display: inline-flex;
   gap: 0.5rem;
@@ -830,6 +860,133 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
 
   .kpi-value {
     font-size: 1.4rem;
+  }
+}
+
+/* AI demand forecast readability */
+.ai-forecast-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 1.25rem;
+  padding: 12px 14px;
+  border: 1px solid #e5dfd5;
+  border-radius: 10px;
+  background: #faf8f5;
+}
+
+.ai-forecast-status.is-ready {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.ai-forecast-status.is-warning {
+  border-color: #f6e0a8;
+  background: #fffaf0;
+  color: #92400e;
+}
+
+.ai-forecast-status-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .7);
+}
+
+.ai-forecast-status-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-forecast-status-copy strong {
+  font-size: .86rem;
+}
+
+.ai-forecast-status-copy span {
+  color: #6b7280;
+  font-size: .76rem;
+}
+
+.ai-forecast-status-meta {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ai-forecast-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ai-forecast-filter-bar select,
+.ai-forecast-search {
+  min-height: 34px;
+  border: 1px solid #d4cbb8;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: .78rem;
+}
+
+.ai-forecast-filter-bar select {
+  padding: 6px 9px;
+}
+
+.ai-forecast-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+}
+
+.ai-forecast-search input {
+  width: 190px;
+  border: 0;
+  outline: 0;
+  font-size: .78rem;
+}
+
+.ai-forecast-filter-count {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .ai-forecast-status {
+    align-items: flex-start;
+  }
+
+  .ai-forecast-status-meta {
+    display: none;
+  }
+
+  .ai-forecast-filter-bar > * {
+    width: 100%;
+  }
+
+  .ai-forecast-search input {
+    width: 100%;
+  }
+
+  .ai-forecast-filter-count {
+    margin-left: 0;
   }
 }
 
@@ -1116,6 +1273,76 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
 .batch-import-dialog .batch-import-fields textarea,
 .batch-import-dialog .batch-import-row input,
 .batch-import-dialog .batch-import-row select { padding: 9px 10px; margin-top: 5px; }
+.admin-search-combobox {
+  position: relative;
+  min-width: 0;
+  margin-top: 5px;
+}
+.admin-search-combobox-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 30px 9px 10px;
+  border: 1px solid #b9b1a4;
+  border-radius: 6px;
+  background: #fff;
+  color: #29251f;
+  font: inherit;
+}
+.admin-search-combobox-input:focus {
+  border-color: #111;
+  outline: 0;
+  box-shadow: 0 0 0 2px rgba(17, 17, 17, .1);
+}
+.admin-search-combobox::after {
+  content: '⌄';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: #555;
+  font-size: .85rem;
+  pointer-events: none;
+  transform: translateY(-55%);
+}
+.admin-search-combobox.is-disabled { opacity: .62; }
+.admin-search-combobox-menu {
+  position: fixed;
+  z-index: 10050;
+  display: none;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid #8d8d8d;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+}
+.admin-search-combobox.is-open .admin-search-combobox-menu { display: block; }
+.admin-search-combobox-option {
+  display: block;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #171717;
+  font: inherit;
+  font-size: .78rem;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-search-combobox-option:hover,
+.admin-search-combobox-option:focus-visible {
+  background: #111;
+  color: #fff;
+  outline: 0;
+}
+.admin-search-combobox-empty { padding: 9px; color: #6b6b6b; font-size: .75rem; }
+.batch-import-row .admin-search-combobox + .batch-field-error { display: block; }
+.batch-import-row .admin-search-combobox:has([data-search-value].batch-field-invalid) .admin-search-combobox-input {
+  border-color: #b32727;
+  background: #fff6f6;
+}
 .batch-import-dialog .batch-import-fields textarea {
   display: block;
   width: 100%;
@@ -1713,6 +1940,24 @@ a.admin-action-link { text-decoration: none; display: inline-block; }
   border-color: #c62828 !important;
   background: #fff8f8;
   box-shadow: 0 0 0 3px rgba(198, 40, 40, .12);
+}
+
+.commerce-dialog .voucher-date-help {
+  margin: -.35rem 0 0;
+  padding: .6rem .75rem;
+  border: 1px solid #f1b8b8;
+  border-radius: 8px;
+  background: #fff7f7;
+  color: #b42318;
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.commerce-dialog .voucher-campaign-form input:disabled {
+  cursor: not-allowed;
+  opacity: .72;
+  background: #f2f0ec;
 }
 
 .commerce-dialog .commerce-actions button[type="submit"]:disabled {

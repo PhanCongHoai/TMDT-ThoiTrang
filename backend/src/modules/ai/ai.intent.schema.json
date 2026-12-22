@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent","confidence","entities","missingSlots","stateAction","responseMode"],
+  "properties": {
+    "intent": {"enum":["SEARCH_PRODUCT","GET_PRODUCT_DETAILS","CHECK_AVAILABILITY","SIZE_CONSULTATION","COUPON_QUERY","POLICY_QUERY","ORDER_TRACKING","PRODUCT_COMPARISON","PERSONALIZED_RECOMMENDATION","PHOTO_STYLING","OUT_OF_DOMAIN","GENERAL_CONVERSATION","CLARIFICATION_NEEDED"]},
+    "confidence": {"type":"number","minimum":0,"maximum":1},
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId","productName","compareProductId","compareProductName","position","comparePosition","category","audience","size","color","material","minPrice","maxPrice","heightCm","weightKg","orderCode","policyTopic","attribute"],
+      "properties": {
+        "productId": {"type":["integer","null"],"minimum":1,"maximum":2147483647},
+        "productName": {"type":["string","null"],"minLength":1,"maxLength":120},
+        "compareProductId": {"type":["integer","null"],"minimum":1,"maximum":2147483647},
+        "compareProductName": {"type":["string","null"],"minLength":1,"maxLength":120},
+        "position": {"type":["integer","null"],"minimum":1,"maximum":20},
+        "comparePosition": {"type":["integer","null"],"minimum":1,"maximum":20},
+        "category": {"enum":["vest-blazer","vay-dam","ao-khoac","quan-tay-au","tui-xach","giay-phu-kien",null]},
+        "audience": {"enum":["MEN","WOMEN",null]},
+        "size": {"enum":["XS","S","M","L","XL","XXL","XXXL","FREESIZE",null]},
+        "color": {"enum":["đen","trắng","đỏ","xanh","navy","nâu","kem","hồng","bạc","vàng","tím","xám","be",null]},
+        "material": {"enum":["lụa","nhung","cashmere","da","len","cotton","satin",null]},
+        "minPrice": {"type":["integer","null"],"minimum":1,"maximum":9007199254740991},
+        "maxPrice": {"type":["integer","null"],"minimum":1,"maximum":9007199254740991},
+        "heightCm": {"type":["integer","null"],"minimum":80,"maximum":250},
+        "weightKg": {"type":["integer","null"],"minimum":20,"maximum":300},
+        "orderCode": {
+          "type": ["string","null"],
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^(?:AUR-[A-Z0-9-]+|DH[A-Z0-9-]{4,})$"
+        },
+        "policyTopic": {"enum":["shipping","shipping_international","coupon_stacking","return","warranty","refund","payment","privacy","unboxing","unavailable",null]},
+        "attribute": {"enum":["PRICE","COLORS","SIZES","MATERIAL","FIT","SKU","BESTSELLER","PHOTO_EXACT","PHOTO_COLOR",null]}
+      }
+    },
+    "missingSlots": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 3,
+      "items": {"enum":["intent","product","compareProduct","heightCm","weightKg","size","price","category","policyTopic","image"]}
+    },
+    "stateAction": {"enum":["KEEP","RESET","MERGE","REPLACE","SELECT"]},
+    "responseMode": {"enum":["GROUNDED","DIRECT","CLARIFY","REFUSE"]}
+  }
+}

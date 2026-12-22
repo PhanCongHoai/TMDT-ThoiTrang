@@ -1,0 +1,75 @@
+<div id="xac-thuc-ro-net" lang="vi">
+  <style>
+    #xac-thuc-ro-net { background: #fff; color: #000; color-scheme: light; font-family: system-ui, Arial, sans-serif; container-type: inline-size; }
+    #xac-thuc-ro-net section { padding: 8px 4px; }
+    #xac-thuc-ro-net h2 { margin: 0 0 12px; font-size: 1.3rem; font-weight: 800; color: #000; }
+    #xac-thuc-ro-net .actors { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+    #xac-thuc-ro-net .actors strong { border: 1.5px solid; display: grid; align-content: center; justify-items: center; padding: 6px 2px; text-align: center; font-weight: 800; }
+    #xac-thuc-ro-net small { font-size: 0.95rem; font-weight: 700; }
+    #xac-thuc-ro-net .tracks { position: relative; padding-block: 4px; }
+    #xac-thuc-ro-net .lifelines { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4,1fr); pointer-events: none; }
+    #xac-thuc-ro-net .lifelines i { justify-self: center; border-left: 1px dashed #555; }
+    #xac-thuc-ro-net .step { position: relative; display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); padding: 3px 0; }
+    #xac-thuc-ro-net .event { display: grid; justify-items: center; align-items: end; text-align: center; }
+    #xac-thuc-ro-net .event strong { background: white; color: black; font-size: 1.07rem; font-weight: 750; line-height: 1.23; padding: 1px 5px; overflow-wrap: anywhere; }
+    #xac-thuc-ro-net .edge { position: relative; display: block; width: 100%; margin: 3px 0 2px; border-top: 2px solid; }
+    #xac-thuc-ro-net .edge::after { content: ""; position: absolute; top: -5px; right: 0; border-block: 4px solid transparent; border-left: 8px solid black; }
+    #xac-thuc-ro-net .reply .edge { border-top-style: dashed; }
+    #xac-thuc-ro-net .reply .edge::after { left: 0; right: auto; border-left: none; border-right: 8px solid black; }
+    #xac-thuc-ro-net .self strong { border: 1px solid black; padding: 3px 7px; }
+    #xac-thuc-ro-net .mobile-pair { display: none; }
+    #xac-thuc-ro-net aside { border-top: 1px solid; margin-top: 7px; padding-top: 6px; }
+    #xac-thuc-ro-net aside p { margin: 3px 0; font-weight: 700; }
+    @container (max-width: 510px) {
+      #xac-thuc-ro-net .actors, #xac-thuc-ro-net .lifelines, #xac-thuc-ro-net .edge { display: none; }
+      #xac-thuc-ro-net .step { display: block; border-bottom: 1px solid #ccc; padding: 6px 0; }
+      #xac-thuc-ro-net .event { display: block; text-align: left; }
+      #xac-thuc-ro-net .mobile-pair { display: block; font-weight: 700; }
+      #xac-thuc-ro-net .event strong { padding: 0; border: none; }
+    }
+  </style>
+  <div class="nav nav-pills" role="tablist" aria-label="Chọn sơ đồ">
+    <button type="button" id="t-signup" class="nav-link active" role="tab" aria-controls="p-signup" aria-selected="true">Đăng ký</button>
+    <button type="button" id="t-login" class="nav-link" role="tab" aria-controls="p-login" aria-selected="false">Đăng nhập</button>
+  </div>
+  <section id="p-signup" role="tabpanel" aria-labelledby="t-signup">
+    <h2>Sơ đồ tuần tự đăng ký</h2>
+    <div class="actors"><strong>Người dùng</strong><strong>Giao diện web<small>Vite</small></strong><strong>Backend API<small>Express</small></strong><strong>SQL Server</strong></div>
+    <div class="tracks">
+      <div class="lifelines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="step"><div class="event call" style="grid-column:2 / span 2"><span class="mobile-pair">Người dùng → Giao diện web</span><strong>Nhập họ tên, email, SĐT và mật khẩu</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:3 / span 2"><span class="mobile-pair">Giao diện web</span><strong>Kiểm tra biểu mẫu</strong></div></div>
+      <div class="step"><div class="event call" style="grid-column:4 / span 2"><span class="mobile-pair">Giao diện web → Backend API</span><strong>POST /api/v1/auth/register</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:5 / span 2"><span class="mobile-pair">Backend API</span><strong>Kiểm tra dữ liệu</strong></div></div>
+      <div class="step"><div class="event call" style="grid-column:6 / span 2"><span class="mobile-pair">Backend API → SQL Server</span><strong>Tra cứu email đã chuẩn hóa</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event reply" style="grid-column:6 / span 2"><span class="mobile-pair">SQL Server → Backend API</span><strong>Email chưa đăng ký</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event call" style="grid-column:6 / span 2"><span class="mobile-pair">Backend API → SQL Server</span><strong>Tra mã vai trò CUSTOMER</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event reply" style="grid-column:6 / span 2"><span class="mobile-pair">SQL Server → Backend API</span><strong>Trả mã vai trò</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:5 / span 2"><span class="mobile-pair">Backend API</span><strong>Băm mật khẩu bằng bcrypt</strong></div></div>
+      <div class="step"><div class="event call" style="grid-column:6 / span 2"><span class="mobile-pair">Backend API → SQL Server</span><strong>Tạo tài khoản hạng STANDARD</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event reply" style="grid-column:6 / span 2"><span class="mobile-pair">SQL Server → Backend API</span><strong>Trả tài khoản mới</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event reply" style="grid-column:4 / span 2"><span class="mobile-pair">Backend API → Giao diện web</span><strong>201 · Tài khoản và JWT</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:3 / span 2"><span class="mobile-pair">Giao diện web</span><strong>Lưu phiên vào sessionStorage</strong></div></div>
+      <div class="step"><div class="event reply" style="grid-column:2 / span 2"><span class="mobile-pair">Giao diện web → Người dùng</span><strong>Chào mừng và chuyển trang</strong><span class="edge" aria-hidden="true"></span></div></div>
+    </div>
+    <aside><strong>Trường hợp lỗi</strong><p>Biểu mẫu thiếu dữ liệu hoặc mật khẩu dưới 6 ký tự → Giao diện yêu cầu sửa ngay.</p><p>API trả 400 nếu dữ liệu sai hoặc 409 nếu trùng email → Giao diện hiển thị lỗi.</p></aside>
+  </section>
+  <section id="p-login" role="tabpanel" aria-labelledby="t-login" hidden>
+    <h2>Sơ đồ tuần tự đăng nhập</h2>
+    <div class="actors"><strong>Người dùng</strong><strong>Giao diện web<small>Vite</small></strong><strong>Backend API<small>Express</small></strong><strong>SQL Server</strong></div>
+    <div class="tracks">
+      <div class="lifelines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="step"><div class="event call" style="grid-column:2 / span 2"><span class="mobile-pair">Người dùng → Giao diện web</span><strong>Nhập email và mật khẩu</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event call" style="grid-column:4 / span 2"><span class="mobile-pair">Giao diện web → Backend API</span><strong>POST /api/v1/auth/login</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:5 / span 2"><span class="mobile-pair">Backend API</span><strong>Kiểm tra dữ liệu</strong></div></div>
+      <div class="step"><div class="event call" style="grid-column:6 / span 2"><span class="mobile-pair">Backend API → SQL Server</span><strong>Tra cứu email đã chuẩn hóa</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event reply" style="grid-column:6 / span 2"><span class="mobile-pair">SQL Server → Backend API</span><strong>Trả thông tin tài khoản</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:5 / span 2"><span class="mobile-pair">Backend API</span><strong>Đối chiếu mật khẩu bằng bcrypt</strong></div></div>
+      <div class="step"><div class="event self" style="grid-column:5 / span 2"><span class="mobile-pair">Backend API</span><strong>Kiểm tra trạng thái tài khoản</strong></div></div>
+      <div class="step"><div class="event reply" style="grid-column:4 / span 2"><span class="mobile-pair">Backend API → Giao diện web</span><strong>200 · Tài khoản và JWT</strong><span class="edge" aria-hidden="true"></span></div></div>
+      <div class="step"><div class="event self" style="grid-column:3 / span 2"><span class="mobile-pair">Giao diện web</span><strong>Lưu phiên vào sessionStorage</strong></div></div>
+      <div class="step"><div class="event reply" style="grid-column:2 / span 2"><span class="mobile-pair">Giao diện web → Người dùng</span><strong>Mở trang theo vai trò</strong><span class="edge" aria-hidden="true"></span></div></div>
+    </div>
+    <aside><strong>Trường hợp lỗi</strong><p>400 · Dữ liệu đầu vào không hợp lệ.</p><p>401 · Sai email hoặc mật khẩu. 403 · Tài khoản bị khóa.</p></aside>
+  </section>
+</div>

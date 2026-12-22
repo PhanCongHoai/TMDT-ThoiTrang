@@ -4,6 +4,7 @@ const {
   CONSENT_REQUIRED_EVENTS,
   MAX_BATCH_SIZE
 } = require('./tracking.constants');
+const { DEMO_TRACKING_ALWAYS_ON } = require('../../config/env');
 const TrackingRepository = require('./tracking.repository');
 const { emitBehaviorEvent, emitSessionUpdate } = require('../analytics/analytics.events');
 
@@ -173,8 +174,8 @@ class TrackingService {
     const authenticatedUserId = user ? user.id : null;
 
     // Kiểm tra consent ANALYTICS: nếu người dùng từ chối tracking, bỏ qua các sự kiện không thiết yếu
-    let analyticsAllowed = true;
-    if (firstAnon) {
+    let analyticsAllowed = DEMO_TRACKING_ALWAYS_ON;
+    if (!DEMO_TRACKING_ALWAYS_ON && firstAnon) {
       analyticsAllowed = await TrackingRepository.hasAnalyticsConsent(firstAnon, authenticatedUserId);
     }
 

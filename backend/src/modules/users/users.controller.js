@@ -90,7 +90,7 @@ class UserController {
         reason: req.body.reason,
         actor: req.user
       });
-      return ApiResponse.success(res, updatedUser, 'Đã cập nhật thông tin khách hàng thành công!');
+      return ApiResponse.success(res, updatedUser, 'Đã cập nhật hạng thành viên khách hàng thành công!');
     } catch (err) {
       next(err);
     }

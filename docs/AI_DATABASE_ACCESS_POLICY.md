@@ -4,26 +4,15 @@
 
 ## Nguyên tắc thực thi
 
-- Gemini không có tài khoản SQL Server, không nhận connection string và không được tạo SQL.
-- Mọi truy vấn AI đi qua `AiQueryService` và các repository method được allow-list.
+- Gemini không có tài khoản SQL Server và không nhận connection string. Gemini chỉ được sinh SQL SELECT trong schema rút gọn được cung cấp.
+- Mọi câu SQL đi qua `ai.text-to-sql.js` để kiểm tra bảng, câu lệnh, tham số, giới hạn kết quả và phạm vi tài khoản trước khi chạy.
 - Công cụ dữ liệu khách hàng bắt buộc lấy `userId` từ JWT Backend; không nhận `customer_id` từ nội dung chat.
-- Dữ liệu truy vấn chỉ dùng `SELECT`; INSERT/UPDATE/DELETE trong chat chỉ là lưu phiên/tin nhắn, không phải công cụ dữ liệu cho Gemini.
-- `SUCCESS_EMPTY` là kết quả hợp lệ không có dữ liệu; `QUERY_ERROR` không được biến thành câu trả lời đoán.
+- Luồng Text-to-SQL chỉ dùng `SELECT` để đọc dữ liệu tư vấn. Gemini không được sinh hoặc thực thi INSERT/UPDATE/DELETE/DDL/DCL/transaction/dynamic SQL.
+- Khi Gemini lỗi hoặc hết thời gian chờ, ChatBox không chuyển sang smart_db, tool-router, intent extractor hay bất kỳ kỹ thuật truy vấn thay thế nào.
+- Bảng được phép trong Text-to-SQL gồm `products`, `categories`, `product_variants`, `product_images`, `orders` và `order_items`.
+- Bảng `coupons`, `users`, `roles` và các bảng vận hành không được truy vấn từ ChatBox.
 
-## Công cụ được phép
-
-| Tool | Quyền | Mục đích |
-|---|---|---|
-| `searchProducts` | A | Tìm sản phẩm theo danh mục/từ khóa/khoảng giá, còn hoạt động và còn hàng |
-| `getProductDetails` | A | Chi tiết sản phẩm, biến thể, thuộc tính và trạng thái hiện tại |
-| `checkProductAvailability` | A | Kiểm tra biến thể, size, màu và tồn kho hiện tại |
-| `getActivePromotions` | A | Chỉ mã còn hiệu lực, còn lượt sử dụng |
-| `getStorePolicies` | A | Chính sách Backend được phê duyệt |
-| `getMyOrders` / `getMyOrderDetails` | B | Chỉ đơn thuộc `req.user.id` |
-| `getMyProfileSummary` | B | Chỉ hạng VIP/điểm cần thiết; không đưa tổng chi tiêu vào prompt |
-| `getMyWishlist` | B | Chỉ wishlist của tài khoản hiện tại |
-| `getMyCart` | B | Từ chối nếu không có nguồn giỏ hàng máy chủ chuẩn; không giả làm giỏ DB |
-| `getPersonalizedRecommendations` | B/D | Gọi Recommendation Service với `req.user.id`; không đọc bảng hành vi trực tiếp từ Gemini |
+- ChatBox không gọi tool nghiệp vụ để thay thế Text-to-SQL. Mọi dữ liệu tư vấn phải đi qua câu `SELECT` được validator chấp thuận.
 
 ## Phân loại schema và quyền từng cột
 
@@ -169,20 +158,20 @@
 ### dbo.coupons
 
 - Row count tại thời điểm khảo sát: **5**
-- Phân loại: **Nhóm A — chỉ khuyến mãi đang hoạt động; không lộ trường vận hành**
+- Phân loại: **Nhóm C — ChatBox không được truy vấn mã, kể cả khi người dùng đã đăng nhập**
 - Khóa: PRIMARY KEY id
 
 | Cột thực tế | Kiểu | Nullable | Default | Quyền AI |
 |---|---|---|---|---|
 | id | int | NO |  | C/DENY: trường vận hành khuyến mãi không công khai |
-| code | nvarchar(50) | NO |  | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
-| discount_type | nvarchar(20) | NO | (N'PERCENT') | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
-| discount_value | decimal | NO |  | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
-| min_order_amount | decimal | YES | ((0)) | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
-| max_discount_amount | decimal | YES |  | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
+| code | nvarchar(50) | NO |  | C/DENY — ChatBox không truy vấn voucher |
+| discount_type | nvarchar(20) | NO | (N'PERCENT') | C/DENY — ChatBox không truy vấn voucher |
+| discount_value | decimal | NO |  | C/DENY — ChatBox không truy vấn voucher |
+| min_order_amount | decimal | YES | ((0)) | C/DENY — ChatBox không truy vấn voucher |
+| max_discount_amount | decimal | YES |  | C/DENY — ChatBox không truy vấn voucher |
 | usage_limit | int | YES | ((100)) | C/DENY: trường vận hành khuyến mãi không công khai |
 | used_count | int | YES | ((0)) | C/DENY: trường vận hành khuyến mãi không công khai |
-| expiry_date | datetime2 | YES |  | A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng |
+| expiry_date | datetime2 | YES |  | C/DENY — ChatBox không truy vấn voucher |
 | is_active | bit | YES | ((1)) | C/DENY: trường vận hành khuyến mãi không công khai |
 
 ### dbo.inventory_imports

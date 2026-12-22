@@ -27,6 +27,114 @@
     if (!Array.isArray(result.data)) throw new Error('Dữ liệu danh sách từ API không đúng định dạng.');
     return result;
   }
+  function createSearchCombobox(host, { options = [], placeholder = 'Tìm hoặc chọn...', onSearch, onSelect, disabled = false } = {}) {
+    if (!host) return null;
+    const input = host.querySelector('[data-search-input]');
+    const valueInput = host.querySelector('[data-search-value]');
+    const menu = host.querySelector('[data-search-menu]');
+    let currentOptions = [];
+    let searchTimer = null;
+    let searchVersion = 0;
+    const normalize = value => String(value || '').normalize('NFC').toLowerCase().trim();
+    const normalizeOptions = values => (Array.isArray(values) ? values : []).map(option => ({
+      value: String(option?.value ?? ''),
+      label: String(option?.label ?? option?.value ?? ''),
+      search: normalize(option?.search || option?.label || option?.value)
+    }));
+    const positionMenu = () => {
+      if (!host.classList.contains('is-open') || !input || !menu) return;
+      const rect = input.getBoundingClientRect();
+      menu.style.left = `${rect.left}px`;
+      menu.style.top = `${rect.bottom + 4}px`;
+      menu.style.width = `${rect.width}px`;
+    };
+    const render = (values, emptyText = 'Không tìm thấy kết quả') => {
+      if (!menu) return;
+      const items = normalizeOptions(values).filter(option => option.value);
+      menu.innerHTML = items.length
+        ? items.map(option => `<button type="button" class="admin-search-combobox-option" role="option" data-search-option="${esc(option.value)}">${esc(option.label)}</button>`).join('')
+        : `<div class="admin-search-combobox-empty">${esc(emptyText)}</div>`;
+      menu.querySelectorAll('[data-search-option]').forEach(button => {
+        button.onclick = () => {
+          const option = items.find(item => item.value === button.dataset.searchOption);
+          if (!option) return;
+          valueInput.value = option.value;
+          input.value = option.label;
+          host.classList.remove('is-open');
+          valueInput.dispatchEvent(new Event('input', { bubbles: true }));
+          valueInput.dispatchEvent(new Event('change', { bubbles: true }));
+          onSelect?.(option);
+        };
+      });
+      positionMenu();
+    };
+    const filterLocal = query => {
+      const needle = normalize(query);
+      return needle ? currentOptions.filter(option => option.search.includes(needle)).slice(0, 60) : currentOptions.slice(0, 60);
+    };
+    const open = () => {
+      if (!input || input.disabled) return;
+      host.classList.add('is-open');
+      render(filterLocal(input.value), input.value ? 'Đang tìm...' : 'Gõ để tìm sản phẩm');
+      positionMenu();
+    };
+    const searchRemote = async query => {
+      if (typeof onSearch !== 'function' || normalize(query).length < 2) return;
+      const version = ++searchVersion;
+      if (menu) menu.innerHTML = '<div class="admin-search-combobox-empty">Đang tìm...</div>';
+      host.classList.add('is-open');
+      try {
+        const remoteOptions = normalizeOptions(await onSearch(query));
+        if (version !== searchVersion) return;
+        currentOptions = remoteOptions;
+        render(currentOptions, 'Không tìm thấy sản phẩm');
+      } catch (error) {
+        if (version !== searchVersion) return;
+        render([], error.message || 'Không tìm thấy kết quả');
+      }
+    };
+    const setOptions = values => {
+      currentOptions = normalizeOptions(values);
+      if (host.classList.contains('is-open')) render(filterLocal(input?.value || ''));
+    };
+    const clear = () => {
+      if (valueInput) valueInput.value = '';
+      if (input) input.value = '';
+      onSelect?.(null);
+    };
+    const setDisabled = nextDisabled => {
+      host.classList.toggle('is-disabled', Boolean(nextDisabled));
+      if (input) input.disabled = Boolean(nextDisabled);
+      if (valueInput) valueInput.disabled = Boolean(nextDisabled);
+      if (nextDisabled) host.classList.remove('is-open');
+    };
+    input.placeholder = placeholder;
+    input.onfocus = open;
+    input.onclick = open;
+    input.oninput = () => {
+      if (valueInput) valueInput.value = '';
+      open();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => void searchRemote(input.value), 220);
+    };
+    input.onkeydown = event => {
+      if (event.key === 'Escape') host.classList.remove('is-open');
+      if (event.key === 'ArrowDown') { event.preventDefault(); open(); menu?.querySelector('[data-search-option]')?.focus(); }
+    };
+    const closeOnOutsideClick = event => { if (!host.contains(event.target) && !menu?.contains(event.target)) host.classList.remove('is-open'); };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    window.addEventListener('scroll', positionMenu, true);
+    window.addEventListener('resize', positionMenu);
+    setOptions(options);
+    setDisabled(disabled);
+    const destroy = () => {
+      clearTimeout(searchTimer);
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      window.removeEventListener('scroll', positionMenu, true);
+      window.removeEventListener('resize', positionMenu);
+    };
+    return { setOptions, setDisabled, clear, input, valueInput, destroy };
+  }
   async function loadProductsData({ page = 1, limit = 10, search = '', category = '' } = {}) {
     const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)), limit: String(Math.max(1, Number(limit) || 10)) });
     if (search && String(search).trim()) params.set('search', String(search).trim());
@@ -85,9 +193,7 @@
       const result=await Commerce.dialog('Điều chỉnh tồn kho', `<div class="inventory-adjust-grid">
         <div class="inventory-full-row" style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
           <input type="search" id="stock-prod-search" placeholder="Tìm sản phẩm (tải 10 SP/lần)..." style="flex:1;min-width:180px;">
-          <button type="button" class="admin-action-btn" id="stock-prod-prev" disabled>← Trước</button>
-          <span id="stock-prod-page-info" style="font-size:0.78rem;color:var(--text-muted);">Trang 1</span>
-          <button type="button" class="admin-action-btn" id="stock-prod-next" ${(firstPage.pagination?.totalPages || 1) <= 1 ? 'disabled' : ''}>Sau →</button>
+          <div id="stock-prod-pagination" class="store-pagination-bar" hidden></div>
         </div>
         <label class="inventory-full-row">Sản phẩm<select name="productId" required><option value="">Chọn sản phẩm</option>${products.map(p=>`<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}</select></label>
         <label>Kích thước<input name="size" list="stock-size-options" required maxlength="20" placeholder="Chọn hoặc nhập kích thước" disabled><datalist id="stock-size-options"></datalist></label>
@@ -105,9 +211,7 @@
         let variants=[],loadedProductId=null,loading=false,busy=false,version=0,requestId=crypto.randomUUID();
         let prodListPage = 1, prodListTotalPages = firstPage.pagination?.totalPages || 1, prodSearchTimer = null;
         const prodSearchInput = form.querySelector('#stock-prod-search');
-        const prodPrevBtn = form.querySelector('#stock-prod-prev');
-        const prodNextBtn = form.querySelector('#stock-prod-next');
-        const prodPageInfo = form.querySelector('#stock-prod-page-info');
+        const prodPagination = form.querySelector('#stock-prod-pagination');
         const refreshProductOptions = async (nextPage = 1) => {
           prodListPage = Math.max(1, nextPage);
           const q = new URLSearchParams({ page: String(prodListPage), limit: '10' });
@@ -118,18 +222,14 @@
             const pg = res.pagination || { page: prodListPage, totalPages: 1 };
             prodListTotalPages = pg.totalPages || 1;
             fields.productId.innerHTML = `<option value="">Chọn sản phẩm</option>${res.data.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
-            if (prodPageInfo) prodPageInfo.textContent = `Trang ${pg.page}/${prodListTotalPages}`;
-            if (prodPrevBtn) prodPrevBtn.disabled = pg.page <= 1;
-            if (prodNextBtn) prodNextBtn.disabled = pg.page >= prodListTotalPages;
+            Commerce.renderPagination(prodPagination, pg, page => void refreshProductOptions(page), 'sản phẩm');
             requestId = crypto.randomUUID();
             void loadVariants();
           } catch (err) {
             errorNode.textContent = err.message;
           }
         };
-        if (prodPageInfo) prodPageInfo.textContent = `Trang 1/${prodListTotalPages}`;
-        prodPrevBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage - 1));
-        prodNextBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage + 1));
+        Commerce.renderPagination(prodPagination, firstPage.pagination || { page: 1, limit: 10, total: products.length, totalPages: prodListTotalPages }, page => void refreshProductOptions(page), 'sản phẩm');
         prodSearchInput?.addEventListener('input', () => {
           clearTimeout(prodSearchTimer);
           prodSearchTimer = setTimeout(() => void refreshProductOptions(1), 250);
@@ -211,11 +311,21 @@
       const result = await getAdminArray('/api/v1/admin/products?page=1&limit=100');
       const products = result.data || [];
       if (!products.length) { await Commerce.notify('Chưa có sản phẩm để nhập kho.'); return; }
-      const productOptions = `<option value="">Chọn sản phẩm</option>${products.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
+      const productOptions = products.map(product => ({ value: Number(product.id), label: `#${Number(product.id)} — ${product.name}`, search: `${product.name} ${product.id}` }));
+      const productSearchCache = new Map();
+      const searchProducts = async query => {
+        const key = String(query || '').trim().toLowerCase();
+        if (!key) return productOptions;
+        if (productSearchCache.has(key)) return productSearchCache.get(key);
+        const searched = await getAdminArray(`/api/v1/admin/products?page=1&limit=50&search=${encodeURIComponent(query.trim())}`);
+        const found = (searched.data || []).map(product => ({ value: Number(product.id), label: `#${Number(product.id)} — ${product.name}`, search: `${product.name} ${product.id}` }));
+        productSearchCache.set(key, found);
+        return found;
+      };
       const row = index => `<div class="batch-import-row" data-batch-row="${index}">
         <span class="batch-import-row-number" aria-hidden="true">${index + 1}</span>
-        <label>Sản phẩm<select data-batch-product required>${productOptions}</select><small class="batch-field-error" data-batch-error></small></label>
-        <label>Biến thể<select data-batch-variant required disabled><option value="">Chọn sản phẩm trước</option></select><small class="batch-field-error" data-batch-error></small></label>
+        <label>Sản phẩm<div class="admin-search-combobox" data-batch-product-combobox><input type="search" class="admin-search-combobox-input" data-search-input autocomplete="off" placeholder="Tìm tên / mã sản phẩm..."><input type="hidden" data-search-value data-batch-product required><div class="admin-search-combobox-menu" data-search-menu role="listbox"></div></div><small class="batch-field-error" data-batch-error></small></label>
+        <label>Biến thể<div class="admin-search-combobox is-disabled" data-batch-variant-combobox><input type="search" class="admin-search-combobox-input" data-search-input autocomplete="off" placeholder="Chọn sản phẩm trước" disabled><input type="hidden" data-search-value data-batch-variant required disabled><div class="admin-search-combobox-menu" data-search-menu role="listbox"></div></div><small class="batch-field-error" data-batch-error></small></label>
         <label>Số lượng<input data-batch-quantity type="number" min="1" step="1" value="1" required><small class="batch-field-error" data-batch-error></small></label>
         <label>Giá vốn / sản phẩm<input data-batch-unit-cost type="number" min="0" step="0.01" value="0" required><small class="batch-field-error" data-batch-error></small></label>
         <button type="button" class="batch-import-remove" data-batch-remove aria-label="Xóa dòng nhập kho">×</button>
@@ -240,15 +350,25 @@
         form.querySelector('.batch-import-controls')?.before(formError);
         const loadVariants = async rowEl => {
           const productId = Number(rowEl.querySelector('[data-batch-product]').value);
-          const variantSelect = rowEl.querySelector('[data-batch-variant]');
-          variantSelect.disabled = true;
-          variantSelect.innerHTML = '<option value="">Đang tải biến thể…</option>';
-          if (!productId) { variantSelect.innerHTML = '<option value="">Chọn sản phẩm trước</option>'; return; }
+          const variantCombo = rowEl._batchVariantCombo;
+          variantCombo?.setDisabled(true);
+          variantCombo?.clear();
+          variantCombo?.setOptions([]);
+          if (variantCombo?.input) variantCombo.input.placeholder = 'Chọn sản phẩm trước';
+          if (!productId) return;
           try {
             const data = await Commerce.request(`/api/v1/admin/products/${productId}/variants`);
-            variantSelect.innerHTML = `<option value="">Chọn size / màu</option>${(data.variants || []).map(v => `<option value="${Number(v.id)}">${esc(v.size)} / ${esc(v.color)} · tồn ${Number(v.stock_quantity || 0)}</option>`).join('')}`;
-            variantSelect.disabled = false;
-          } catch (error) { variantSelect.innerHTML = `<option value="">${esc(error.message)}</option>`; }
+            const variants = (data.variants || []).map(variant => ({
+              value: Number(variant.id),
+              label: `${variant.size} / ${variant.color} · tồn ${Number(variant.stock_quantity || 0)}`,
+              search: `${variant.size} ${variant.color} ${variant.id}`
+            }));
+            variantCombo?.setOptions(variants);
+            if (variantCombo?.input) variantCombo.input.placeholder = 'Tìm size / màu biến thể...';
+            variantCombo?.setDisabled(false);
+          } catch (error) {
+            variantCombo?.setOptions([{ value: '', label: error.message }]);
+          }
         };
         const getRows = () => [...form.querySelectorAll('[data-batch-row]')];
         const clearFieldError = field => {
@@ -279,13 +399,25 @@
           if (summaryNode) summaryNode.textContent = `${quantity.toLocaleString('en-US')} sản phẩm · ${cost.toLocaleString('en-US')} ₫`;
         };
         const bindRow = rowEl => {
-          rowEl.querySelector('[data-batch-product]').onchange = () => void loadVariants(rowEl);
+          rowEl._batchProductCombo = createSearchCombobox(rowEl.querySelector('[data-batch-product-combobox]'), {
+            options: productOptions,
+            placeholder: 'Tìm tên / mã sản phẩm...',
+            onSearch: searchProducts,
+            onSelect: () => void loadVariants(rowEl)
+          });
+          rowEl._batchVariantCombo = createSearchCombobox(rowEl.querySelector('[data-batch-variant-combobox]'), {
+            options: [],
+            placeholder: 'Chọn sản phẩm trước',
+            disabled: true
+          });
           rowEl.querySelectorAll('input,select').forEach(field => {
             field.addEventListener('input', () => { clearFieldError(field); updateSummary(); });
             field.addEventListener('change', () => { clearFieldError(field); updateSummary(); });
           });
           rowEl.querySelector('[data-batch-remove]').onclick = () => {
             if (getRows().length <= 1) return;
+            rowEl._batchProductCombo?.destroy();
+            rowEl._batchVariantCombo?.destroy();
             rowEl.remove();
             getRows().forEach((entry, index) => {
               entry.dataset.batchRow = String(index);

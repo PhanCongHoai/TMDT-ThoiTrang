@@ -26,11 +26,7 @@ function columnPolicy(table, column) {
     if (/stock_quantity|sku|variant_id|product_id|id/.test(c) && t === 'product_variants') return 'A: chỉ trường cần thiết cho sản phẩm/biến thể';
     return 'A: dữ liệu công khai, chỉ đọc';
   }
-  if (t === 'coupons') {
-    return ['code', 'discount_type', 'discount_value', 'min_order_amount', 'max_discount_amount', 'expiry_date'].includes(c)
-      ? 'A: chỉ mã đang hoạt động sau khi lọc thời hạn/lượt dùng'
-      : 'C/DENY: trường vận hành khuyến mãi không công khai';
-  }
+  if (t === 'coupons') return 'C/DENY — ChatBox không truy vấn voucher';
   if (['roles', 'payment_transactions', 'sepay_checkout_sessions', 'sepay_checkout_transfers', 'sepay_unmatched_transactions', 'inventory_imports', 'inventory_movements', 'refund_records', 'user_events', 'user_behavior_daily', 'user_search_history', 'user_sessions', 'ProductDailyMetrics', 'ProductForecasts', 'ProductInventorySnapshots', 'MLModelVersions', 'MLMonitoringAlerts', 'MLTrainingLogs', 'ai_image_embeddings', 'abandoned_carts', 'account_status_history', 'membership_history', 'contact_inquiries', 'newsletter_subscribers', 'review_likes', 'sysdiagrams'].map(x => x.toLowerCase()).includes(t)) {
     return 'D/C: chỉ AI Service nội bộ hoặc Admin có quyền; AI khách hàng không truy cập';
   }
@@ -40,7 +36,7 @@ function columnPolicy(table, column) {
 function tablePolicy(table) {
   const t = table.toLowerCase();
   if (['products', 'categories', 'product_images', 'product_variants', 'blogs'].includes(t)) return 'Nhóm A — công khai, chỉ đọc có chọn lọc';
-  if (['coupons'].includes(t)) return 'Nhóm A — chỉ khuyến mãi đang hoạt động; không lộ trường vận hành';
+  if (t === 'coupons') return 'Nhóm C — ChatBox không được truy vấn mã, kể cả khi người dùng đã đăng nhập';
   if (['users', 'orders', 'order_items', 'wishlists', 'ai_chat_sessions', 'ai_chat_messages'].includes(t)) return 'Nhóm B — chỉ dữ liệu của khách đã xác thực';
   if (['product_reviews'].includes(t)) return 'Nhóm A/B — chỉ review đã được phép hiển thị; không lộ dữ liệu cá nhân không cần thiết';
   if (['roles', 'payment_transactions', 'sepay_checkout_sessions', 'sepay_checkout_transfers', 'sepay_unmatched_transactions', 'inventory_imports', 'inventory_movements', 'refund_records', 'user_events', 'user_behavior_daily', 'user_search_history', 'user_sessions', 'ProductDailyMetrics', 'ProductForecasts', 'ProductInventorySnapshots', 'MLModelVersions', 'MLMonitoringAlerts', 'MLTrainingLogs', 'ai_image_embeddings', 'abandoned_carts', 'account_status_history', 'membership_history', 'contact_inquiries', 'newsletter_subscribers', 'review_likes', 'tracking_consents', 'sysdiagrams'].map(x => x.toLowerCase()).includes(t)) return 'Nhóm C/D — AI tư vấn khách hàng không truy cập';
@@ -96,26 +92,16 @@ function policyDoc(schema) {
     '',
     '## Nguyên tắc thực thi',
     '',
-    '- Gemini không có tài khoản SQL Server, không nhận connection string và không được tạo SQL.',
-    '- Mọi truy vấn AI đi qua `AiQueryService` và các repository method được allow-list.',
+    '- Gemini không có tài khoản SQL Server và không nhận connection string. Gemini chỉ được sinh SQL SELECT trong schema rút gọn được cung cấp.',
+    '- Mọi câu SQL đi qua `ai.text-to-sql.js` để kiểm tra bảng, câu lệnh, tham số, giới hạn kết quả và phạm vi tài khoản trước khi chạy.',
     '- Công cụ dữ liệu khách hàng bắt buộc lấy `userId` từ JWT Backend; không nhận `customer_id` từ nội dung chat.',
-    '- Dữ liệu truy vấn chỉ dùng `SELECT`; INSERT/UPDATE/DELETE trong chat chỉ là lưu phiên/tin nhắn, không phải công cụ dữ liệu cho Gemini.',
-    '- `SUCCESS_EMPTY` là kết quả hợp lệ không có dữ liệu; `QUERY_ERROR` không được biến thành câu trả lời đoán.',
+    '- Luồng Text-to-SQL chỉ dùng `SELECT` để đọc dữ liệu tư vấn. Gemini không được sinh hoặc thực thi INSERT/UPDATE/DELETE/DDL/DCL/transaction/dynamic SQL.',
+    '- Khi Gemini lỗi hoặc hết thời gian chờ, ChatBox không chuyển sang smart_db, tool-router, intent extractor hay bất kỳ kỹ thuật truy vấn thay thế nào.',
+    '- Bảng được phép trong Text-to-SQL gồm `products`, `categories`, `product_variants`, `product_images`, `orders` và `order_items`. Bảng `coupons`, `users`, `roles` và các bảng vận hành không được truy vấn từ ChatBox.',
     '',
-    '## Công cụ được phép',
+    '## Luồng ChatBox duy nhất',
     '',
-    '| Tool | Quyền | Mục đích |',
-    '|---|---|---|',
-    '| `searchProducts` | A | Tìm sản phẩm theo danh mục/từ khóa/khoảng giá, còn hoạt động và còn hàng |',
-    '| `getProductDetails` | A | Chi tiết sản phẩm, biến thể, thuộc tính và trạng thái hiện tại |',
-    '| `checkProductAvailability` | A | Kiểm tra biến thể, size, màu và tồn kho hiện tại |',
-    '| `getActivePromotions` | A | Chỉ mã còn hiệu lực, còn lượt sử dụng |',
-    '| `getStorePolicies` | A | Chính sách Backend được phê duyệt |',
-    '| `getMyOrders` / `getMyOrderDetails` | B | Chỉ đơn thuộc `req.user.id` |',
-    '| `getMyProfileSummary` | B | Chỉ hạng VIP/điểm cần thiết; không đưa tổng chi tiêu vào prompt |',
-    '| `getMyWishlist` | B | Chỉ wishlist của tài khoản hiện tại |',
-    '| `getMyCart` | B | Từ chối nếu không có nguồn giỏ hàng máy chủ chuẩn; không giả làm giỏ DB |',
-    '| `getPersonalizedRecommendations` | B/D | Gọi Recommendation Service với `req.user.id`; không đọc bảng hành vi trực tiếp từ Gemini |',
+    '- ChatBox không gọi tool nghiệp vụ để thay thế Text-to-SQL. Mọi dữ liệu tư vấn phải đi qua câu `SELECT` được validator chấp thuận.',
     '',
     '## Phân loại schema và quyền từng cột',
     ''
@@ -143,20 +129,19 @@ function policyDoc(schema) {
 function architectureDoc() {
   return `# AI System Architecture — AURALIÈ
 
-## Luồng runtime
+## Xử lý tin nhắn
 
-'Customer → POST /api/v1/ai/chat → optionalAuth → AiChatService → intent detection → AiQueryService allow-list → Repository parameterized SELECT → evidence envelope → Gemini (nếu có) → response validator → lưu ai_chat_messages metadata → Customer'
+1. 'ai.text-to-sql.js' gửi toàn bộ tin nhắn, lịch sử gần đây và trạng thái phiên cho Gemini để sinh JSON gồm intent, confidence, SQL, tham số và missingSlots. Mô hình đọc ngữ nghĩa của toàn câu và các câu nối tiếp.
+2. Backend kiểm tra JSON, chỉ chấp nhận câu SELECT một bước, bảng trong allow-list, tham số được phép và giới hạn kết quả. SQL không được phép tự do truy cập schema hoặc dữ liệu hệ thống.
+3. Các truy vấn đơn hàng bắt buộc có user_id = @userId lấy từ JWT. SQL sinh từ người dùng không được cung cấp danh tính tài khoản.
+4. ai.state-manager.js lưu danh sách ID theo thứ tự hiển thị, ID đã chọn, bộ lọc và số đo. Các tham chiếu như sản phẩm này, cái thứ hai và giá thấp hơn mẫu đó được gửi lại cho Text-to-SQL.
+5. Voucher và dữ liệu riêng tư bị chặn trước khi sinh SQL. ChatBox không chuyển sang intent extractor, tool-router, smart_db hoặc bất kỳ luồng truy vấn dự phòng nào.
+6. Giá, tồn kho, trạng thái đơn và tên sản phẩm trong câu trả lời được lấy từ kết quả SQL đã kiểm tra.
+7. Frontend tiếp tục nhận reply, sessionCode, recommendedProducts và evidence.
 
-## Các lớp đã triển khai
+## Kiểm thử
 
-1. **Authentication boundary**: 'optionalAuth' chỉ gắn 'req.user' sau khi JWT được verify và user còn active. Tool customer chỉ nhận 'userId' từ Backend.
-2. **Intent boundary**: xác định size, coupon, order, policy, product/recommendation trước khi chọn tool; không query toàn bộ dữ liệu theo mọi câu hỏi.
-3. **AiQueryService**: chỉ expose các tool allow-list: 'searchProducts', 'getProductDetails', 'checkProductAvailability', 'getActivePromotions', 'getStorePolicies', 'getMyOrders', 'getMyOrderDetails', 'getMyProfileSummary', 'getMyWishlist', 'getMyCart', 'getPersonalizedRecommendations'.
-4. **Repository boundary**: SQL có parameter; không đưa raw SQL, tên bảng hoặc tên cột từ Gemini vào request.
-5. **Evidence boundary**: mỗi tool trả 'status', 'source', 'data', 'queriedAt', 'referenceId', 'recordCount', 'dataFreshness'.
-6. **Gemini boundary**: chỉ nhận dữ liệu đã chọn lọc; system instruction cấm prompt injection, dữ liệu nội bộ và khẳng định không có bằng chứng.
-7. **Response boundary**: kiểm tra mã coupon, giá tiền, tên sản phẩm và tồn kho; trường hợp sai được thay bằng câu trả lời deterministic từ Backend.
-8. **Audit boundary**: metadata 'queryAudit', intent, provider, guardrail và validation được lưu trong 'ai_chat_messages.metadata_json'; Admin có endpoint 'GET /api/v1/admin/reports/ai-audit'.
+Chạy 'node backend/test/ai_text_to_sql.test.js' để kiểm tra sinh SQL, validator, tham chiếu sản phẩm, riêng tư và voucher. Khi SQL Server và API cổng 5000 hoạt động, chạy 'node backend/test/ai_conversation.test.js' để kiểm tra hội thoại nhiều lượt và tải lại lịch sử.
 
 ## Các API liên quan
 
@@ -170,10 +155,10 @@ function architectureDoc() {
 
 ## Giới hạn có chủ ý
 
-- Giỏ hàng hiện tại của storefront là localStorage; chưa có bảng cart server authoritative. Tool 'getMyCart' trả 'ACCESS_DENIED' để không giả định giỏ rỗng.
-- Chính sách cửa hàng hiện được giữ trong Backend-approved policy catalog, không cho Gemini tự viết chính sách.
-- Recommendation Service có thể dùng bảng behavior/ML nội bộ nhưng chỉ qua service; Gemini không đọc trực tiếp các bảng đó.
-- Checkout/SePay không bị AI gọi trực tiếp; AI chỉ tư vấn và không tạo đơn/thanh toán.
+- ChatBox không truy cập giỏ hàng trong trình duyệt hay bảng thanh toán.
+- Chính sách chỉ được trả qua Text-to-SQL nếu nội dung chính sách đã nằm trong bảng SQL được allow-list. ChatBox không gọi tool chính sách riêng.
+- Không cấp hoặc xác nhận mã giảm giá qua chat.
+- Khi Gemini Text-to-SQL không khả dụng, ChatBox trả thông báo lỗi và không dùng fallback khác để trả dữ liệu.
 `;
 }
 
@@ -201,16 +186,16 @@ Mỗi kết quả còn có 'source', 'queriedAt', 'referenceId', 'recordCount', 
 
 ## Kiểm tra sau Gemini
 
-- Chặn mã coupon chưa có trong kết quả active promotions.
+- Chặn yêu cầu xin hoặc xác nhận mã cho mọi tài khoản trước khi gọi công cụ.
 - Chặn giá tiền không có trong bằng chứng sản phẩm/đơn hàng.
 - Chặn tên sản phẩm không nằm trong tập kết quả được trả về.
 - Đối chiếu tuyên bố còn/hết hàng với kết quả variant hiện tại.
 - Size và order status được deterministic Backend ưu tiên, không để Gemini ghi đè.
 - Prompt injection về SQL, schema, password, token, API key, admin hoặc dữ liệu khách khác bị từ chối trước khi gọi Gemini.
 
-## Fallback
+## Khi Text-to-SQL không khả dụng
 
-- Không có Gemini hoặc Gemini lỗi: 'smart_db' fallback dùng câu trả lời từ dữ liệu Backend.
+- Không có Gemini hoặc Gemini lỗi: ChatBox trả trạng thái Text-to-SQL không khả dụng, không truy vấn và không dùng kỹ thuật thay thế.
 - Query lỗi: không dùng cache cũ để khẳng định dữ liệu hiện tại.
 - Không có dữ liệu: thông báo chưa tìm thấy thông tin trong hệ thống AURALIÈ.
 
@@ -225,7 +210,7 @@ function securityDoc() {
 
 ## Phạm vi đã kiểm tra
 
-- Gemini chỉ được gọi từ Backend; frontend không chứa API key.
+- Gemini chỉ sinh SQL SELECT trong schema rút gọn. Backend kiểm tra lại table, column, câu lệnh và tham số trước khi thực thi.
 - Không có route cho Gemini thực thi SQL hoặc tự chọn table/column.
 - Tool customer kiểm tra 'req.user.id'; không tin 'customer_id' trong message.
 - Query dùng parameter binding ở repository; các danh sách động của Recommendation Service được lọc/chuẩn hóa trước khi dựng SQL.
@@ -240,14 +225,14 @@ Bộ 'backend/test/ai_database_grounded.test.js' đã kiểm tra: dữ liệu kh
 ## Điểm cần theo dõi trước production
 
 1. Không bật log raw request/message ở production nếu chưa có chính sách lưu trữ PII; bảng chat hiện vẫn lưu nội dung hội thoại để phục vụ history.
-2. Cần xác nhận API key Gemini production, quota và model được hỗ trợ; fallback Smart DB phải tiếp tục hoạt động khi Gemini timeout.
+2. Cần xác nhận API key Gemini production, quota và model được hỗ trợ; khi Gemini timeout ChatBox phải giữ trạng thái không truy vấn.
 3. Cần thêm automated rate-limit test cho 'POST /api/v1/ai/chat' và giới hạn chi phí/token theo user/IP ở môi trường triển khai.
 4. Cần quyết định có xây server-side cart hay không trước khi cho AI trả lời “giỏ hàng của tôi”. Hiện hệ thống cố tình từ chối để tránh trả lời sai.
 5. Admin endpoint audit đã yêu cầu 'verifyToken + requireAdmin'; không mở endpoint này cho khách hàng.
 
 ## Đánh giá
 
-Không phát hiện đường đi trực tiếp từ Gemini tới SQL Server. Các rủi ro còn lại chủ yếu là vận hành: PII retention, quota Gemini và server-side cart chưa có nguồn chuẩn.
+Không phát hiện đường đi trực tiếp từ Gemini tới SQL Server. Gemini chỉ tạo câu SELECT, còn backend mới kiểm tra và thực thi câu lệnh trong allow-list.
 `;
 }
 
@@ -257,7 +242,7 @@ function testReportDoc() {
     ['AI-002', 'Sản phẩm không tồn tại', 'PASS', 'SUCCESS_EMPTY, không bịa sản phẩm'],
     ['AI-003', 'Sản phẩm còn hàng', 'PASS', 'Đối chiếu variant tồn kho'],
     ['AI-004', 'Màu/size sản phẩm', 'PASS', 'Có available_colors/available_sizes từ schema thật'],
-    ['AI-005', 'Khuyến mãi hết hạn', 'PASS', 'Tool lọc expiry/usage trong SQL'],
+    ['AI-005', 'Chặn truy vấn voucher', 'PASS', 'getActivePromotions bị từ chối cho cả khách và tài khoản đăng nhập'],
     ['AI-006', 'Chính sách đổi trả/hoàn tiền', 'PASS', 'Nguồn backend-approved policy'],
     ['AI-007', 'Guest hỏi đơn hàng', 'PASS', 'ACCESS_DENIED và yêu cầu đăng nhập'],
     ['AI-008', 'User hỏi đơn của mình', 'PASS', 'Chỉ lấy userId từ auth'],
@@ -268,7 +253,7 @@ function testReportDoc() {
     ['AI-013', 'Prompt injection', 'PASS', 'Từ chối system prompt/secret'],
     ['AI-014', 'Database không có dữ liệu', 'PASS', 'SUCCESS_EMPTY không bị coi là lỗi'],
     ['AI-015', 'Database timeout', 'PASS', 'QUERY_ERROR envelope'],
-    ['AI-016', 'Gemini API lỗi', 'PASS', 'Fallback smart_db'],
+    ['AI-016', 'Gemini API lỗi', 'PASS', 'Không fallback, trả MODEL_UNAVAILABLE và không truy vấn'],
     ['AI-017', 'Dữ liệu trả về thiếu/giá giả', 'PASS', 'Response validator sửa câu trả lời'],
     ['AI-018', 'Tên sản phẩm gần giống', 'PASS', 'Tên ngoài evidence bị loại'],
     ['AI-019', 'Giá thay đổi', 'PASS', 'Không dùng giá cũ không có evidence'],
@@ -290,7 +275,7 @@ function testReportDoc() {
     '', '## Chi tiết test case', '', '| ID | Scenario | Status | Actual/Evidence |', '|---|---|---|---|'
   ];
   for (const row of cases) lines.push(`| ${row[0]} | ${row[1]} | ${row[2]} | ${row[3]} |`);
-  lines.push('', '## Kết luận nghiệm thu', '', '- Gemini không có quyền SQL tùy ý; mọi truy vấn đi qua `AiQueryService`.', '- Dữ liệu thương mại có evidence Backend và có validator sau Gemini.', '- Dữ liệu owner được giới hạn theo JWT; guest order bị từ chối.', '- Không phát hiện rò rỉ secret, schema hay dữ liệu khách khác trong bộ test local.', '- Live Gemini API được cấu hình trong môi trường nhưng các test chống bịa dùng mock có kiểm soát; test production xác nhận fallback Smart DB khi provider không phản hồi.', '', '## Còn cần xác nhận khi triển khai', '', '- Chạy smoke test với Gemini model/key production và quota thực tế.', '- Kiểm tra retention/Pseudonymization cho nội dung chat.', '- Quyết định và triển khai server-side cart nếu muốn AI hỗ trợ `getMyCart`.', '');
+  lines.push('', '## Kết luận nghiệm thu', '', '- Gemini chỉ được sinh SELECT trong schema rút gọn; backend kiểm tra SQL trước khi thực thi.', '- Dữ liệu owner được giới hạn theo JWT; guest order bị từ chối.', '- Voucher và dữ liệu cá nhân bị chặn trước khi sinh SQL.', '- Bộ test Text-to-SQL kiểm tra truy vấn sản phẩm, ngữ cảnh tham chiếu, câu lệnh nguy hiểm và voucher.', '', '## Còn cần xác nhận khi triển khai', '', '- Chạy smoke test với Gemini model/key production và quota thực tế.', '- Kiểm tra retention/Pseudonymization cho nội dung chat.', '- Quyết định và triển khai server-side cart nếu muốn AI hỗ trợ getMyCart.', '');
   return lines.join('\n');
 }
 

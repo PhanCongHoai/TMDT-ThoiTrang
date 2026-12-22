@@ -1025,7 +1025,7 @@
 
         const variant = item.variants.find(entry => entry.size === item.selectedSize);
         if (!variant) return;
-        await window.addToCart({
+        const added = await window.addToCart({
           id: item.id,
           name: item.name,
           category: item.categoryName,
@@ -1033,8 +1033,11 @@
           img: item.img,
           size: variant.size,
           color: variant.color,
+          variantId: variant.id,
+          stockQuantity: variant.stock_quantity,
           qty: 1
         });
+        if (added) await deleteWishlistItems([productId]);
       };
 
       async function deleteWishlistItems(productIds) {

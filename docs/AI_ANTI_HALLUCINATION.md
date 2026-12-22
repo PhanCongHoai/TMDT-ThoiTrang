@@ -21,7 +21,7 @@ Mỗi kết quả còn có 'source', 'queriedAt', 'referenceId', 'recordCount', 
 
 ## Kiểm tra sau Gemini
 
-- Chặn mã coupon chưa có trong kết quả active promotions.
+- Chặn yêu cầu xin hoặc xác nhận mã cho mọi tài khoản trước khi gọi công cụ.
 - Chặn giá tiền không có trong bằng chứng sản phẩm/đơn hàng.
 - Chặn tên sản phẩm không nằm trong tập kết quả được trả về.
 - Đối chiếu tuyên bố còn/hết hàng với kết quả variant hiện tại.
