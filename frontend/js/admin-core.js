@@ -101,10 +101,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const productSearch = document.getElementById('admin-product-search');
   const productCategoryFilter = document.getElementById('admin-product-category-filter');
   const productPageSize = document.getElementById('admin-product-page-size');
-  const productPrevious = document.getElementById('admin-product-prev');
-  const productNext = document.getElementById('admin-product-next');
+  const productPager = document.getElementById('admin-product-page-info');
   let productPage = 1;
-  let productTotalPages = 1;
   let productSearchTimer = null;
   let productInventory = new Map();
 
@@ -157,14 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       totalPages: Math.max(1, Math.ceil(visibleProducts.length / size))
     };
     productPage = Math.max(1, Number(pg.page) || 1);
-    productTotalPages = Math.max(1, Number(pg.totalPages) || 1);
-    const total = Number(pg.total || 0);
-    const offset = (productPage - 1) * (Number(pg.limit) || size);
-    document.getElementById('admin-product-page-info').textContent = total
-      ? `Sản phẩm ${offset + 1}–${Math.min(offset + visibleProducts.length, total)} / ${total} · Trang ${productPage}/${productTotalPages}`
-      : '0 sản phẩm';
-    productPrevious.disabled = productPage <= 1;
-    productNext.disabled = productPage >= productTotalPages;
+    Commerce.renderPagination(productPager, pg, window.loadAdminProducts, 'sản phẩm');
     const tbody = document.getElementById('admin-products-tbody');
     const inventory = productInventory;
     if (visibleProducts.length === 0) {
@@ -208,8 +199,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     bindPreviewButtons();
   }
-  productPrevious.onclick = () => { if (productPage > 1) void window.loadAdminProducts(productPage - 1); };
-  productNext.onclick = () => { if (productPage < productTotalPages) void window.loadAdminProducts(productPage + 1); };
   productPageSize.onchange = () => void window.loadAdminProducts(1);
   productSearch.oninput = () => {
     clearTimeout(productSearchTimer);
@@ -365,7 +354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const category = productCategoryFilter?.value || '';
     const tbody = document.getElementById('admin-products-tbody');
     if (!tbody) return;
-    productPrevious.disabled = productNext.disabled = true;
+    productPager.replaceChildren();
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem; color: var(--accent-gold);"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu sản phẩm từ CSDL...</td></tr>`;
 
     const notice = document.getElementById('admin-products-notice');
@@ -446,15 +435,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   let orderPage = 1;
-  let orderTotalPages = 1;
   let orderLoadVersion = 0;
   let orderSearchTimer = null;
   const pageSize = document.getElementById('admin-order-page-size');
   const pageInfo = document.getElementById('admin-order-page-info');
-  const previous = document.getElementById('admin-order-prev');
-  const next = document.getElementById('admin-order-next');
-  previous.onclick = () => { if (orderPage > 1) void window.loadAdminOrders(orderPage - 1); };
-  next.onclick = () => { if (orderPage < orderTotalPages) void window.loadAdminOrders(orderPage + 1); };
   pageSize.onchange = () => void window.loadAdminOrders(1);
 
   window.filterAdminOrders = (reset = true) => {
@@ -465,17 +449,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   function renderAdminOrdersTable(filtered, pagination) {
     const tbody = document.getElementById('admin-orders-tbody');
     if (!tbody) return;
-    const limit = Number(pagination?.limit || pageSize.value || 10);
     orderPage = Math.max(1, Number(pagination?.page) || 1);
-    orderTotalPages = Math.max(1, Number(pagination?.totalPages) || 1);
-    const total = Number(pagination?.total ?? filtered.length);
-    const offset = (orderPage - 1) * limit;
     window.filteredAdminOrders = filtered;
-    previous.disabled = orderPage <= 1;
-    next.disabled = orderPage >= orderTotalPages;
-    pageInfo.textContent = total
-      ? `Đơn ${offset + 1}–${Math.min(offset + filtered.length, total)} / ${total} · Trang ${orderPage}/${orderTotalPages}`
-      : '0 đơn hàng';
+    Commerce.renderPagination(pageInfo, pagination, window.loadAdminOrders, 'đơn hàng');
 
     if (filtered.length === 0) {
       tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2.5rem; color: var(--text-muted);"><i class="fa-solid fa-inbox" style="font-size: 1.8rem; display:block; margin-bottom: 0.5rem; opacity: 0.4;"></i>Không tìm thấy đơn hàng nào khớp với bộ lọc hiện tại.</td></tr>`;
@@ -530,7 +506,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     orderPage = Math.max(1, Number(page) || 1);
     const tbody = document.getElementById('admin-orders-tbody');
     tbody.innerHTML = '<tr><td colspan="9" role="status"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách đơn hàng…</td></tr>';
-    previous.disabled = next.disabled = true;
+    pageInfo.replaceChildren();
     try {
       const searchVal = (document.getElementById('admin-orders-search')?.value || '').trim();
       const payVal = document.getElementById('admin-orders-pay-filter')?.value || 'ALL';
@@ -610,13 +586,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Kho đơn hàng: chỉ hiển thị PENDING để kho chuẩn bị và xác nhận theo lô.
   let warehouseOrderPage = 1;
-  let warehouseOrderTotalPages = 1;
   let warehouseOrderLoadVersion = 0;
   const warehouseOrderPendingActions = new Set();
   const warehouseOrderTbody = document.getElementById('warehouse-orders-tbody');
   const warehouseOrderPageInfo = document.getElementById('warehouse-order-page-info');
-  const warehouseOrderPrevious = document.getElementById('warehouse-order-prev');
-  const warehouseOrderNext = document.getElementById('warehouse-order-next');
   const warehouseOrderPageSize = document.getElementById('warehouse-order-page-size');
   const warehouseOrderReload = document.getElementById('warehouse-orders-reload');
 
@@ -628,17 +601,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function renderWarehouseOrders(orders, pagination) {
     if (!warehouseOrderTbody) return;
     warehouseOrderPage = Math.max(1, Number(pagination?.page) || 1);
-    warehouseOrderTotalPages = Math.max(1, Number(pagination?.totalPages) || 1);
-    const total = Number(pagination?.total || orders.length);
-    const limit = Number(pagination?.limit || warehouseOrderPageSize?.value || 10);
-    const offset = (warehouseOrderPage - 1) * limit;
-    if (warehouseOrderPageInfo) {
-      warehouseOrderPageInfo.textContent = total
-        ? `Đơn ${offset + 1}–${Math.min(offset + orders.length, total)} / ${total} · Trang ${warehouseOrderPage}/${warehouseOrderTotalPages}`
-        : 'Không có đơn đang chờ kho';
-    }
-    if (warehouseOrderPrevious) warehouseOrderPrevious.disabled = warehouseOrderPage <= 1;
-    if (warehouseOrderNext) warehouseOrderNext.disabled = warehouseOrderPage >= warehouseOrderTotalPages;
+    Commerce.renderPagination(warehouseOrderPageInfo, pagination, window.loadWarehouseOrders, 'đơn hàng');
 
     if (!orders.length) {
       warehouseOrderTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted);"><i class="fa-solid fa-box-open" style="font-size:1.8rem;display:block;margin-bottom:.6rem;opacity:.45;"></i>Hiện không có đơn nào đang chờ kho xác nhận.</td></tr>';
@@ -672,8 +635,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const version = ++warehouseOrderLoadVersion;
     warehouseOrderPage = Math.max(1, Number(page) || 1);
     warehouseOrderTbody.innerHTML = '<tr><td colspan="7" role="status" style="text-align:center;padding:2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải đơn chờ kho...</td></tr>';
-    if (warehouseOrderPrevious) warehouseOrderPrevious.disabled = true;
-    if (warehouseOrderNext) warehouseOrderNext.disabled = true;
+    warehouseOrderPageInfo?.replaceChildren();
     try {
       const envelope = await AdminDashboard.orders({
         page: warehouseOrderPage,
@@ -722,8 +684,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const button = event.target.closest('[data-warehouse-order-id]');
     if (button) void window.confirmWarehouseOrder(Number(button.dataset.warehouseOrderId), button);
   });
-  if (warehouseOrderPrevious) warehouseOrderPrevious.onclick = () => { if (warehouseOrderPage > 1) void window.loadWarehouseOrders(warehouseOrderPage - 1); };
-  if (warehouseOrderNext) warehouseOrderNext.onclick = () => { if (warehouseOrderPage < warehouseOrderTotalPages) void window.loadWarehouseOrders(warehouseOrderPage + 1); };
   if (warehouseOrderPageSize) warehouseOrderPageSize.onchange = () => void window.loadWarehouseOrders(1);
   if (warehouseOrderReload) warehouseOrderReload.onclick = () => void window.loadWarehouseOrders(warehouseOrderPage);
 
@@ -864,7 +824,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <td style="text-align: center;">
               <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
                 <button type="button" class="admin-action-btn btn-edit" title="Chỉnh sửa hạng thành viên" data-action="edit" data-user="${safeUserJson}">
-                  <i class="fa-solid fa-pen-to-square"></i> Sửa
+                  <i class="fa-solid fa-pen-to-square"></i> Sửa hạng
                 </button>
                 <button type="button" class="admin-action-btn btn-edit" title="Xem chi tiết hồ sơ & đơn hàng" data-action="details" data-id="${Number(u.id)}">
                   <i class="fa-solid fa-circle-info"></i> Chi Tiết
@@ -882,18 +842,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const pagEl = document.getElementById('admin-customers-pagination');
-    if (pagEl && pagination) {
-      pagEl.innerHTML = `
-        <span style="color:var(--text-muted);">Trang <strong>${pagination.page}</strong> / ${pagination.totalPages} (${pagination.total} tài khoản)</span>
-        <div style="display:flex; gap:0.45rem;">
-          <button type="button" class="admin-action-btn" ${pagination.page <= 1 ? 'disabled' : ''} data-page="${pagination.page - 1}">← Trước</button>
-          <button type="button" class="admin-action-btn" ${pagination.page >= pagination.totalPages ? 'disabled' : ''} data-page="${pagination.page + 1}">Sau →</button>
-        </div>
-      `;
-      pagEl.querySelectorAll('button[data-page]').forEach(btn => {
-        btn.addEventListener('click', () => window.loadAdminCustomers(Number(btn.dataset.page)));
-      });
-    }
+    Commerce.renderPagination(pagEl, pagination, window.loadAdminCustomers, 'tài khoản');
   };
 
   function getCustomerFilterParams() {
@@ -975,19 +924,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.toggleAdminCustomerStatus = async (userId, userName, userEmail, isCurrentlyActive) => {
     const nextActive = !isCurrentlyActive;
     const actionLabel = nextActive ? 'Mở khóa' : 'Khóa';
+    const reasons = nextActive
+      ? ['Đã xác minh thông tin tài khoản', 'Đã giải quyết khiếu nại', 'Đã hết thời hạn khóa', 'Theo yêu cầu của khách hàng']
+      : ['Vi phạm điều khoản sử dụng', 'Gian lận trong quá trình mua hàng', 'Đặt hàng ảo hoặc hủy đơn nhiều lần',
+         'Lạm dụng voucher hoặc chương trình khuyến mãi', 'Spam hoặc có hành vi không phù hợp',
+         'Phát hiện hoạt động đăng nhập bất thường', 'Theo yêu cầu của khách hàng'];
 
     const dialogResult = await Commerce.dialog(
       `${actionLabel} tài khoản khách hàng`,
       `<p>Bạn đang chọn <strong>${actionLabel.toLowerCase()}</strong> tài khoản <strong>${AdminUI.escape(userName)}</strong> (${AdminUI.escape(userEmail)}).</p>
-       <div style="margin-top:0.75rem;">
-         <label for="cust-status-reason-input" style="display:block;font-weight:700;margin-bottom:0.35rem;">
-           ${nextActive ? 'Lý do mở khóa (tùy chọn):' : 'Lý do khóa tài khoản * (bắt buộc & gửi về Gmail người dùng):'}
-         </label>
-         <textarea id="cust-status-reason-input" name="reason" rows="3" ${nextActive ? '' : 'required minlength="3"'} maxlength="500"
-           placeholder="${nextActive ? 'Ví dụ: Đã xác minh thông tin tài khoản.' : 'Ví dụ: Phát hiện hành vi đặt đơn ảo nhiều lần không nhận hàng.'}"
-           style="width:100%;padding:0.55rem;border:1px solid #d4cbb8;border-radius:6px;font:inherit;"></textarea>
-       </div>`,
-      `Xác nhận ${actionLabel.toLowerCase()}`
+       <fieldset class="account-reasons">
+         <legend>Lý do ${actionLabel.toLowerCase()} ${nextActive ? '(tùy chọn)' : '(chọn ít nhất một)'}</legend>
+         ${[...reasons, 'Khác'].map(reason => `<label><input type="checkbox" value="${AdminUI.escape(reason)}">${AdminUI.escape(reason)}</label>`).join('')}
+       </fieldset>
+       <label data-other-label hidden>Mô tả chi tiết
+         <textarea rows="3" maxlength="500" placeholder="Nhập lý do cụ thể"></textarea>
+       </label>
+       <small class="admin-muted">Các lý do đã chọn sẽ được gửi qua email cho khách hàng.</small>
+       <small class="batch-field-error" role="alert"></small>`,
+      `Xác nhận ${actionLabel.toLowerCase()}`, (form, close) => {
+        const other = form.querySelector('[data-other-label]');
+        const detail = other.querySelector('textarea');
+        const warning = form.querySelector('[role="alert"]');
+        const sync = () => {
+          const choices = [...form.querySelectorAll('input:checked')].map(input => input.value);
+          const custom = choices.includes('Khác');
+          other.hidden = detail.disabled = !custom;
+          detail.required = custom;
+          const reason = choices.map(value => value === 'Khác' ? 'Khác: ' + detail.value.trim() : value).join(' • ');
+          warning.textContent = !nextActive && !choices.length ? 'Chọn ít nhất một lý do khóa tài khoản.'
+            : custom && detail.value.trim().length < 3 ? 'Nhập mô tả chi tiết ít nhất 3 ký tự.'
+            : reason.length > 500 ? 'Tổng độ dài các lý do không được vượt quá 500 ký tự.' : '';
+          return reason;
+        };
+        form.addEventListener('input', sync);
+        form.onsubmit = event => {
+          event.preventDefault();
+          const reason = sync();
+          if (!warning.textContent) close({ reason });
+        };
+      }
     );
     if (!dialogResult) return;
 
@@ -1222,13 +1198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       const pg = data.pagination || { page: 1, totalPages: 1, total: events.length };
-      document.getElementById('cj-pagination').innerHTML = `
-        <span>Trang ${Number(pg.page)} / ${Number(pg.totalPages)} (${Number(pg.total)} sự kiện)</span>
-        <div style="display:flex; gap:0.5rem;">
-          <button class="admin-action-btn" ${pg.page <= 1 ? 'disabled' : ''} onclick="window.loadCustomerJourneyPage(${Number(pg.page) - 1})">Trước</button>
-          <button class="admin-action-btn" ${pg.page >= pg.totalPages ? 'disabled' : ''} onclick="window.loadCustomerJourneyPage(${Number(pg.page) + 1})">Sau</button>
-        </div>
-      `;
+      Commerce.renderPagination('#cj-pagination', pg, window.loadCustomerJourneyPage, 'sự kiện');
 
       const orders = data.recentOrders || [];
       document.getElementById('cj-orders-list').innerHTML = orders.length

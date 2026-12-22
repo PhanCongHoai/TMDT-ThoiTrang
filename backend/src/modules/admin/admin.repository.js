@@ -6,6 +6,11 @@ const InventoryUnitsRepository = require('../inventory/inventory-units.repositor
  * AdminRepository - Truy vấn SQL cho thống kê tổng quan và lô nhập kho quản trị.
  */
 class AdminRepository {
+  static async getInventoryProductOptions() {
+    const result = await query('SELECT id, name FROM products WHERE is_active = 1 ORDER BY id');
+    return result.recordset;
+  }
+
   static async getDashboardStats() {
     const [revResult, prodResult, stockResult, userResult, reviewResult, refundResult, catResult] = await Promise.all([
       query(`SELECT COALESCE(SUM(CASE WHEN ${revenueOrders} THEN o.total_amount END), 0) AS total_revenue,

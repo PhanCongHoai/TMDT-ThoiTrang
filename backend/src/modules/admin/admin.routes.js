@@ -8,6 +8,7 @@ router.use(verifyToken, requireAdmin);
 router.use('/vouchers', voucherAdminRoutes);
 
 router.get('/products/:id/variants', AdminController.getProductVariants);
+router.get('/inventory/product-options', AdminController.getInventoryProductOptions);
 router.post('/inventory/adjust', AdminController.adjustInventory);
 router.get('/products', AdminController.listProducts);
 router.patch('/products/:id/visibility', AdminController.setProductVisibility);

@@ -647,7 +647,7 @@ class AdminReportsRepository {
   /**
    * 3. Báo cáo Hoàn tiền và Doanh thu sau hoàn (Refunds)
    */
-  static async getRefundsReport({ period = 'month', from, to, status = 'ALL', productId, page, limit } = {}) {
+  static async getRefundsReport({ period = 'month', from, to, status = 'ALL', productId, page, limit, detail } = {}) {
     const filters = validateReportFilters({ period, from, to, productId });
     const pg = parsePagination({ page, limit }, 10, 100);
     const allowedStatuses = ['ALL', 'PENDING', 'APPROVED', 'CONFIRMED', 'REJECTED'];
@@ -661,7 +661,7 @@ class AdminReportsRepository {
       from: filters.from || undefined,
       to: filters.to || undefined,
       productId: filters.productId || undefined
-    });
+    }, detail === 'net' ? pg : null);
 
     const periodExpr = PERIOD_EXPRESSIONS[filters.period]('COALESCE(rr.refunded_at, rr.requested_at)');
     const refundRes = await query(`
@@ -792,7 +792,7 @@ class AdminReportsRepository {
         AND (@to IS NULL OR CAST(COALESCE(rr.refunded_at, rr.requested_at) AS date) <= CONVERT(date, @to))
         AND (@status = 'ALL' OR rr.status = @status)
         AND (@productId IS NULL OR pv.product_id = @productId)
-      ORDER BY rr.refunded_at DESC
+      ORDER BY rr.refunded_at DESC, rr.id DESC
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
     `, {
       from: filters.from,
@@ -951,6 +951,7 @@ class AdminReportsRepository {
       byProduct,
       byCustomer,
       records: refundRes.recordsets[5],
+      orderDetail: revData.orderDetail,
       pagination: buildPaginationMeta(totalRefundRecords, pg.page, pg.limit)
     };
   }

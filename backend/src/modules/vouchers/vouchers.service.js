@@ -92,7 +92,7 @@ function ensureCustomerTier(voucher) {
   if (actual < required) throw error('Tài khoản chưa đạt cấp độ thành viên để sử dụng voucher này.');
 }
 
-function prepareCampaignInput(input, template) {
+function prepareCampaignInput(input, template, previousStart = null) {
   if (template.status !== 'ACTIVE' || !template.is_active || (template.expiry_date && new Date(template.expiry_date) <= new Date())) throw error('Mẫu voucher đang bị khóa hoặc đã hết hạn.', 409);
   const issuanceMode = String(input.issuanceMode || 'CAMPAIGN').trim().toUpperCase();
   if (!['CAMPAIGN', 'FIRST_COME'].includes(issuanceMode)) throw error('Hình thức phát voucher không hợp lệ.');
@@ -109,6 +109,9 @@ function prepareCampaignInput(input, template) {
   const claimEndsAt = optionalDate(input.claimEndsAt, 'Thời gian kết thúc nhận');
   const useExpiryDate = optionalDate(input.useExpiryDate, 'Hạn dùng voucher');
   const now = new Date();
+  if (claimStartsAt && claimStartsAt < now && (!previousStart || claimStartsAt.getTime() !== new Date(previousStart).getTime())) {
+    throw error('Thời gian bắt đầu nhận không được ở quá khứ.');
+  }
   if (claimStartsAt && claimEndsAt && claimEndsAt <= claimStartsAt) throw error('Thời gian kết thúc nhận phải sau thời gian bắt đầu.');
   if (useExpiryDate && claimStartsAt && useExpiryDate <= claimStartsAt) throw error('Hạn dùng voucher phải sau thời gian bắt đầu nhận.');
   if (claimEndsAt && claimEndsAt <= now) throw error('Thời gian kết thúc nhận phải ở tương lai.');
@@ -325,7 +328,7 @@ class VouchersService {
       useExpiryDate: has('useExpiryDate') ? input.useExpiryDate : campaign.use_expiry_date,
       description: has('description') ? input.description : campaign.description
     };
-    const normalized = prepareCampaignInput(merged, template);
+    const normalized = prepareCampaignInput(merged, template, campaign.claim_starts_at);
     const status = ['DRAFT', 'PAUSED'].includes(campaign.status)
       ? campaign.status
       : normalized.claimStartsAt && normalized.claimStartsAt > new Date() ? 'SCHEDULED' : 'ACTIVE';

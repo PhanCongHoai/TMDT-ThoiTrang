@@ -1019,13 +1019,11 @@
       };
 
       // 6. Add Single Item to Cart
-      window.addWishlistItemToCart = async function(productId) {
-        const item = wishlistData.find(p => p.id === productId);
-        if (!item) return;
-
+      let movingWishlist = false;
+      async function addWishlistVariant(item) {
         const variant = item.variants.find(entry => entry.size === item.selectedSize);
         if (!variant) return;
-        await window.addToCart({
+        return window.addToCart({
           id: item.id,
           name: item.name,
           category: item.categoryName,
@@ -1035,7 +1033,23 @@
           color: variant.color,
           qty: 1
         });
-      };
+      }
+
+      async function moveWishlistItems(items) {
+        if (movingWishlist || !items.length) return;
+        movingWishlist = true;
+        const added = [];
+        try {
+          for (const item of items) {
+            if (await addWishlistVariant(item)) added.push(item.id);
+          }
+          if (added.length) await deleteWishlistItems(added);
+        } finally {
+          movingWishlist = false;
+        }
+      }
+      window.addWishlistItemToCart = productId =>
+        moveWishlistItems(wishlistData.filter(item => item.id === productId));
 
       async function deleteWishlistItems(productIds) {
         const results = await Promise.allSettled(productIds.map(productId =>
@@ -1050,11 +1064,8 @@
 
       window.removeWishlistItem = productId => deleteWishlistItems([productId]);
 
-      window.moveAllWishlistToCart = async function() {
-        for (const item of wishlistData.filter(item => item.selectedSize)) {
-          await window.addWishlistItemToCart(item.id);
-        }
-      };
+      window.moveAllWishlistToCart = () =>
+        moveWishlistItems(wishlistData.filter(item => item.selectedSize));
 
       window.clearAllWishlist = async function() {
         if (!wishlistData.length) return;

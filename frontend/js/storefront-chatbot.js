@@ -393,17 +393,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           `;
         }).join('');
-        historyList.innerHTML = `${itemsHtml}<div class="chat-history-pagination" style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0.25rem;font-size:0.75rem;"></div>`;
+        historyList.innerHTML = `${itemsHtml}<div class="chat-history-pagination"></div>`;
         if (pg && pg.totalPages > 1) {
           const pagWrap = historyList.querySelector('.chat-history-pagination');
-          pagWrap.innerHTML = `
-            <button type="button" data-hist-page="${pg.page - 1}" ${pg.page <= 1 ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">← Trước</button>
-            <span>Trang ${pg.page}/${pg.totalPages}</span>
-            <button type="button" data-hist-page="${pg.page + 1}" ${pg.page >= pg.totalPages ? 'disabled' : ''} style="padding:3px 8px;border:1px solid #d4cbb8;border-radius:4px;background:#fff;cursor:pointer;">Sau →</button>
-          `;
-          pagWrap.querySelectorAll('button[data-hist-page]').forEach(btn => {
-            btn.addEventListener('click', () => void renderSessionHistoryPanel(Number(btn.dataset.histPage)));
-          });
+          window.Commerce.renderPagination(pagWrap, pg, renderSessionHistoryPanel, 'cuộc trò chuyện');
         }
 
         historyList.querySelectorAll('button[data-open-session]').forEach(btn => {

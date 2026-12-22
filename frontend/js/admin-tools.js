@@ -85,9 +85,7 @@
       const result=await Commerce.dialog('Điều chỉnh tồn kho', `<div class="inventory-adjust-grid">
         <div class="inventory-full-row" style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
           <input type="search" id="stock-prod-search" placeholder="Tìm sản phẩm (tải 10 SP/lần)..." style="flex:1;min-width:180px;">
-          <button type="button" class="admin-action-btn" id="stock-prod-prev" disabled>← Trước</button>
-          <span id="stock-prod-page-info" style="font-size:0.78rem;color:var(--text-muted);">Trang 1</span>
-          <button type="button" class="admin-action-btn" id="stock-prod-next" ${(firstPage.pagination?.totalPages || 1) <= 1 ? 'disabled' : ''}>Sau →</button>
+          <div id="stock-prod-page-info"></div>
         </div>
         <label class="inventory-full-row">Sản phẩm<select name="productId" required><option value="">Chọn sản phẩm</option>${products.map(p=>`<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}</select></label>
         <label>Kích thước<input name="size" list="stock-size-options" required maxlength="20" placeholder="Chọn hoặc nhập kích thước" disabled><datalist id="stock-size-options"></datalist></label>
@@ -103,33 +101,26 @@
         const overlay=form.closest('.commerce-overlay');overlay.id='admin-stock-modal';
         const errorNode=form.querySelector('#stock-adjust-error');
         let variants=[],loadedProductId=null,loading=false,busy=false,version=0,requestId=crypto.randomUUID();
-        let prodListPage = 1, prodListTotalPages = firstPage.pagination?.totalPages || 1, prodSearchTimer = null;
+        let prodSearchTimer = null;
         const prodSearchInput = form.querySelector('#stock-prod-search');
-        const prodPrevBtn = form.querySelector('#stock-prod-prev');
-        const prodNextBtn = form.querySelector('#stock-prod-next');
         const prodPageInfo = form.querySelector('#stock-prod-page-info');
         const refreshProductOptions = async (nextPage = 1) => {
-          prodListPage = Math.max(1, nextPage);
+          const prodListPage = Math.max(1, nextPage);
           const q = new URLSearchParams({ page: String(prodListPage), limit: '10' });
           if (prodSearchInput?.value.trim()) q.set('search', prodSearchInput.value.trim());
           try {
             const res = await getAdminArray(`/api/v1/admin/products?${q.toString()}`);
             if (!form.isConnected) return;
             const pg = res.pagination || { page: prodListPage, totalPages: 1 };
-            prodListTotalPages = pg.totalPages || 1;
             fields.productId.innerHTML = `<option value="">Chọn sản phẩm</option>${res.data.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
-            if (prodPageInfo) prodPageInfo.textContent = `Trang ${pg.page}/${prodListTotalPages}`;
-            if (prodPrevBtn) prodPrevBtn.disabled = pg.page <= 1;
-            if (prodNextBtn) prodNextBtn.disabled = pg.page >= prodListTotalPages;
+            Commerce.renderPagination(prodPageInfo, pg, refreshProductOptions, 'sản phẩm');
             requestId = crypto.randomUUID();
             void loadVariants();
           } catch (err) {
             errorNode.textContent = err.message;
           }
         };
-        if (prodPageInfo) prodPageInfo.textContent = `Trang 1/${prodListTotalPages}`;
-        prodPrevBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage - 1));
-        prodNextBtn?.addEventListener('click', () => void refreshProductOptions(prodListPage + 1));
+        Commerce.renderPagination(prodPageInfo, firstPage.pagination, refreshProductOptions, 'sản phẩm');
         prodSearchInput?.addEventListener('input', () => {
           clearTimeout(prodSearchTimer);
           prodSearchTimer = setTimeout(() => void refreshProductOptions(1), 250);
@@ -204,18 +195,116 @@
     }catch(error){await Commerce.notify(error.message);}
     finally{removeBusyGuard();stockDialogOpen=false;if(trigger)trigger.disabled=false;}
   }
+  const foldText = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const batchOption = (id, label) => ({ id, label, search: foldText(label) });
+  let batchListId = 0;
+  function bindBatchPicker(input, onPick) {
+    const menu = document.createElement('div');
+    menu.className = 'batch-options';
+    menu.id = 'batch-options-' + (++batchListId);
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    input.after(menu);
+    input.setAttribute('aria-controls', menu.id);
+    let options = [], matches = [], active = -1;
+    function hide() {
+      menu.hidden = true;
+      menu.replaceChildren();
+      matches = [];
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      active = -1;
+    }
+    function appendPage() {
+      const start = menu.childElementCount;
+      matches.slice(start, start + 40).forEach((item, offset) => {
+        const option = document.createElement('div');
+        option.id = menu.id + '-' + (start + offset);
+        option.setAttribute('role', 'option');
+        option.textContent = item.label;
+        option.onclick = event => {
+          event.preventDefault();
+          input.value = item.label;
+          input.dataset.id = String(item.id);
+          input.setCustomValidity('');
+          hide();
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          onPick?.(item.id);
+        };
+        menu.append(option);
+      });
+    }
+    function show() {
+      const words = input.dataset.id ? [] : foldText(input.value).trim().split(/\s+/);
+      matches = options.filter(item => words.every(word => item.search.includes(word)));
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      menu.replaceChildren();
+      appendPage();
+      if (!matches.length) menu.textContent = 'Không tìm thấy kết quả';
+      menu.hidden = false;
+      menu.scrollTop = 0;
+      input.setAttribute('aria-expanded', 'true');
+    }
+    menu.onscroll = () => {
+      if (menu.scrollHeight - menu.scrollTop - menu.clientHeight < 30) appendPage();
+    };
+    menu.onmousedown = event => event.preventDefault();
+    input.onfocus = () => { input.select(); show(); };
+    input.onclick = () => {
+      if (input.dataset.id) input.select();
+      if (menu.hidden) show();
+    };
+    input.onblur = hide;
+    input.oninput = () => {
+      if (input.dataset.id) onPick?.(null);
+      delete input.dataset.id;
+      input.setCustomValidity(input.value ? 'Vui lòng chọn một kết quả trong danh sách.' : '');
+      show();
+    };
+    input.onkeydown = event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape' && !menu.hidden) {
+        event.stopPropagation();
+        hide();
+      } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        if (menu.hidden) show();
+        if (!matches.length) return;
+        menu.children[active]?.setAttribute('aria-selected', 'false');
+        active = Math.max(0, Math.min(matches.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1)));
+        if (!menu.children[active]) appendPage();
+        const current = menu.children[active];
+        current.setAttribute('aria-selected', 'true');
+        input.setAttribute('aria-activedescendant', current.id);
+        current.scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter' && !menu.hidden) {
+        event.preventDefault();
+        if (active < 0 && input.dataset.id) hide();
+        else menu.children[active < 0 ? 0 : active]?.click();
+      }
+    };
+    return (items, placeholder) => {
+      hide();
+      options = items;
+      input.value = '';
+      delete input.dataset.id;
+      input.setCustomValidity('');
+      input.disabled = !items.length;
+      input.placeholder = placeholder;
+    };
+  }
   async function importBatch() {
     const trigger = document.getElementById('btn-open-batch-modal');
     if (trigger) trigger.disabled = true;
     try {
-      const result = await getAdminArray('/api/v1/admin/products?page=1&limit=100');
-      const products = result.data || [];
+      const result = await getAdminArray('/api/v1/admin/inventory/product-options');
+      const products = result.data.map(p => batchOption(p.id, `#${p.id} — ${p.name}`));
       if (!products.length) { await Commerce.notify('Chưa có sản phẩm để nhập kho.'); return; }
-      const productOptions = `<option value="">Chọn sản phẩm</option>${products.map(p => `<option value="${Number(p.id)}">#${Number(p.id)} — ${esc(p.name)}</option>`).join('')}`;
       const row = index => `<div class="batch-import-row" data-batch-row="${index}">
         <span class="batch-import-row-number" aria-hidden="true">${index + 1}</span>
-        <label>Sản phẩm<select data-batch-product required>${productOptions}</select><small class="batch-field-error" data-batch-error></small></label>
-        <label>Biến thể<select data-batch-variant required disabled><option value="">Chọn sản phẩm trước</option></select><small class="batch-field-error" data-batch-error></small></label>
+        <label>Sản phẩm<input data-batch-product role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" required><small class="batch-field-error" data-batch-error></small></label>
+        <label>Biến thể<input data-batch-variant role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" required disabled><small class="batch-field-error" data-batch-error></small></label>
         <label>Số lượng<input data-batch-quantity type="number" min="1" step="1" value="1" required><small class="batch-field-error" data-batch-error></small></label>
         <label>Giá vốn / sản phẩm<input data-batch-unit-cost type="number" min="0" step="0.01" value="0" required><small class="batch-field-error" data-batch-error></small></label>
         <button type="button" class="batch-import-remove" data-batch-remove aria-label="Xóa dòng nhập kho">×</button>
@@ -238,18 +327,6 @@
         formError.setAttribute('role', 'alert');
         formError.hidden = true;
         form.querySelector('.batch-import-controls')?.before(formError);
-        const loadVariants = async rowEl => {
-          const productId = Number(rowEl.querySelector('[data-batch-product]').value);
-          const variantSelect = rowEl.querySelector('[data-batch-variant]');
-          variantSelect.disabled = true;
-          variantSelect.innerHTML = '<option value="">Đang tải biến thể…</option>';
-          if (!productId) { variantSelect.innerHTML = '<option value="">Chọn sản phẩm trước</option>'; return; }
-          try {
-            const data = await Commerce.request(`/api/v1/admin/products/${productId}/variants`);
-            variantSelect.innerHTML = `<option value="">Chọn size / màu</option>${(data.variants || []).map(v => `<option value="${Number(v.id)}">${esc(v.size)} / ${esc(v.color)} · tồn ${Number(v.stock_quantity || 0)}</option>`).join('')}`;
-            variantSelect.disabled = false;
-          } catch (error) { variantSelect.innerHTML = `<option value="">${esc(error.message)}</option>`; }
-        };
         const getRows = () => [...form.querySelectorAll('[data-batch-row]')];
         const clearFieldError = field => {
           if (!field) return;
@@ -279,7 +356,27 @@
           if (summaryNode) summaryNode.textContent = `${quantity.toLocaleString('en-US')} sản phẩm · ${cost.toLocaleString('en-US')} ₫`;
         };
         const bindRow = rowEl => {
-          rowEl.querySelector('[data-batch-product]').onchange = () => void loadVariants(rowEl);
+          const product = rowEl.querySelector('[data-batch-product]');
+          const variant = rowEl.querySelector('[data-batch-variant]');
+          const setVariants = bindBatchPicker(variant);
+          setVariants([], 'Chọn sản phẩm trước');
+          let revision = 0;
+          const setProducts = bindBatchPicker(product, async productId => {
+            const request = ++revision;
+            clearFieldError(variant);
+            setVariants([], productId ? 'Đang tải biến thể…' : 'Chọn sản phẩm trước');
+            if (!productId) return;
+            try {
+              const data = await Commerce.request(`/api/v1/admin/products/${productId}/variants`);
+              if (request !== revision || !rowEl.isConnected) return;
+              const items = data.variants.map(v => batchOption(v.id,
+                `${v.size} / ${v.color} · ${v.sku || '#' + v.id} · tồn ${Number(v.stock_quantity || 0)}`));
+              setVariants(items, items.length ? 'Tìm size, màu, SKU' : 'Chưa có biến thể');
+            } catch (error) {
+              if (request === revision) setVariants([], error.message);
+            }
+          });
+          setProducts(products, 'Tìm mã hoặc tên sản phẩm');
           rowEl.querySelectorAll('input,select').forEach(field => {
             field.addEventListener('input', () => { clearFieldError(field); updateSummary(); });
             field.addEventListener('change', () => { clearFieldError(field); updateSummary(); });
@@ -322,13 +419,13 @@
             const variantField = rowEl.querySelector('[data-batch-variant]');
             const quantityField = rowEl.querySelector('[data-batch-quantity]');
             const unitCostField = rowEl.querySelector('[data-batch-unit-cost]');
-            if (!productField.value) setFieldError(productField, 'Chọn sản phẩm.', invalidFields);
-            if (!variantField.value) setFieldError(variantField, 'Chọn biến thể.', invalidFields);
+            if (!productField.dataset.id) setFieldError(productField, 'Chọn sản phẩm.', invalidFields);
+            if (!variantField.dataset.id) setFieldError(variantField, 'Chọn biến thể.', invalidFields);
             if (!Number.isInteger(Number(quantityField.value)) || Number(quantityField.value) < 1) setFieldError(quantityField, 'Số lượng phải từ 1.', invalidFields);
             if (!Number.isFinite(Number(unitCostField.value)) || Number(unitCostField.value) < 0) setFieldError(unitCostField, 'Giá vốn không hợp lệ.', invalidFields);
           });
           const items = rows.map(rowEl => ({
-            variantId: Number(rowEl.querySelector('[data-batch-variant]').value),
+            variantId: Number(rowEl.querySelector('[data-batch-variant]').dataset.id),
             quantity: Number(rowEl.querySelector('[data-batch-quantity]').value),
             unitCost: Number(rowEl.querySelector('[data-batch-unit-cost]').value)
           })).filter(item => item.variantId > 0 && Number.isInteger(item.quantity) && item.quantity > 0 && Number.isFinite(item.unitCost) && item.unitCost >= 0);
@@ -336,7 +433,7 @@
           if (duplicate) {
             rows.forEach(rowEl => {
               const variantField = rowEl.querySelector('[data-batch-variant]');
-              if (items.filter(item => item.variantId === Number(variantField.value)).length > 1) setFieldError(variantField, 'Biến thể bị trùng.', invalidFields);
+              if (items.filter(item => item.variantId === Number(variantField.dataset.id)).length > 1) setFieldError(variantField, 'Biến thể bị trùng.', invalidFields);
             });
           }
           if (!items.length && !invalidFields.length) formError.textContent = 'Vui lòng thêm ít nhất một biến thể hợp lệ.';

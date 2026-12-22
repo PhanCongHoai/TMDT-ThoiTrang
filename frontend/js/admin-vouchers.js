@@ -150,10 +150,9 @@
     table.innerHTML = rows.length ? rows.map(row => `<tr><td><input type="checkbox" data-customer-id="${Number(row.id)}" ${selectedCustomers.has(Number(row.id)) ? 'checked' : ''}></td><td>#${Number(row.id)}</td><td><strong>${esc(row.full_name)}</strong><small style="display:block;color:var(--text-muted)">${esc(row.email)}</small></td><td>${esc(row.phone || '—')}</td><td>${esc(row.vip_tier)}</td><td>${money(row.total_spent)}</td><td>${Number(row.completed_order_count || 0)}</td><td>${Number(row.is_active) ? statusBadge('ACTIVE') : statusBadge('LOCKED')}</td></tr>`).join('') : '<tr><td colspan="8" style="text-align:center;padding:1.5rem">Không có khách hàng phù hợp.</td></tr>';
     table.querySelectorAll('[data-customer-id]').forEach(input => input.onchange = () => { const id = Number(input.dataset.customerId); if (input.checked) selectedCustomers.add(id); else selectedCustomers.delete(id); updateSelectedCount(target); invalidateManualPreview(target); });
     const pagination = target.querySelector('[data-customer-pagination]');
-    if (pagination) pagination.innerHTML = `<span>Đã chọn <strong data-selected-count>${selectedCustomers.size}</strong> · ${Number(data.pagination?.total || 0)} khách hàng</span><div><button type="button" class="pagination-btn" data-prev ${Number(data.pagination?.page || 1) <= 1 ? 'disabled' : ''}>Trước</button><button type="button" class="pagination-btn" data-next ${Number(data.pagination?.page || 1) >= Number(data.pagination?.totalPages || 1) ? 'disabled' : ''}>Sau</button></div>`;
+    if (pagination) pagination.innerHTML = `<span>Đã chọn <strong data-selected-count>${selectedCustomers.size}</strong></span><div data-customer-pages></div>`;
     const reloadPage = pageNumber => loadCustomersTable(target, filters, pageNumber).catch(error => showManualError(target, error, 'Không thể tải danh sách khách hàng'));
-    pagination?.querySelector('[data-prev]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) - 1));
-    pagination?.querySelector('[data-next]')?.addEventListener('click', () => void reloadPage(Number(data.pagination.page) + 1));
+    Commerce.renderPagination(pagination?.querySelector('[data-customer-pages]'), data.pagination, reloadPage, 'khách hàng');
   }
   function updateSelectedCount(target) {
     target.querySelectorAll('[data-selected-count]').forEach(node => { node.textContent = selectedCustomers.size; });
@@ -431,7 +430,9 @@
     const editing = Boolean(existingCampaign);
     let currentRules = {};
     try { currentRules = existingCampaign?.target_rules_json ? JSON.parse(existingCampaign.target_rules_json) : {}; } catch { currentRules = {}; }
-    const dateInput = value => value ? new Date(value).toISOString().slice(0, 16) : '';
+    // datetime-local has no time zone. Show and submit the same Vietnam wall time.
+    const dateInput = value => value ? new Date(new Date(value).getTime() + 7 * 3600000).toISOString().slice(0, 16) : '';
+    const originalStart = dateInput(existingCampaign?.claim_starts_at);
     const valueOf = (value, fallback = '') => Commerce.escape(value ?? fallback);
     const result = await Commerce.dialog(editing ? 'Sửa chiến dịch voucher' : 'Tạo chiến dịch voucher', `
       <div class="admin-form-grid voucher-campaign-form">
@@ -444,6 +445,7 @@
         <label>Bắt đầu nhận<input name="claimStartsAt" value="${dateInput(existingCampaign?.claim_starts_at)}" type="datetime-local"></label>
         <label>Kết thúc nhận<input name="claimEndsAt" value="${dateInput(existingCampaign?.claim_ends_at)}" data-claim-ends-at type="datetime-local"></label>
         <label>Hạn dùng voucher<input name="useExpiryDate" value="${dateInput(existingCampaign?.use_expiry_date)}" type="datetime-local"></label>
+        <small class="admin-form-full" data-date-message aria-live="polite"></small>
         <p class="admin-form-full voucher-type-help" data-campaign-help></p>
         <p class="admin-form-full voucher-type-help" data-campaign-capacity-help></p>
         <label class="admin-form-full">Mô tả<textarea name="description" maxlength="1500">${valueOf(existingCampaign?.description)}</textarea></label>
@@ -452,6 +454,30 @@
         const template = form.querySelector('[data-campaign-template]');
         const perCustomer = form.querySelector('[name="perCustomer"]');
         const claimEndsAt = form.querySelector('[data-claim-ends-at]');
+        const start = form.elements.claimStartsAt;
+        const expiry = form.elements.useExpiryDate;
+        const dateMessage = form.querySelector('[data-date-message]');
+        const syncDates = () => {
+          const now = Date.now();
+          const nextMinute = dateInput((Math.floor(now / 60000) + 1) * 60000);
+          const unchanged = originalStart && start.value === originalStart && originalStart < nextMinute;
+          start.min = nextMinute;
+          start.disabled = Boolean(unchanged);
+          const afterStart = start.value ? dateInput(Date.parse(start.value + '+07:00') + 60000) : '';
+          claimEndsAt.min = expiry.min = afterStart > nextMinute ? afterStart : nextMinute;
+          const errors = [];
+          for (const [field, label] of [[start, 'Bắt đầu nhận'], [claimEndsAt, 'Kết thúc nhận'], [expiry, 'Hạn dùng voucher']]) {
+            const invalid = !field.disabled && field.value && field.value < field.min;
+            const message = invalid ? (field !== start && start.value && field.value <= start.value
+              ? label + ' phải sau thời gian bắt đầu nhận.'
+              : label + ' phải ở tương lai.') : '';
+            field.setCustomValidity(message);
+            markInvalidField(field);
+            if (message) errors.push(message);
+          }
+          dateMessage.textContent = errors.join(' ') || (unchanged ? 'Giờ Việt Nam. Giữ nguyên thời điểm đã bắt đầu.' : 'Giờ Việt Nam (UTC+7).');
+          dateMessage.classList.toggle('batch-field-error', errors.length > 0);
+        };
         const help = form.querySelector('[data-campaign-help]');
         const capacityHelp = form.querySelector('[data-campaign-capacity-help]');
         const submitButton = form.querySelector('button[type="submit"]');
@@ -491,6 +517,11 @@
           }
           else capacityHelp.textContent = '';
         };
+        for (const field of [start, claimEndsAt, expiry]) {
+          for (const event of ['input', 'change', 'focus']) field.addEventListener(event, syncDates);
+        }
+        form.addEventListener('submit', syncDates, true);
+        syncDates();
         template.addEventListener('change', sync);
         maxRecipients.addEventListener('input', sync);
         perCustomer.addEventListener('input', sync);
@@ -504,6 +535,9 @@
       });
     if (!result) return;
     const { segment, ...payload } = result;
+    for (const key of ['claimStartsAt', 'claimEndsAt', 'useExpiryDate']) {
+      if (payload[key]) payload[key] += '+07:00';
+    }
     payload.issuanceMode = 'FIRST_COME';
     payload.templateId = Number(payload.templateId);
     payload.maxRecipients = payload.maxRecipients ? Number(payload.maxRecipients) : null;

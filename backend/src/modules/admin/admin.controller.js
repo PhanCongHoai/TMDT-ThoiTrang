@@ -15,6 +15,14 @@ const { vietnamIso } = require('../../utils/time');
  * AdminController - Điều hướng HTTP cho phân hệ Quản trị, Tồn kho và Báo cáo tài chính.
  */
 class AdminController {
+  static async getInventoryProductOptions(req, res, next) {
+    try {
+      return ApiResponse.success(res, await AdminRepository.getInventoryProductOptions());
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getProductDetail(req, res, next) {
     try {
       const productId = Number(req.params.id);

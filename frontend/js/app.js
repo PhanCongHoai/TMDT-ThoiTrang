@@ -199,6 +199,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.renderCartPage === 'function') window.renderCartPage();
   };
 
+  function findCartVariant(cart, id, variantId, size, color) {
+    return cart.find(item => item.variantId
+      ? Number(item.variantId) === Number(variantId)
+      : Number(item.id) === Number(id) && item.size === size && item.color === color);
+  }
+
   window.addToCart = async function(product) {
     if (!product) return;
     if (!await window.Commerce.requireUser('cart.html')) return;
@@ -216,7 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
           (!product.size || value.size === product.size) && (!product.color || value.color === product.color));
         if (!variant) throw new Error('Kích cỡ hoặc màu đã chọn hiện không có sẵn.');
         product = { ...product, id: item.id, name: item.name, category: item.category_name,
-          size: variant.size, color: variant.color, variantId: variant.id,
+          size: variant.size, color: variant.color, variantId: variant.id, stockQuantity: variant.stock_quantity,
           price: variant.variant_price ?? item.price, img: item.images[0]?.image_url };
       } catch (error) {
         await Commerce.notify(error.message);
@@ -229,16 +235,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const price = Number(product.price);
     const img = product.img || product.image || '';
     const category = product.category || 'Haute Couture';
-    const stockQuantity = Math.max(1, Number(product.stockQuantity ?? product.stock_quantity ?? 10));
-
-    const existing = cart.find(item => Number(item.variantId) === Number(variantId) ||
-      (!item.variantId && Number(item.id) === Number(id) && item.name === name && item.size === size && item.color === color));
+    const stockQuantity = Commerce.cartStockQuantity(product) ?? 10;
+    const existing = findCartVariant(cart, id, variantId, size, color);
+    const nextQty = (existing ? Number(existing.qty || 1) : 0) + qty;
+    if (nextQty > stockQuantity) {
+      await Commerce.notify(`Sản phẩm này chỉ còn ${stockQuantity} sản phẩm cho biến thể đã chọn.`);
+      return false;
+    }
     if (existing) {
-      const nextQty = Number(existing.qty || 1) + qty;
-      if (nextQty > stockQuantity) {
-        await Commerce.notify(`Sản phẩm này chỉ còn ${stockQuantity} sản phẩm cho biến thể đã chọn.`);
-        return;
-      }
       Object.assign(existing, { id, variantId, name, size, color, price, img, category });
       existing.stockQuantity = stockQuantity;
       existing.qty = nextQty;
@@ -252,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
         img,
         size,
         color,
-        qty: Math.min(qty, stockQuantity),
+        qty,
         stockQuantity
       });
     }
@@ -270,6 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
       type: 'success',
       btnText: 'Đã Hiểu'
     });
+    return true;
   };
 
   document.addEventListener('click', async (e) => {
@@ -527,14 +532,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const stockQuantity = Commerce.cartStockQuantity(cart[index]);
       const isOutOfStock = stockQuantity !== null && stockQuantity <= 0;
       if (isInactive || isOutOfStock) return;
-      const prevQty = cart[index].qty || 1;
+      const prevQty = Number(cart[index].qty || 1);
       const newQty = Math.max(1, prevQty + delta);
       const maxQty = Math.max(0, Number(stockQuantity ?? 10));
-      if (newQty > maxQty) {
+      if (newQty > maxQty && newQty >= prevQty) {
         void Commerce.notify(`Bạn chỉ có thể mua tối đa ${maxQty} sản phẩm cho biến thể này.`);
         return;
       }
       cart[index].qty = newQty;
+      if (stockQuantity !== null && prevQty > stockQuantity) {
+        cart[index].isStockUnavailable = newQty > stockQuantity;
+      }
       window.saveCart(cart);
       if (window.AuralieTracking && newQty !== prevQty) {
         const pid = parseInt(String(cart[index].id || '').replace(/\D/g, ''), 10) || null;
@@ -1829,6 +1837,39 @@ document.addEventListener('DOMContentLoaded', () => {
   const variantStatus = document.getElementById('modal-variant-status');
   const modalStockStatus = document.getElementById('modal-stock-status');
   const modalQtyLimit = document.getElementById('modal-qty-limit');
+  const viewCartLink = document.createElement('a');
+  viewCartLink.href = 'cart.html';
+  viewCartLink.className = 'btn-secondary-luxury modal-view-cart';
+  viewCartLink.textContent = 'Xem giỏ hàng';
+  viewCartLink.hidden = true;
+  modalBtnAddCart?.closest('.modal-action-row')?.after(viewCartLink);
+
+  function updateModalCartLimit() {
+    if (!selectedProductVariant) {
+      viewCartLink.hidden = true;
+      qtyMinus.disabled = qtyPlus.disabled = qtyInput.disabled = true;
+      modalBtnAddCart.disabled = true;
+      return;
+    }
+    const { id, size, color, stock_quantity } = selectedProductVariant;
+    const line = findCartVariant(window.getCart(), window.activeModalProductId, id, size, color);
+    const inCart = line ? Number(line.qty || 1) : 0;
+    const remaining = Math.max(0, Number(stock_quantity) - inCart);
+    qtyInput.min = remaining ? 1 : 0;
+    qtyInput.max = remaining;
+    qtyInput.value = Math.min(Number(qtyInput.value) || 1, remaining);
+    qtyMinus.disabled = qtyPlus.disabled = qtyInput.disabled = !remaining;
+    modalBtnAddCart.disabled = !remaining;
+    viewCartLink.hidden = remaining > 0;
+    variantStatus.textContent = inCart ? `Đã có ${inCart} sản phẩm trong giỏ hàng.` : 'Sản phẩm có sẵn';
+    variantStatus.style.color = inCart ? '#a34712' : '#207044';
+    if (modalQtyLimit) {
+      modalQtyLimit.classList.remove('is-out');
+      modalQtyLimit.textContent = remaining
+        ? `Bạn có thể thêm tối đa ${remaining} sản phẩm.`
+        : 'Đã đạt số lượng tối đa có thể thêm.';
+    }
+  }
 
   const notifyLockedProduct = () => {
     window.showLuxuryAlert?.({
@@ -1930,7 +1971,8 @@ document.addEventListener('DOMContentLoaded', () => {
       modalSelectedSizeText.textContent = size === 'FreeSize' ? 'Một cỡ' : (size || '—');
       if (!variant || Number(variant.stock_quantity) <= 0) {
         selectedProductVariant = null;
-        modalBtnAddCart.disabled = true;
+        updateModalCartLimit();
+        variantStatus.style.color = '';
         variantStatus.textContent = 'Biến thể này hiện đã hết hàng. Vui lòng chọn size/màu khác.';
         if (modalStockStatus) {
           modalStockStatus.className = 'modal-stock-status is-out';
@@ -1952,12 +1994,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.activeModalProductPrice = Number(variant.variant_price ?? product.price ?? 0);
       modalPrice.textContent = window.activeModalProductPrice.toLocaleString('en-US') + ' ₫';
       const variantStock = Math.max(0, Math.trunc(Number(variant.stock_quantity || 0)));
-      qtyInput.max = Math.max(1, variantStock);
-      qtyInput.value = Math.min(Number(qtyInput.value) || 1, Number(qtyInput.max));
-      if (modalQtyLimit) {
-        modalQtyLimit.textContent = `Tối đa ${variantStock.toLocaleString('vi-VN')} sản phẩm cho size/màu này.`;
-        modalQtyLimit.classList.remove('is-out');
-      }
+      updateModalCartLimit();
       if (modalStockStatus) {
         modalStockStatus.classList.toggle('is-low', variantStock > 0 && variantStock <= 3);
         modalStockStatus.classList.remove('is-out');
@@ -1967,13 +2004,10 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('attr-sku')?.replaceChildren(document.createTextNode(selectedSku));
       document.getElementById('tab-attr-sku')?.replaceChildren(document.createTextNode(selectedSku));
       displayImage(selectedProductVariant.image);
-      modalBtnAddCart.disabled = false;
-      variantStatus.textContent = '';
     };
     displayImage(cover);
     if (initial) select(initial.color, initial.size);
-    modalBtnAddCart.disabled = !initial;
-    variantStatus.textContent = initial ? '' : 'Sản phẩm hiện hết hàng.';
+    else variantStatus.textContent = 'Sản phẩm hiện hết hàng.';
     if (modalStockStatus && !initial) {
       modalStockStatus.classList.remove('is-low');
       modalStockStatus.classList.add('is-out');
@@ -2054,7 +2088,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Cập nhật các nút Size trong Modal theo đúng danh mục mặt hàng (Không dùng chung size quần áo)
     selectedProductVariant = null;
-    modalBtnAddCart.disabled = true;
+    updateModalCartLimit();
+    variantStatus.style.color = '';
     variantStatus.textContent = 'Đang tải biến thể sản phẩm…';
     if (modalStockStatus) {
       modalStockStatus.className = 'modal-stock-status';
@@ -2513,12 +2548,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Modal Add to Cart Action (Lưu sản phẩm đã chọn vào Giỏ Hàng)
   if (modalBtnAddCart) {
-    modalBtnAddCart.addEventListener('click', () => {
+    modalBtnAddCart.addEventListener('click', async () => {
       if (!selectedProductVariant || !window.activeModalProductId) return;
       const { id: variantId, size, color, image, stock_quantity: stockQuantity } = selectedProductVariant;
       const qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
 
-      window.addToCart({
+      modalBtnAddCart.disabled = true;
+      await window.addToCart({
         id: window.activeModalProductId,
         variantId,
         name: modalTitle ? modalTitle.textContent.trim() : 'Sản phẩm Haute Couture',
@@ -2529,7 +2565,7 @@ document.addEventListener('DOMContentLoaded', () => {
         color,
         qty,
         stockQuantity
-      });
+      }).finally(updateModalCartLimit);
 
     });
   }

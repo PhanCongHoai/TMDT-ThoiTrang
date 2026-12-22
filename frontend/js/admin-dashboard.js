@@ -211,7 +211,85 @@
     }
   }
 
+  function summaryCards(items) {
+    return '<div class="rev-kpi-grid">' + items.map(([label, value, note]) =>
+      `<div class="rev-kpi-card">
+        <span class="rev-kpi-label">${Commerce.escape(label)}</span>
+        <strong class="rev-kpi-value">${currency(value)}</strong>
+        <span class="rev-kpi-sub">${Commerce.escape(note)}</span>
+      </div>`).join('') + '</div>';
+  }
+
+  function revenueUrl(filters, detail) {
+    const query = new URLSearchParams({ view: 'revenue', ...filters });
+    if (detail) query.set('detail', detail);
+    return Commerce.escape('admin.html?' + query.toString());
+  }
+
+  function openRevenueDetail(detail, filters) {
+    const titles = { refunds: 'Hoàn tiền đã chuyển', net: 'Doanh thu thuần theo đơn hoàn tất', aov: 'Giá trị ròng trung bình mỗi đơn' };
+    const date = value => value ? Commerce.formatVietnamDate(value) : '—';
+    const range = [filters.from && 'Từ ' + filters.from, filters.to && 'đến ' + filters.to,
+      filters.productId && 'Sản phẩm #' + filters.productId].filter(Boolean).join(' · ');
+    renderReport('revenue', `
+      <a class="review-pill admin-action-link" href="${revenueUrl(filters)}">← Quay lại báo cáo doanh thu</a>
+      <h3 class="report-detail-title">${titles[detail]}</h3>
+      <p class="admin-muted">${Commerce.escape(range || 'Tất cả thời gian')}</p>
+      <div data-report-output aria-live="polite"></div>`, form => {
+      const output = form.querySelector('[data-report-output]');
+      async function refresh(page = 1) {
+        output.innerHTML = '<p role="status">Đang tải chi tiết…</p>';
+        try {
+          const params = { ...filters, page, limit: 10, detail };
+          if (detail === 'refunds') params.status = 'CONFIRMED';
+          const data = await get('/api/v1/admin/reports/refunds', params);
+          const s = data.summary;
+          const count = data.byPeriod.reduce((sum, row) => sum + Number(row.order_count), 0);
+          const net = s.netRevenueAfterRefund;
+          const average = count ? Math.round(net / count) : 0;
+          let html, pagination, unit;
+          if (detail === 'refunds') {
+            html = `<p class="report-equation">${number(s.confirmedRefundCount)} khoản đã hoàn · ${currency(s.confirmedRefundTotal)}</p>`
+              + table(['Mã hoàn', 'Mã đơn', 'Dòng hàng', 'Ngày hoàn', 'Số tiền', 'Lý do'],
+                data.records.map(r => [r.refund_code, r.order_code, r.item_name, date(r.refunded_at), currency(r.amount), r.reason]));
+            pagination = data.pagination;
+            unit = 'khoản hoàn';
+          } else if (detail === 'net') {
+            html = summaryCards([['Doanh thu hoàn tất', s.grossRevenue, number(count) + ' đơn hoàn tất'],
+              ['Hoàn được khấu trừ', s.recognizedRefundTotal, 'Khoản hoàn đã xác nhận của đơn hoàn tất'],
+              ['Doanh thu thuần', net, 'Doanh thu hoàn tất trừ hoàn được khấu trừ']])
+              + '<p class="admin-muted">Doanh thu tính theo ngày hoàn tất. Khoản hoàn tính theo ngày xác nhận, kể cả khi đơn hoàn tất trước kỳ lọc.</p>'
+              + table(['Mã đơn', 'Hoàn tất trong kỳ', 'Doanh thu', 'Lần hoàn gần nhất trong kỳ', 'Khấu trừ', 'Thuần'],
+                data.orderDetail.rows.map(r => [r.order_code, date(r.completed_at), currency(r.booked), date(r.last_refund), currency(r.deducted), currency(r.booked - r.deducted)]));
+            pagination = data.orderDetail.pagination;
+            unit = 'đơn hàng';
+          } else {
+            html = `<p class="report-equation">Doanh thu thuần ÷ Số đơn hoàn tất<br>${count
+              ? currency(net) + ' ÷ ' + number(count) + ' = ' + currency(average) + ' / đơn'
+              : 'Chưa có đơn hoàn tất trong kỳ.'}</p>`
+              + table(['Kỳ', 'Doanh thu thuần', 'Đơn hoàn tất', 'Trung bình mỗi đơn'],
+                data.byPeriod.map(r => [periodName(filters.period, r.period), currency(r.net_revenue), number(r.order_count),
+                  r.order_count ? currency(Math.round(r.net_revenue / r.order_count)) : '—']));
+          }
+          output.innerHTML = html + '<div data-detail-pages></div>';
+          Commerce.renderPagination(output.querySelector('[data-detail-pages]'), pagination, refresh, unit);
+        } catch (error) {
+          output.innerHTML = `<p role="alert">${Commerce.escape(error.message)}</p><button type="button" class="review-pill">Thử lại</button>`;
+          output.querySelector('button').onclick = () => refresh(page);
+        }
+      }
+      void refresh();
+    });
+  }
+
   function openRevenue() {
+    const query = new URLSearchParams(location.search);
+    const filters = {};
+    for (const key of ['from', 'to', 'period', 'productId']) {
+      if (query.get(key)) filters[key] = query.get(key);
+    }
+    const detail = query.get('detail');
+    if (['refunds', 'net', 'aov'].includes(detail)) return openRevenueDetail(detail, filters);
     revenueStreamController?.abort();
     clearTimeout(revenueRefreshTimer);
     const today = Commerce.formatVietnamDateKey(new Date());
@@ -260,7 +338,10 @@
       const exportBtn = form.querySelector('[data-report-export]');
        const validation = form.querySelector('[data-rev-filter-validation]');
       const picker = form.elements.productId;
+      if (filters.productId) picker.add(new Option('#' + filters.productId, filters.productId));
+      for (const [key, value] of Object.entries(filters)) form.elements[key].value = value;
       const presetButtons = [...form.querySelectorAll('.rev-preset-btn')];
+      if (filters.from || filters.to) presetButtons.forEach(button => button.classList.remove('active'));
       let appliedFilters;
       let activeBreakdownTab = 'period';
        let loading = false;
@@ -388,21 +469,21 @@
 
           const kpiHtml = `
             <div class="rev-kpi-grid">
-              <div class="rev-kpi-card">
+              <a class="rev-kpi-card" href="${revenueUrl(params, 'refunds')}">
                 <span class="rev-kpi-label">Hoàn tiền đã chuyển</span>
                 <span class="rev-kpi-value" style="color:${refundedTotal > 0 ? '#b91c1c' : 'var(--primary-dark)'};">${currency(refundedTotal)}</span>
                 <span class="rev-kpi-sub">${currency(pendingRefundTotal)} chờ duyệt · ${currency(approvedRefundTotal)} chờ chuyển · Tỷ lệ ${refundRate}%</span>
-              </div>
-              <div class="rev-kpi-card is-highlight">
+              </a>
+              <a class="rev-kpi-card is-highlight" href="${revenueUrl(params, 'net')}">
                 <span class="rev-kpi-label">Doanh thu thuần (đơn hoàn tất)</span>
                 <span class="rev-kpi-value">${currency(netRevenue)}</span>
                 <span class="rev-kpi-sub">Đã trừ ${currency(recognizedRefundTotal)} hoàn trên đơn hoàn tất · ${number(totalUnits)} sản phẩm</span>
-              </div>
-              <div class="rev-kpi-card">
+              </a>
+              <a class="rev-kpi-card" href="${revenueUrl(params, 'aov')}">
                 <span class="rev-kpi-label">Giá trị ròng / Đơn (AOV)</span>
                 <span class="rev-kpi-value">${currency(avgOrderValue)}</span>
                 <span class="rev-kpi-sub">Trung bình mỗi đơn hoàn tất</span>
-              </div>
+              </a>
             </div>
           `;
 
@@ -510,6 +591,7 @@
           const tabsSlot = form.querySelector('[data-rev-tabs-slot]');
           tabsSlot.innerHTML = breakdownTabsHtml;
           output.innerHTML = kpiHtml + chartsHtml + breakdownPanelsHtml;
+          history.replaceState(history.state, '', '?' + new URLSearchParams({ view: 'revenue', ...params }));
 
           tabsSlot.querySelectorAll('[data-rev-tab]').forEach(tabBtn => {
             tabBtn.addEventListener('click', () => {
@@ -666,14 +748,14 @@
 
   function openCashFlow() {
     renderReport('cash-flow', `
-      <p>Tổng hợp tiền thực thu theo ngày giao dịch (<code>paid_at</code>) và các khoản hoàn đã xác nhận.</p>
+      <p class="admin-muted">Tiền thực thu theo ngày giao dịch và các khoản hoàn đã xác nhận.</p>
       <div class="admin-report-filters">
         <label>Từ ngày<input type="date" name="from"></label>
         <label>Đến ngày<input type="date" name="to"></label>
         <label>Nhóm theo<select name="period"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month" selected>Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></label>
         <label>Phương thức<select name="method"><option value="">Tất cả</option><option value="SEPAY_QR">SePay QR</option><option value="COD">COD</option></select></label>
       </div>
-      <button type="button" class="btn-primary-luxury" data-report-filter>Xem dòng tiền</button>
+      <div class="report-actions"><button type="button" class="btn-primary-luxury" data-report-filter>Xem dòng tiền</button></div>
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
@@ -690,7 +772,11 @@
         try {
           const data = await get('/api/v1/admin/reports/cash-flow', params);
           const s = data.summary;
-          output.innerHTML = `<p><strong>Tiền vào:</strong> ${currency(s.cashIn)} (${s.inCount} GD) · <strong>Tiền hoàn:</strong> ${currency(s.cashOut)} (${s.refundCount} GD) · <strong>Thu ròng:</strong> ${currency(s.netCashFlow)}</p>
+          output.innerHTML = `${summaryCards([
+            ['Tiền vào', s.cashIn, number(s.inCount) + ' giao dịch'],
+            ['Tiền hoàn', s.cashOut, number(s.refundCount) + ' khoản hoàn'],
+            ['Thu ròng', s.netCashFlow, 'Tiền vào trừ tiền hoàn']
+          ])}
             <h3>Theo kỳ</h3>${table(['Kỳ', 'Tiền vào', 'Tiền hoàn', 'Thu ròng', 'Số GD vào'],
             data.timeline.map(r => [periodName(params.period || 'month', r.period), currency(r.cash_in), currency(r.cash_out), currency(r.net_cash_flow), r.in_count]))}
             <h3>Nhật ký gần đây</h3>${table(['Thời gian', 'Loại', 'Phương thức', 'Mã đơn', 'Mã giao dịch', 'Số tiền', 'Trạng thái'],
@@ -773,8 +859,10 @@
         <label>Đến ngày<input type="date" name="to"></label>
         <label>Trạng thái<select name="status"><option value="ALL">Tất cả</option><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt - chờ chuyển</option><option value="CONFIRMED">Đã hoàn tiền</option><option value="REJECTED">Từ chối</option></select></label>
       </div>
-      <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
-      <button type="button" class="review-pill" data-create-refund>Tạo yêu cầu hoàn tiền</button>
+      <div class="report-actions">
+        <button type="button" class="btn-primary-luxury" data-report-filter>Xem hoàn tiền</button>
+        <button type="button" class="review-pill" data-create-refund>+ Tạo yêu cầu hoàn tiền</button>
+      </div>
       <div data-report-output aria-live="polite"></div>`, form => {
       const output = form.querySelector('[data-report-output]');
       const filter = form.querySelector('[data-report-filter]');
@@ -782,10 +870,12 @@
       let refundsPage = 1;
       createButton.onclick = async () => {
         const values = await Commerce.dialog('Tạo yêu cầu hoàn tiền', `
+          <div class="admin-refund-fields">
           <p>Chỉ tạo yêu cầu cho đơn đã thanh toán và đã chuyển sang trạng thái <strong>Đã hủy</strong>. Yêu cầu mới ở trạng thái <strong>Chờ duyệt</strong>.</p>
           <label>Mã đơn hàng<input name="orderId" type="number" min="1" required></label>
           <label>Số tiền hoàn<input name="amount" type="text" inputmode="numeric" data-format-number="thousands" min="1" step="1" required placeholder="Ví dụ: 7,900,000"></label>
-          <label>Lý do<textarea name="reason" maxlength="500" required placeholder="Ví dụ: Khách trả hàng, hoàn phần chuyển dư..."></textarea></label>`, 'Tạo yêu cầu');
+          <label>Lý do<textarea name="reason" rows="4" maxlength="500" required placeholder="Nhập lý do hoàn tiền"></textarea></label>
+          </div>`, 'Tạo yêu cầu');
         if (!values) return;
         try {
           await request('/api/v1/admin/reports/refunds', { method: 'POST', body: JSON.stringify({
@@ -806,7 +896,11 @@
         try {
           const data = await get('/api/v1/admin/reports/refunds', params);
           const s = data.summary;
-          output.innerHTML = `<p><strong>Chờ duyệt:</strong> ${currency(s.pendingRefundTotal)} (${number(s.pendingRefundCount || 0)} yêu cầu) · <strong>Admin vui lòng chuyển hoàn tiền:</strong> ${currency(s.approvedRefundTotal || 0)} (${number(s.approvedRefundCount || 0)} yêu cầu) · <strong>Đã hoàn:</strong> ${currency(s.confirmedRefundTotal)} (${number(s.confirmedRefundCount || 0)} yêu cầu)</p>
+          output.innerHTML = `${summaryCards([
+            ['Chờ duyệt', s.pendingRefundTotal, number(s.pendingRefundCount || 0) + ' yêu cầu'],
+            ['Chờ chuyển tiền', s.approvedRefundTotal, number(s.approvedRefundCount || 0) + ' yêu cầu'],
+            ['Đã hoàn', s.confirmedRefundTotal, number(s.confirmedRefundCount || 0) + ' yêu cầu']
+          ])}
             <p style="font-size:.85rem;color:#6b5b4d">Quy trình: duyệt yêu cầu → admin chuyển khoản ngoài hệ thống → nhập mã giao dịch và xác nhận.</p>
             <h3>Lịch sử bản ghi hoàn</h3>${table(['Mã hoàn', 'Mã đơn', 'Dòng hàng', 'Số tiền', 'Lý do', 'Trạng thái', 'Người xử lý', 'Thời điểm'],
             data.records.map(r => [r.refund_code, r.order_code, r.item_name, currency(r.amount), r.reason,

@@ -957,14 +957,23 @@
     const totalPages = Math.max(1, Number(pagination.totalPages) || Math.ceil(total / limit));
     const start = (page - 1) * limit + 1;
     const end = Math.min(page * limit, total);
+    const pages = new Set([1, page - 1, page, page + 1, totalPages]);
+    if (page === 1) pages.add(3);
+    if (page === totalPages) pages.add(totalPages - 2);
+    const numbers = [...pages].filter(n => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+    const buttons = numbers.map((n, i) => {
+      const gap = n - numbers[i - 1] > 1 ? '<span aria-hidden="true">…</span>' : '';
+      return `${gap}<button type="button" data-page="${n}" aria-label="Trang ${n}" ${page === n ? 'aria-current="page"' : ''}>${n}</button>`;
+    }).join('');
     el.hidden = false;
+    el.classList.add('numbered-pages');
     el.innerHTML = `
-      <span class="store-pagination-info">Hiển thị ${start}–${end} / ${total} ${escape(unitLabel)} · Trang <strong>${page}</strong>/${totalPages}</span>
-      <div class="store-pagination-controls">
-        <button type="button" class="store-pagination-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>← Trước</button>
-        <span class="store-pagination-page">${page} / ${totalPages}</span>
-        <button type="button" class="store-pagination-btn" data-page="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>Sau →</button>
-      </div>
+      <span class="store-pagination-info">Hiển thị ${start}–${end} / ${total} ${escape(unitLabel)}</span>
+      <nav class="store-pagination-controls" aria-label="Phân trang ${escape(unitLabel)}">
+        <button type="button" aria-label="Trang trước" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>←</button>
+        <div>${buttons}</div>
+        <button type="button" aria-label="Trang sau" data-page="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>→</button>
+      </nav>
     `;
     el.querySelectorAll('button[data-page]').forEach(btn => {
       btn.addEventListener('click', () => {
